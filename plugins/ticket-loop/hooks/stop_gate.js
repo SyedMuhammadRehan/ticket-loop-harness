@@ -16,6 +16,7 @@
 //       "worktrees": "run",                          // "run" | "all" | "ticket" | "cwd"
 //       "baseRef": "main",                           // branch point for committed changes
 //       "branchPrefixes": ["refs/heads/ticket/"],    // only used by worktrees:"ticket"
+//       "incremental": true,                         // mid-run: test only files changed since the last green stop
 //       "requireMatchingTest": false,                // targeted: block if a source file has no test
 //       "testDir": "test",                           // targeted mode only
 //       "testSuffix": ".test.ts",                    //   "
@@ -31,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const crypto = require('crypto');
 const lib = require('./hook_lib.js');
 const hygiene = require('./hygiene.js');
 
@@ -85,6 +87,26 @@ function writeState(root, s) {
     fs.writeFileSync(p, JSON.stringify(s));
   } catch {
     console.error('stop_gate: state write failed - escape valve may not engage');
+  }
+}
+
+// What each tree held at its last green stop, kept in the run directory: the write guard refuses
+// it to the session, and it ends with the run. Unreadable means nothing has passed yet.
+const GREENS_FILE = 'stop-greens.json';
+function readGreens(runDir) {
+  if (!runDir) return null;
+  try {
+    const trees = JSON.parse(fs.readFileSync(path.join(runDir, GREENS_FILE), 'utf8'));
+    return { trees: trees && typeof trees === 'object' && !Array.isArray(trees) ? trees : {}, dirty: false };
+  } catch {
+    return { trees: {}, dirty: false };
+  }
+}
+function writeGreens(runDir, trees) {
+  try {
+    fs.writeFileSync(path.join(runDir, GREENS_FILE), JSON.stringify(trees));
+  } catch {
+    console.error('stop_gate: could not record this green pass; the next stop will test the same files again');
   }
 }
 
@@ -193,7 +215,16 @@ function changedSourceFiles(tree, conf) {
   }
 
   const rawList = [...raw];
-  return { files: [...new Set(applyFilters(rawList, conf))], rawCount: rawList.length, baseRef, baseIsHead };
+  return { files: [...new Set(applyFilters(rawList, conf))], raw: rawList, rawCount: rawList.length, baseRef, baseIsHead };
+}
+
+// Every file the change touches, whatever its extension, with untracked directories listed file by
+// file: a test can read a fixture or a config the source filter does not list.
+function everyChangedFile(tree, raw) {
+  const all = new Set(raw.filter((f) => !f.endsWith('/')));
+  const untracked = git(tree, ['ls-files', '--others', '--exclude-standard'], 30000);
+  if (untracked.status === 0) (untracked.stdout || '').split('\n').filter(Boolean).forEach((f) => all.add(f));
+  return [...all].sort();
 }
 
 // The same span changedSourceFiles counts, as a unified diff: uncommitted work plus whatever
@@ -339,13 +370,26 @@ function looksLikeFlake(output, conf) {
 // there is nothing being claimed, so staying quiet and cheap is right; inside one, every path
 // that ends in "not verified" has to SAY so, or Stage 7 has nothing to disclose and the report
 // reads COMPLETE over work no test touched.
-function verifyTree(tree, conf, verifyTest, runActive, deadline = Infinity) {
+// Content, not timestamps: a file edited and restored to what passed is unchanged.
+function contentHash(tree, rel) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(path.join(tree, rel))).digest('hex');
+  } catch {
+    return 'deleted';
+  }
+}
+
+// `memory` is what this tree held at its last green stop in the run ({ file: hash }), and how to
+// record a new one. A stop then tests only the files whose content differs from that pass. A later
+// edit to one file that breaks the test of another file already passed is not re-run here; the
+// ledger re-runs every check on the final tree at verify.
+function verifyTree(tree, conf, verifyTest, runActive, deadline = Infinity, memory = null) {
   // No run means no "done" claim, so nothing runs — not even the git walk. A repo keeps its
   // profile permanently, and ordinary sessions in it end turns with files dirty.
   if (!runActive) return { ok: true, skipped: true };
   if (deadline - Date.now() <= 0) return { ok: false, tail: outOfTime(tree) };
 
-  const { files: changed, rawCount, baseRef, baseIsHead } = changedSourceFiles(tree, conf);
+  const { files: changed, raw, rawCount, baseRef, baseIsHead } = changedSourceFiles(tree, conf);
   const notes = [];
 
   // Committed work is invisible when there is no branch point, or when HEAD is the branch point.
@@ -416,6 +460,23 @@ function verifyTree(tree, conf, verifyTest, runActive, deadline = Infinity) {
     const ms = spawnTimeoutMs(conf.timeoutMs, deadline - Date.now());
     return { ms, capped: ms < spawnTimeoutMs(conf.timeoutMs, Infinity) };
   };
+  // Narrowed only when every difference since the last green pass is a source file that maps to
+  // its tests; a change anywhere else might affect any test, so the whole change runs.
+  const incremental = memory && !forceFull && conf.incremental !== false;
+  const hashes = incremental ? Object.fromEntries(everyChangedFile(tree, raw).map((f) => [f, contentHash(tree, f)])) : null;
+  const previous = (incremental && memory.previous) || {};
+  const differs = incremental
+    ? [...new Set([...Object.keys(hashes), ...Object.keys(previous)])].filter((f) => previous[f] !== hashes[f])
+    : [];
+  if (incremental && differs.length === 0) {
+    return finish({ ok: true, skipped: true, note: `stop_gate: ${tree}: unchanged since the last green pass in this run; not re-run.` });
+  }
+  const sources = new Set(changed);
+  const toVerify = incremental && memory.previous && differs.every((f) => sources.has(f)) ? differs : changed;
+  const passed = () => {
+    if (incremental) memory.record(hashes);
+    return finish({ ok: true });
+  };
   let run;
   if (forceFull || (conf.mode || 'full') === 'full') {
     if (!verifyTest) {
@@ -427,11 +488,11 @@ function verifyTree(tree, conf, verifyTest, runActive, deadline = Infinity) {
       return { ...lib.runShell(verifyTest, { cwd: tree, timeoutMs: t.ms }), capped: t.capped };
     };
   } else {
-    const { targets, unmatched } = mapTargets(tree, changed, conf);
+    const { targets, unmatched } = mapTargets(tree, toVerify, conf);
     if (targets.length === 0) {
       const note =
-        `stop_gate: ${tree}: ${changed.length} changed source file(s) with NO matching test file ` +
-        `(${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ', …' : ''}).`;
+        `stop_gate: ${tree}: ${toVerify.length} changed source file(s) with NO matching test file ` +
+        `(${toVerify.slice(0, 5).join(', ')}${toVerify.length > 5 ? ', …' : ''}).`;
       if (conf.requireMatchingTest) {
         return finish({ ok: false, tail: `${note}\nhooks.stopGate.requireMatchingTest is on — add a test or set it to false.` });
       }
@@ -469,12 +530,12 @@ function verifyTree(tree, conf, verifyTest, runActive, deadline = Infinity) {
   };
 
   let a = attempt();
-  if (a.verdict === 'pass') return finish({ ok: true });
+  if (a.verdict === 'pass') return passed();
   if (a.verdict !== 'fail') return blocked(a, false);
 
   if (looksLikeFlake(a.output, conf)) {
     const b = attempt();
-    if (b.verdict === 'pass') return finish({ ok: true });
+    if (b.verdict === 'pass') return passed();
     if (b.verdict !== 'fail') return blocked(b, true);
     if (looksLikeFlake(b.output, conf)) {
       return finish({
@@ -619,11 +680,15 @@ async function main() {
     const dispatches = runActive ? openDispatchFailures(root, runs, sessionId, config.staleRunHours) : { failures: [], notes: [] };
     for (const note of dispatches.notes) console.error(note);
     failures.push(...dispatches.failures);
+    const greens = readGreens(runs[0]);
     for (const tree of treesToCheck(root, conf, activeRuns.map((r) => path.basename(r.dir)))) {
-      const result = verifyTree(tree, conf, verifyTest, runActive, deadline);
+      const key = path.resolve(tree);
+      const memory = greens ? { previous: greens.trees[key] || null, record: (h) => { greens.trees[key] = h; greens.dirty = true; } } : null;
+      const result = verifyTree(tree, conf, verifyTest, runActive, deadline, memory);
       if (result.note) console.error(result.note);
       if (!result.ok) failures.push({ message: `stop_gate: tests FAILED in ${tree}:\n${result.tail}` });
     }
+    if (greens && greens.dirty) writeGreens(runs[0], greens.trees);
   }
 
   if (failures.length === 0) {

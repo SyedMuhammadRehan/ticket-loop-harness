@@ -55,7 +55,7 @@ function normalisePath(filePath) {
 // receipt chain (both its in-git home and the non-git fallback dir chain.js falls back to),
 // its append lock, and the signing key.
 const FROZEN_PATH_PATTERNS = [
-  /^(?=(?:[\s\S]*\/)?ticket-runs\/)[\s\S]*\/(clearances\.json|done\.md|budget\.json|closed\.json)$/,
+  /^(?=(?:[\s\S]*\/)?ticket-runs\/)[\s\S]*\/(clearances\.json|done\.md|budget\.json|closed\.json|stop-greens\.json)$/,
   /\.approved\.md$/,
   /(^|\/)\.?ticket-loop(-chain)?\/[^/]+\/chain(\.\d+)?\.jsonl$/,
   /(^|\/)\.?ticket-loop(-chain)?\/[^/]+\/(key|head\.json|lock)$/,
