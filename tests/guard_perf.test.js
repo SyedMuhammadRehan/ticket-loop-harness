@@ -32,11 +32,13 @@ function fastestMs(fn) {
 
 test('every verdict on a 200 KB adversarial string completes in under a second', () => {
   const opts = { riskPaths: ['lib/auth/**', '**/migrations/**'], cleared: [] };
+  // The hook passes the repo and its worktrees, which turns on per-statement directory tracking.
+  const placed = { ...opts, cwd: 'C:/w/app', repoDirs: ['C:/w/app', 'C:/w/app-ticket-T-1'] };
   for (const unit of UNITS) {
     const s = unit.repeat(Math.ceil(SIZE / unit.length)).slice(0, SIZE);
-    for (const runActive of [false, true]) {
-      const ms = fastestMs(() => policy.commandVerdict(s, { runActive, ...opts }));
-      assert.ok(ms < LIMIT_MS, `commandVerdict took ${ms.toFixed(0)} ms on ${JSON.stringify(unit)} x ${SIZE} (runActive=${runActive})`);
+    for (const [runActive, o] of [[false, opts], [true, opts], [true, placed]]) {
+      const ms = fastestMs(() => policy.commandVerdict(s, { runActive, ...o }));
+      assert.ok(ms < LIMIT_MS, `commandVerdict took ${ms.toFixed(0)} ms on ${JSON.stringify(unit)} x ${SIZE} (runActive=${runActive}${o.repoDirs ? ', repo dirs' : ''})`);
     }
     const ms = fastestMs(() => {
       policy.pathVerdict(s, { runActive: true });

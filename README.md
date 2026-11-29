@@ -505,7 +505,13 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   `**/migrations/**`), are recorded in the sealed chain with a mandatory reason via
   `ledger.js clear`, and are read by the hook from a write-protected mirror — a malformed
   mirror denies rather than opening everything. Outside a run the hook ignores `riskPaths`
-  entirely, so ordinary development is never policed.
+  entirely, so ordinary development is never policed. Commands are judged where they run: after
+  a plain `cd <path>` into a folder outside the repo and its worktrees, relative paths name that
+  folder, not the repo; folders are compared by their resolved location, so a Windows short name
+  or a symlink spelling of the worktree is still the worktree; a path an inline program
+  (`node -e`, `python -c`) names inside a risk area counts as a write; `git add` and `git commit`
+  write none of the paths they stage; and a wildcard the shell would not expand (in single quotes,
+  or in double quotes with no command substitution) is not treated as one.
 - **Cost is measured where it can be** — the Agent tool reports each subagent's token total
   and duration when it finishes, and `ledger.js outcome --tokens --ms` seals that figure on the
   dispatch it belongs to. `ledger.js cost` sums them by role and says how many dispatches went
@@ -775,6 +781,12 @@ breaches, and that is judgement.
   before it was recorded. What you get is that clearing an area is a deliberate, separate,
   *sealed* act naming the area and the reason, and it appears in the report; skipping the
   conversation is visible after the fact rather than invisible.
+- **What the risk fence cannot see in a command.** Only a plain `cd <literal path>` moves the
+  folder the guard judges from; after anything else (`cd -`, a variable, `popd`, `source`, a `cd`
+  inside brackets, `git -C`) later statements are judged as if they ran in the repo, which can
+  refuse a harmless one. A path an inline program builds at run time, or reads from a variable, is
+  not seen; and an inline program that only reads a risk-area file inside the repo is refused as a
+  write, because the guard cannot tell its reads from its writes: read those files with the Read tool.
 - **GATE B (design conflict).** Judgement — no code can tell you a Figma node contradicts the
   ticket text.
 - **That `/qa-check` records nothing.** The standalone review is told, in its skill and its
