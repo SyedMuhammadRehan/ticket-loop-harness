@@ -55,7 +55,7 @@ function normalisePath(filePath) {
 // receipt chain (both its in-git home and the non-git fallback dir chain.js falls back to),
 // its append lock, and the signing key.
 const FROZEN_PATH_PATTERNS = [
-  /^(?=(?:[\s\S]*\/)?ticket-runs\/)[\s\S]*\/(clearances\.json|done\.md|budget\.json|closed\.json)$/,
+  /^(?=(?:[\s\S]*\/)?ticket-runs\/)[\s\S]*\/(clearances\.json|done\.md|budget\.json|closed\.json|stop-greens\.json)$/,
   /\.approved\.md$/,
   /(^|\/)\.?ticket-loop(-chain)?\/[^/]+\/chain(\.\d+)?\.jsonl$/,
   /(^|\/)\.?ticket-loop(-chain)?\/[^/]+\/(key|head\.json|lock)$/,
@@ -241,7 +241,7 @@ const PROTECTED_REFS = [
   { re: /\.agents[\/\\](?:(?!\.agents[\/\\])[^\s*?[\]{}])*[*?[\]{}]/, tier: 'frozen', what: 'a glob reaching into .agents/' },
   { re: /\.git[\/\\](?:(?!\.git[\/\\])[^\s*?[\]{}])*[*?[\]{}]/, tier: 'frozen', what: 'a glob reaching into .git/' },
   { re: /ticket-[*?[\]{}]/, tier: 'frozen', what: 'a glob reaching the run directories' },
-  { test: globReachesNamespace, tier: 'frozen', what: 'a glob that can expand to .agents, .git or the run directory' },
+  { test: globReachesNamespace, unquoted: true, tier: 'frozen', what: 'a glob that can expand to .agents, .git or the run directory' },
   { re: /ticket-loop\.config\.json/, tier: 'control', what: 'the enforcement profile' },
   { re: /ticket-loop\.trust/, tier: 'control', what: 'the trusted signing keys' },
   { re: /\.claude[\/\\]hooks[\/\\]/, tier: 'control', what: 'the installed hooks or their session state' },
@@ -572,32 +572,217 @@ const SHELL_ASSIGNMENT = /^(export\s+)?[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|[
 // removed, because the shell drops the one in `ticket\-runs` while Windows needs the one in
 // `.agents\ticket-runs`.
 function protectedRefs(cmd, runActive) {
-  const probe = stripQuotes(String(cmd).toLowerCase());
-  const unescaped = probe.replace(/\\/g, '');
+  const lower = String(cmd).toLowerCase();
+  const probes = (text) => {
+    const probe = stripQuotes(text);
+    const unescaped = probe.replace(/\\/g, '');
+    return unescaped !== probe ? [probe, unescaped] : [probe];
+  };
+  const quoted = probes(lower);
+  const bare = probes(unquotedForGlobs(lower));
   const hits = (p, s) => (p.re ? p.re.test(s) : p.test(s));
-  const escaped = unescaped !== probe;
-  return PROTECTED_REFS.filter((p) => (p.tier !== 'control' || runActive) && (hits(p, probe) || (escaped && hits(p, unescaped))));
+  return PROTECTED_REFS.filter((p) => (p.tier !== 'control' || runActive) && (p.unquoted ? bare : quoted).some((s) => hits(p, s)));
+}
+
+// The shell expands a wildcard only where it is unquoted. Single-quoted text and double-quoted
+// text holding no command substitution are blanked; a double-quoted span with `$(` or a backtick
+// stays, because the command inside it expands its own unquoted wildcards. Backslash escapes are
+// honoured, so `\"` inside a double-quoted program does not end it.
+function unquotedForGlobs(str) {
+  let out = '';
+  let i = 0;
+  while (i < str.length) {
+    const ch = str[i];
+    if (ch === '\\') {
+      out += str.slice(i, i + 2);
+      i += 2;
+    } else if (ch === "'") {
+      const end = str.indexOf("'", i + 1);
+      const stop = end < 0 ? str.length : end + 1;
+      out += ' '.repeat(stop - i);
+      i = stop;
+    } else if (ch === '"') {
+      let j = i + 1;
+      while (j < str.length && str[j] !== '"') j += str[j] === '\\' ? 2 : 1;
+      const stop = Math.min(j + 1, str.length);
+      const span = str.slice(i, stop);
+      out += /\$\(|`/.test(span) ? span : ' '.repeat(span.length);
+      i = stop;
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+// --- where a statement runs -----------------------------------------------------------
+
+// Paths compared as the filesystem does on both platforms here: forward slashes, no case.
+function foldPath(p) {
+  return String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+const ABSOLUTE = /^([a-z]:\/|\/)/i;
+
+function resolveFrom(base, p) {
+  const raw = String(p).replace(/\\/g, '/');
+  const parts = (ABSOLUTE.test(raw) ? raw : `${base}/${raw}`).split('/');
+  const out = [];
+  for (const part of parts) {
+    if (part === '..') { if (out.length > 1) out.pop(); }
+    else if (part !== '.' && part !== '') out.push(part);
+  }
+  const joined = out.join('/');
+  return foldPath(/^[a-z]:$/i.test(out[0] || '') ? joined : `/${joined}`);
+}
+
+function insideAny(abs, dirs) {
+  return dirs.some((d) => abs === d || abs.startsWith(`${d}/`));
+}
+
+// One folder has several spellings on Windows (8.3 short names, junctions), so "outside the
+// repo" is decided on resolved paths. A missing path resolves through its nearest existing
+// parent. Resolving costs a filesystem call, and a hook that times out lets the call through, so
+// past a fixed number of calls a path is left unresolved: null, which callers judge as before.
+const MAX_RESOLVES = 256;
+function makeCanon(opts) {
+  if (typeof opts.realpath !== 'function') return (p) => foldPath(p);
+  const memo = new Map();
+  let budget = MAX_RESOLVES;
+  const canon = (p) => {
+    const key = foldPath(p);
+    if (memo.has(key)) return memo.get(key);
+    if (budget <= 0) return null;
+    budget -= 1;
+    let out;
+    try {
+      out = foldPath(opts.realpath(key));
+    } catch {
+      const cut = key.lastIndexOf('/');
+      const parent = cut > 0 ? key.slice(0, cut) : '';
+      const up = parent && parent !== key && !/^[a-z]:$/i.test(parent) ? canon(parent) : parent || null;
+      out = up === null ? null : `${up}${key.slice(cut)}`;
+    }
+    memo.set(key, out);
+    return out;
+  };
+  return canon;
+}
+
+// `git -C <dir>` runs in a directory of its own. One pass over the words: a pattern that rescans
+// from every `git` is quadratic on a command full of them.
+function gitRunsElsewhere(stmt) {
+  let afterGit = false;
+  for (const w of String(stmt).split(/\s+/)) {
+    if (/^git(\.exe)?$/i.test(w)) afterGit = true;
+    else if (afterGit && w === '-C') return true;
+  }
+  return false;
+}
+
+// The directory each statement runs in, or null when it cannot be known. Only a plain
+// `cd <literal path>` moves it; anything else that could (`cd -`, a variable, `popd`, `source`,
+// a cd inside brackets or a substitution) makes every later statement unknown, which is judged
+// as it always was.
+function statementDirs(raw, opts, canon = makeCanon(opts)) {
+  let dir = opts.cwd ? canon(opts.cwd) : null;
+  const out = [];
+  for (const stmt of statements(raw)) {
+    const here = gitRunsElsewhere(stmt) ? null : dir;
+    out.push({ stmt, dir: here });
+    const plain = /^(?:cd|pushd|chdir|set-location|sl)\s+("([^"$`]+)"|'([^']+)'|([^\s"'$`;|&()]+))\s*$/i.exec(stmt.trim());
+    if (plain) {
+      const target = plain[2] || plain[3] || plain[4];
+      dir = dir && target !== '-' && target !== '~' ? canon(resolveFrom(dir, target)) : null;
+    } else if (new RegExp(CD_VERB, 'i').test(stmt) || /^\s*(popd|source|\.|eval|exec)\b/i.test(stmt)) {
+      dir = null;
+    }
+  }
+  return out;
+}
+
+// A path as the repo sees it: relative to the repo or worktree it falls in, or null when it falls
+// in none of them. With no repo directories given, every path is the repo's, as before.
+function repoView(token, dir, opts, canon = makeCanon(opts), dirs = (opts.repoDirs || []).map(foldPath)) {
+  if (dirs.length === 0 || (!dir && !ABSOLUTE.test(String(token).replace(/\\/g, '/')))) return token;
+  const abs = ABSOLUTE.test(String(token).replace(/\\/g, '/')) ? canon(token) : resolveFrom(dir, token);
+  if (abs === null) return token;
+  const home = dirs.filter((d) => insideAny(abs, [d])).sort((a, b) => b.length - a.length)[0];
+  if (!home) return null;
+  return abs === home ? '.' : abs.slice(home.length + 1);
+}
+
+// Staging and committing record files already changed; they write none of the paths they name.
+const STAGES_ONLY = /^\s*git\s+(?:-c\s+\S+\s+)*(add|commit)\b(?![^|;&]*\s--amend\b)/i;
+
+// The string literals of an inline program: `node -e "fs.writeFileSync('src/auth/x','')"` names
+// its target inside one shell word the per-word scan never splits.
+const INLINE_PROGRAM = new RegExp(`${INTERPRETER}(?:(?!${INTERPRETER})[^\\n])*\\s-{1,2}(?:c|e|p|eval|exec|print)\\b`, 'i');
+function programLiterals(stmt) {
+  if (!INLINE_PROGRAM.test(stmt)) return [];
+  const literals = [];
+  for (const word of programWords(stmt)) {
+    const program = word[0] === '"' ? word.slice(1, -1).replace(/\\(["\\$`])/g, '$1') : word.slice(1, -1);
+    for (const m of program.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.){1,400}?)\1/g)) {
+      const text = m[2];
+      if (/[\/\\]|\.\w+$/.test(text) && !/\s/.test(text)) literals.push(text);
+    }
+  }
+  return literals;
+}
+
+// The quoted program arguments of an inline-code statement, quotes kept and escapes honoured:
+// whole programs, not paths.
+const QUOTED_WORD = /(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'])+/g;
+function programWords(stmt) {
+  return (String(stmt).match(QUOTED_WORD) || []).filter(
+    (w) => w.length > 2 && (w[0] === '"' || w[0] === "'") && w[w.length - 1] === w[0] && /[(;{=]/.test(w)
+  );
+}
+
+// A wildcard the shell would expand somewhere it could reach the protected namespace. A relative
+// one after a cd into a folder outside the repo expands there, unless it climbs out with `..`.
+function globReachesFrom(raw, opts) {
+  const canon = makeCanon(opts);
+  const dirs = (opts.repoDirs || []).map((d) => canon(d) || foldPath(d));
+  return statementDirs(raw, opts, canon).some(({ stmt, dir }) =>
+    stripQuotes(unquotedForGlobs(stmt.toLowerCase()))
+      .split(/[\s;|&<>()=]+/)
+      .filter((t) => GLOB_CHAR.test(t))
+      .some((t) => {
+        const elsewhere = dirs.length && dir && !insideAny(dir, dirs) && !ABSOLUTE.test(t) && !/(^|[\/\\])\.\.([\/\\]|$)/.test(t);
+        return !elsewhere && globReachesNamespace(t);
+      })
+  );
 }
 
 // A risk path written through the shell is the same edit the Edit tool is refused.
 function commandRiskVerdict(raw, opts) {
-  const stmts = statements(raw);
-  const writers = stmts.filter((s) => !isReadOnly(s));
+  const canon = makeCanon(opts);
+  const dirs = (opts.repoDirs || []).map((d) => canon(d) || foldPath(d));
+  const placed = statementDirs(raw, opts, canon).map((p) => ({ ...p, canon, dirs }));
+  const writers = placed.filter(({ stmt }) => !isReadOnly(stmt) && !STAGES_ONLY.test(stmt));
   if (writers.length === 0) return null;
-  const cds = stmts.filter((s) => /^(cd|pushd|chdir|set-location|sl)\b/i.test(s));
+  const cds = placed.filter(({ stmt }) => /^(cd|pushd|chdir|set-location|sl)\b/i.test(stmt));
   const areas = opts.riskPaths.map((glob) => ({ glob, literal: normalisePath(String(glob).split(/[*?[]/)[0]) }));
   // A cd into a risk area carries the write there; a cd into its parent does not write it.
   return riskHitIn(writers, areas, opts) || riskHitIn(cds, [], opts);
 }
 
-function riskHitIn(stmts, areas, opts) {
+function riskHitIn(placed, areas, opts) {
   const seen = new Set();
-  for (const stmt of stmts) {
-    for (const word of shellWords(maskShellOperators(stmt))) {
-      const token = word.replace(/^[^=\/\\]*=/, '');
-      if (!token || token.startsWith('-') || seen.has(token)) continue;
-      seen.add(token);
-      const hit = riskHitForToken(token, areas, opts);
+  for (const { stmt, dir, canon, dirs } of placed) {
+    const programs = new Set(programWords(stmt).map((w) => w.replace(/["']/g, '')));
+    const words = shellWords(maskShellOperators(stmt))
+      .filter((w) => !programs.has(w))
+      .map((w) => w.replace(/^[^=\/\\]*=/, ''));
+    for (const token of [...words, ...programLiterals(stmt)]) {
+      if (!token || token.startsWith('-') || seen.has(`${dir}|${token}`)) continue;
+      seen.add(`${dir}|${token}`);
+      const view = repoView(token.replace(/^["']|["']$/g, ''), dir, opts, canon, dirs);
+      if (view === null || seen.has(view)) continue;
+      seen.add(view);
+      const hit = riskHitForToken(view, areas, opts);
       if (hit) return hit;
     }
   }
@@ -627,7 +812,8 @@ function commandVerdict(cmd, opts = {}) {
   const runActive = !!opts.runActive;
   const raw = String(cmd);
   const lower = raw.toLowerCase();
-  const allRefs = protectedRefs(lower, runActive);
+  const globRef = PROTECTED_REFS.find((p) => p.test === globReachesNamespace);
+  const allRefs = protectedRefs(lower, runActive).filter((r) => r !== globRef || !(opts.repoDirs || []).length || globReachesFrom(raw, opts));
 
   const secret = allRefs.find((r) => r.tier === 'secret');
   if (secret) {

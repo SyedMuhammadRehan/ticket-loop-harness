@@ -166,7 +166,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `memoryFile` | cross-run lessons file the loop reads at the start and appends to at the end (`null` disables) |
 | `models` | model per dispatch role (`survey` / `implementer` / `fixer` / `qa`), each defaulting to `inherit` = the session model. Opt-in cost tiering: downgrade `survey` first (read-only, caught downstream), `implementer` second (verification + QA backstop it), `qa` last or never — it is the backstop. `dispatch_guard` records the model each dispatch was handed and `verify` reports a role that ran on a tier the profile did not name |
 | `qaScope.smallDiffLines` | a committed diff at or under this many changed lines (default 60) touching no `riskPaths` gets a *focused* QA read (changed files + their consumers + the contract) instead of a codebase sweep; `0` = always sweep. Scope never shrinks verdict authority, and risk-path touches always get the full read |
-| `hooks.postEdit` / `hooks.stopGate` | what the plugin's hooks format/analyze on each edit, and which tests must be green before a "done" claim — per stack, from the same profile. `stopGate` also takes `baseRef` (the branch point committed slices are diffed against), `worktrees` (`run`, the default from setup: only the worktrees of the runs in flight; `all`: every worktree of the repo, which with a worktree per ticket tests every other ticket at each stop; `ticket`; `cwd`), `requireMatchingTest` (block source changes no test covers), and `maxCommandChars` (targeted test files run in batches under this command length; the default keeps Windows under cmd.exe's limit) |
+| `hooks.postEdit` / `hooks.stopGate` | what the plugin's hooks format/analyze on each edit, and which tests must be green before a "done" claim — per stack, from the same profile. `stopGate` also takes `baseRef` (the branch point committed slices are diffed against), `worktrees` (`run`, the default from setup: only the worktrees of the runs in flight; `all`: every worktree of the repo, which with a worktree per ticket tests every other ticket at each stop; `ticket`; `cwd`), `incremental` (default on: mid-run, a stop tests only the files whose content changed since the gate last passed in this run; `false` tests the whole change at every stop), `requireMatchingTest` (block source changes no test covers), and `maxCommandChars` (targeted test files run in batches under this command length; the default keeps Windows under cmd.exe's limit) |
 | `dispatchPolicy` | `minSliceLines` (default 50) and `promptBudgetChars` (default 32000) are advisory and reported by `ledger.js cost`. `stallMinutes` (default 30) is how long a dispatch may stay out without returning before `status`, `verify` and the next dispatch call it STALLED |
 | `dispatchPolicy.maxRunTokens` | optional token ceiling per run (default none). At 80 percent the next dispatch is warned; at 100 percent `dispatch_guard` refuses it and messages the person; `ledger.js raise <runDir> --tokens <n> "<reason>"`, given on a person's word, lifts it. The org policy can cap it |
 | `publish.allowed` / `publish.platform` | what a finished run may publish: any of `push` (the ticket branch only), `pr` (open the PR/MR), `ticket` (comment and move to review). Empty by default, so the loop hands off and publishes nothing. Each allowed act is asked separately at the start of every run. `platform` names GitHub or GitLab for a self-hosted remote whose URL does not say which |
@@ -505,7 +505,13 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   `**/migrations/**`), are recorded in the sealed chain with a mandatory reason via
   `ledger.js clear`, and are read by the hook from a write-protected mirror — a malformed
   mirror denies rather than opening everything. Outside a run the hook ignores `riskPaths`
-  entirely, so ordinary development is never policed.
+  entirely, so ordinary development is never policed. Commands are judged where they run: after
+  a plain `cd <path>` into a folder outside the repo and its worktrees, relative paths name that
+  folder, not the repo; folders are compared by their resolved location, so a Windows short name
+  or a symlink spelling of the worktree is still the worktree; a path an inline program
+  (`node -e`, `python -c`) names inside a risk area counts as a write; `git add` and `git commit`
+  write none of the paths they stage; and a wildcard the shell would not expand (in single quotes,
+  or in double quotes with no command substitution) is not treated as one.
 - **Cost is measured where it can be** — the Agent tool reports each subagent's token total
   and duration when it finishes, and `ledger.js outcome --tokens --ms` seals that figure on the
   dispatch it belongs to. `ledger.js cost` sums them by role and says how many dispatches went
@@ -740,6 +746,11 @@ breaches, and that is judgement.
   matches the Agent tool's completion notice. The prompt-size floor means an unreported dispatch
   is not free, but it is far below what a dispatch really costs. Read the figure against the
   notice when it matters.
+- **That the stop gate's narrowed run saw a cross-file break.** With `incremental` on, a stop tests
+  only files changed since the gate last passed, so an edit to one file that breaks the test of
+  another file already passed is not re-run at that stop. The gate never re-ran tests of untouched
+  files either; the ledger's checks at verify, which run every command criterion on the final tree,
+  are where such a break shows. A done-list without a full-suite criterion leaves it unseen.
 - **That nothing untracked made a check pass.** The tree a pass is held to covers tracked files
   only, so a file the command read that was never committed is not in it, and the tip can match
   without it. A pass `--by human` or `--by observed` is not held to a commit at all: whether it
@@ -770,6 +781,12 @@ breaches, and that is judgement.
   before it was recorded. What you get is that clearing an area is a deliberate, separate,
   *sealed* act naming the area and the reason, and it appears in the report; skipping the
   conversation is visible after the fact rather than invisible.
+- **What the risk fence cannot see in a command.** Only a plain `cd <literal path>` moves the
+  folder the guard judges from; after anything else (`cd -`, a variable, `popd`, `source`, a `cd`
+  inside brackets, `git -C`) later statements are judged as if they ran in the repo, which can
+  refuse a harmless one. A path an inline program builds at run time, or reads from a variable, is
+  not seen; and an inline program that only reads a risk-area file inside the repo is refused as a
+  write, because the guard cannot tell its reads from its writes: read those files with the Read tool.
 - **GATE B (design conflict).** Judgement — no code can tell you a Figma node contradicts the
   ticket text.
 - **That `/qa-check` records nothing.** The standalone review is told, in its skill and its

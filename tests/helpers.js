@@ -40,7 +40,7 @@ function runScript(scriptPath, args = [], opts = {}) {
     cwd: opts.cwd,
     input: opts.input,
     env,
-    timeout: 30000,
+    timeout: opts.timeoutMs || 30000,
   });
 }
 

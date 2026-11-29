@@ -15,6 +15,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const policy = require('./guard_policy.js');
 const lib = require('./hook_lib.js');
 const { startVerdict } = require('./start_context.js');
@@ -72,6 +73,15 @@ function harnessDirs() {
   return dirs;
 }
 
+// The repo and every worktree of it: where a risk path can be. Empty when git cannot say, which
+// judges every path as the repo's.
+function repoDirsOf(root) {
+  const res = spawnSync('git', ['-C', root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', timeout: 5000 });
+  if (res.status !== 0) return [];
+  const dirs = (res.stdout || '').split(/\r?\n/).filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length).trim());
+  return dirs.length ? [root, ...dirs] : [];
+}
+
 // Reads are judged on the path alone: no run lookup, so every other Read costs nothing.
 const READ_TOOLS = new Set(['Read', 'Grep']);
 function judgeRead(input, toolInput) {
@@ -116,6 +126,7 @@ function main() {
     const verdict = policy.commandVerdict(toolInput.command, {
       runActive,
       cwd: input.cwd || process.cwd(),
+      repoDirs: runActive ? repoDirsOf(root) : [],
       harnessDirs: harnessDirs(),
       realpath: (p) => fs.realpathSync.native(p),
       riskPaths: runActive ? config.riskPaths || [] : [],
