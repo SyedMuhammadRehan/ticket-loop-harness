@@ -55,7 +55,7 @@ const trust = require('./trust.js');
 // --source de-duplication, the closed.json end-of-run marker). dispatch_guard refuses to trust
 // an older script rather than silently writing old-format state and leaving the budget
 // unenforced.
-const LEDGER_PROTOCOL = 2;
+const LEDGER_PROTOCOL = 3;
 
 const MAX_DISPATCHES = 25;
 const MAX_REPLANS = 2;
@@ -449,7 +449,6 @@ function carriedCriteria(parentDir) {
     .map((c) => ({ id: c.id, run: c.run }));
 }
 
-// The profile's commands run only once the person approved this exact profile on this machine.
 function requireTrusted(runDir, what) {
   const root = repoRootOf(runDir);
   const state = trust.trustOf(root);
@@ -563,6 +562,7 @@ function cmdInit(runDir, baseSha, opts) {
     policy: { path: policyFile.replace(/\\/g, '/'), sha256: orgPolicy ? orgPolicy.sha256 : null },
     closesInChain: true,
     wholeSuite: true,
+    judgePrompt: true,
     ...(rotated ? { restartedFrom: rotated.retired, retiredSeal: rotated.retiredSeal, retiredRecords: rotated.retiredRecords } : {}),
   });
 
@@ -598,6 +598,19 @@ function cmdInit(runDir, baseSha, opts) {
   }
 }
 
+// Kept outside the chain file, so only the hash sealed in the dispatch shows the text is unchanged.
+function judgePromptPath(runDir, sha256) {
+  return path.join(chain.resolveChainDir(runDir).dir, 'judge-prompts', `${sha256}.md`);
+}
+
+function sealJudgePrompt(runDir, text) {
+  const sha256 = crypto.createHash('sha256').update(text).digest('hex');
+  const file = judgePromptPath(runDir, sha256);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (!fs.existsSync(file)) fs.writeFileSync(file, text);
+  return sha256;
+}
+
 function cmdDispatch(runDir, label, opts) {
   requireChain(runDir);
   requireOpen(runDir, 'dispatch');
@@ -626,6 +639,7 @@ function cmdDispatch(runDir, label, opts) {
     promptChars: Number.isFinite(promptChars) && promptChars >= 0 ? promptChars : null,
     // The model the Agent tool was handed, as the hook saw it; null is the session model.
     model: (opts && opts.model) || null,
+    ...(opts && opts.promptFile ? { promptSha256: sealJudgePrompt(runDir, fs.readFileSync(opts.promptFile === '-' ? 0 : opts.promptFile, 'utf8')) } : {}),
   };
   // Count and append under one lock: parallel dispatches that each read the count first would
   // all see room under the cap and all append.
@@ -1636,6 +1650,29 @@ function judgeDispatch(runDir, freeze) {
   return { judges, judge: judges.filter((r) => !judged.has(r.seq) && !settled.has(r.seq)).pop() || null };
 }
 
+// A run whose init lacks `judgePrompt` began before the rule and is judged as it was.
+function judgePromptProblems(runDir) {
+  const init = chain.first(runDir, 'init');
+  if (!init || init.payload.judgePrompt !== true) return [];
+  const out = [];
+  for (const v of chain.ofKind(runDir, 'verdict')) {
+    const sha256 = v.payload.promptSha256;
+    if (!sha256) {
+      out.push(`the verdict at seq ${v.seq} rests on a judge whose task text was not sealed with its dispatch (seq ${v.payload.dispatchSeq}); what the judge was asked is not on the record`);
+      continue;
+    }
+    let text = null;
+    try {
+      text = fs.readFileSync(judgePromptPath(runDir, sha256), 'utf8');
+    } catch {
+      text = null;
+    }
+    if (text === null) out.push(`TAMPERED: the judge's task text for the verdict at seq ${v.seq} is missing from ${judgePromptPath(runDir, sha256)}`);
+    else if (crypto.createHash('sha256').update(text).digest('hex') !== sha256) out.push(`TAMPERED: the judge's task text for the verdict at seq ${v.seq} changed after it was sealed`);
+  }
+  return out;
+}
+
 function cmdVerdict(runDir, verdict, inputs) {
   requireChain(runDir);
   requireOpen(runDir, 'verdict');
@@ -1693,6 +1730,7 @@ function cmdVerdict(runDir, verdict, inputs) {
     inputs: hashed,
     dispatchSeq: judge.seq,
     dispatchSource: judge.payload.source,
+    promptSha256: judge.payload.promptSha256 || null,
   });
   console.log(
     `ledger: verdict ${normalized} recorded (${hashed.length} judged input(s) sealed, backed by the judge dispatched at seq ${judge.seq})`
@@ -2413,6 +2451,7 @@ function integrityReport(runDir) {
     } else if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === 'qa')) {
       problems.push('a "qa" stage receipt exists but no verdict was ever sealed — the QA pass did not happen');
     }
+    problems.push(...judgePromptProblems(runDir));
     for (const o of openDispatches(runDir)) problems.push(describeOpen(o));
     problems.push(...modelProblems(runDir));
     const verdictsBySeq = new Map();
@@ -2651,6 +2690,7 @@ function main() {
   const followUpOf = takeFlag(argv, '--follow-up-of')[0];
   const foreign = argv.includes('--foreign');
   if (foreign) argv.splice(argv.indexOf('--foreign'), 1);
+  const promptFile = takeFlag(argv, '--prompt-file')[0];
   const source = takeFlag(argv, '--source')[0];
   const promptChars = takeFlag(argv, '--prompt-chars')[0];
   const checkMethod = takeFlag(argv, '--by')[0];
@@ -2738,7 +2778,7 @@ function main() {
     case 'init':
       return cmdInit(runDir, rest[0], { restart, offBase, stackOn, keepContext, followUpOf });
     case 'dispatch':
-      return cmdDispatch(runDir, rest.join(' '), { source, promptChars, session, model, foreign });
+      return cmdDispatch(runDir, rest.join(' '), { source, promptChars, session, model, foreign, promptFile });
     case 'replan':
       return cmdReplan(runDir, rest.join(' '));
     case 'gate':

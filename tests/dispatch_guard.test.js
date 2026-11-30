@@ -57,9 +57,8 @@ test('any non-zero ledger exit refuses the dispatch, not just the known refusals
   }
 });
 
-// The QA cap is read from the run's status, so a status that cannot be read (a slow disk past the
-// hook's timeout, say) must not let a judge past the cap; other agents are still counted by
-// `ledger dispatch`, which enforces the dispatch cap itself.
+// An unreadable status must not let a judge past the QA cap; other agents are still capped by
+// `ledger dispatch` itself.
 test('a judge is refused when the run status cannot be read; another agent is not', () => {
   const { root } = setup();
   try {

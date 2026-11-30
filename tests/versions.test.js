@@ -43,7 +43,7 @@ test('package.json, plugin.json and marketplace.json declare the same version', 
   );
 });
 
-// A release that ships without saying what changed leaves the person reading commits to find out.
+// CHANGELOG.md is written by hand, so nothing else keeps it in step with the version.
 test('the newest CHANGELOG entry is the version being shipped', () => {
   const changelog = fs.readFileSync(path.join(REPO_ROOT, 'CHANGELOG.md'), 'utf8');
   const newest = (/^## (\d+\.\d+\.\d+)\b/m.exec(changelog) || [])[1];

@@ -59,7 +59,7 @@ function repoKey(start) {
   return canonical(mainCheckout(start));
 }
 
-// Line endings are a checkout setting, not a change to what the profile runs.
+// CRLF and LF checkouts of one profile hash the same.
 function profileHash(start) {
   let text;
   try {

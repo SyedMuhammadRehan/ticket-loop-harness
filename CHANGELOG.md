@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.55.0 — 2026-11-30
+
+- The QA judge's task text is saved and sealed with its dispatch, the verdict carries its hash, and `verify` reports a verdict with no sealed text or a text changed since.
+
 ## 0.54.0 — 2026-11-30
 
 - A repo's profile runs no command until the person approves that exact profile on this machine (`trust.js`).

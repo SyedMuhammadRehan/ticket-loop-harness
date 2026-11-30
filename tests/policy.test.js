@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SCRIPTS_DIR, HOOKS_DIR, mkRun, mkTmpDir, rmDir, runScript, settleDispatches } = require('./helpers.js');
+const { SCRIPTS_DIR, HOOKS_DIR, mkRun, mkTmpDir, rmDir, runScript, settleDispatches, JUDGE_TASK } = require('./helpers.js');
 
 const LOAD_CONFIG = path.join(SCRIPTS_DIR, 'load_config.js');
 const LEDGER = path.join(SCRIPTS_DIR, 'ledger.js');
@@ -81,7 +81,7 @@ test('a dispatch on a model the org policy does not allow is reported by verify'
   const ledger = (args) => runScript(LEDGER, args, { cwd: root, env });
   assert.strictEqual(ledger(['init', runDir, 'abc']).status, 0);
   ledger(['dispatch', runDir, 'qa: contract [full]']);
-  ledger(['dispatch', runDir, 'qa: contract [full]', '--source', 'hook', '--model', 'haiku']);
+  ledger(['dispatch', runDir, 'qa: contract [full]', '--source', 'hook', ...JUDGE_TASK, '--model', 'haiku']);
   settleDispatches(root, runDir, env);
   const report = JSON.parse(ledger(['verify', runDir]).stdout);
   assert.ok(report.problems.some((p) => /\(qa\) ran on haiku but the org policy allows only inherit, opus/.test(p)), report.problems.join('\n'));

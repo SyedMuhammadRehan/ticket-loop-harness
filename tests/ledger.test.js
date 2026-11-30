@@ -18,7 +18,7 @@ const {
   FLIPS,
   draftOf,
   freezeRun,
-  judge,
+  judge, JUDGE_TASK,
 } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -314,7 +314,7 @@ test('verdict is recorded with the contract it judged, and rejects unknown verdi
 test('a verdict that seals no contract is refused', () => {
   const { root, runDir, approved, additions } = frozenRun();
   try {
-    ledger(root, ['dispatch', runDir, JUDGE, '--source', 'hook']);
+    ledger(root, ['dispatch', runDir, JUDGE, '--source', 'hook', ...JUDGE_TASK]);
     const bare = ledger(root, ['verdict', runDir, 'APPROVE']);
     assert.strictEqual(bare.status, 1, bare.stderr);
     assert.ok(bare.stderr.includes('does not seal the frozen contract'), bare.stderr);
@@ -1000,7 +1000,7 @@ test('a dispatch recorded by both the playbook call and the hook is one row in t
     assert.strictEqual(ledger(root, ['dispatch', runDir, 'implementer: C1']).status, 0);
     assert.strictEqual(ledger(root, ['dispatch', runDir, 'general-purpose', '--source', 'hook', '--prompt-chars', '9000']).status, 0);
     assert.strictEqual(ledger(root, ['dispatch', runDir, 'qa: contract [full]']).status, 0);
-    assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop-qa', '--source', 'hook', '--prompt-chars', '12000']).status, 0);
+    assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop-qa', '--source', 'hook', ...JUDGE_TASK, '--prompt-chars', '12000']).status, 0);
     assert.strictEqual(ledger(root, ['outcome', runDir, '2', 'ok', '--tokens', '100', '--ms', '10']).status, 0);
     assert.strictEqual(ledger(root, ['outcome', runDir, '4', 'ok', '--tokens', '200', '--ms', '20']).status, 0);
     const cost = JSON.parse(ledger(root, ['cost', runDir]).stdout);
@@ -1177,7 +1177,7 @@ test('an outcome settles both records of one dispatch, and died counts dispatche
   try {
     ledger(root, ['dispatch', runDir, 'implementer: C1']);
     ledger(root, ['dispatch', runDir, 'implementer: C1', '--source', 'hook']);
-    ledger(root, ['dispatch', runDir, 'qa', '--source', 'hook']);
+    ledger(root, ['dispatch', runDir, 'qa', '--source', 'hook', ...JUDGE_TASK]);
     assert.strictEqual(ledger(root, ['outcome', runDir, '3', 'died', 'session limit']).status, 0);
     const mate = ledger(root, ['outcome', runDir, '2', 'died', 'double count']);
     assert.strictEqual(mate.status, 1, mate.stderr);
@@ -1226,7 +1226,7 @@ test('a dispatch on a tier the profile did not name for its role is reported by 
     ledger(root, ['dispatch', runDir, 'implementer: C2']);
     ledger(root, ['dispatch', runDir, 'implementer: C2', '--source', 'hook', '--model', 'sonnet']);
     ledger(root, ['dispatch', runDir, 'qa: contract [full]']);
-    ledger(root, ['dispatch', runDir, 'qa: contract [full]', '--source', 'hook', '--model', 'opus']);
+    ledger(root, ['dispatch', runDir, 'qa: contract [full]', '--source', 'hook', ...JUDGE_TASK, '--model', 'opus']);
     ledger(root, ['dispatch', runDir, 'implementer: C3']);
     ledger(root, ['dispatch', runDir, 'implementer: C3', '--source', 'hook']);
     settleDispatches(root, runDir);

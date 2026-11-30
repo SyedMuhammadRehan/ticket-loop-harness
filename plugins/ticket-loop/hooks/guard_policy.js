@@ -725,7 +725,6 @@ function clearedIn(home, opts, canon) {
   return [...(opts.cleared || []), ...scoped.map((c) => c.glob)];
 }
 
-// The cleared globs that hold for an edit of the absolute path `file`.
 function clearedAt(file, opts = {}) {
   const canon = makeCanon(opts);
   const abs = canon(file) || foldPath(file);
