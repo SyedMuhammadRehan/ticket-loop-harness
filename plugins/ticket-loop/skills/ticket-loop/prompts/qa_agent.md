@@ -50,9 +50,14 @@ ran the frozen `run:` command itself and sealed its exit code, and `"atHead": tr
 on exactly the files at the tip of the ticket branch. Those are proven; do not run them again.
 Re-running a sealed suite or analyzer costs minutes and adds nothing you can judge with.
 
+`completeness.wholeSuite` is the same for the repo's whole suite and analyzer: the ledger ran
+both on the base before the change and at the tip, and compared them. `"test": "clean"` and
+`"analyze": "clean"` mean nothing that worked before is broken now; do not run either again.
+
 Each of these is a finding, never something to quietly re-check: a criterion with
 `"atHead": false` (the branch moved after it passed), `"by": "asserted"`, a result that is not
-PASS, or `"passed": false` for a reason the report does not explain.
+PASS, a `wholeSuite` part that is not `clean` or `none` (`regression` and `new-issues` are a
+BLOCK), or `"passed": false` for a reason the report does not explain.
 
 Spend your time on what only you can do: whether these are the right checks, whether a test
 would still pass on a wrong implementation, and whether the change meets every acceptance

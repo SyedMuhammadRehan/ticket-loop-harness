@@ -126,6 +126,7 @@ plugins/ticket-loop/
       validate_done.js               # done-list + approach contract validator → validation receipt
       freeze_done.js                 # draft → frozen done.md + done.approved.md (receipt-gated)
       ledger.js                      # budget, stage receipts, check history, QA scope, cost, integrity report
+      regression.js                  # the whole suite and analyzer at the tip against the base: what this change broke
       memory.js                      # cross-run lessons store
       verify_falsifiable.js          # preflight: can verify.test actually fail?
       worktree_deps.js               # reuse the main repo's dependencies when the lockfile is identical
@@ -172,6 +173,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `publish.allowed` / `publish.platform` | what a finished run may publish: any of `push` (the ticket branch only), `pr` (open the PR/MR), `ticket` (comment and move to review). Empty by default, so the loop hands off and publishes nothing. Each allowed act is asked separately at the start of every run. `platform` names GitHub or GitLab for a self-hosted remote whose URL does not say which |
 | `approvalMinutes` | how long a phone answer stays usable to back a clearance or raise (default 60); each answer backs one act |
 | `staleRunHours` | how long an open run may sit idle before the hooks call it ABANDONED when another session meets it (default 24). The gates keep enforcing either way; this only decides the wording |
+| `requireWholeSuite` | default `true`: a run passes only when the whole `verify.test` and `verify.analyze` at the branch tip broke nothing that worked on the base (`ledger.js baseline` then `ledger.js suite`). `false` leaves completeness to the criteria, for a repo whose whole suite cannot run per ticket; an org policy with `requireWholeSuite: true` refuses that |
 | `maxStartContext` | how much context a session may already carry when a run starts (default 200000 tokens; 0 turns the check off). Over it, the write guard refuses `ledger.js init` and says to start a new session, because every call in the run would re-send that earlier work. `--keep-context "<why>"` starts it anyway and records why |
 | `attribution.commitTrailer` | repo policy on AI attribution: a trailer string appended to every worktree commit (for teams that require disclosure), or `null` (default) for clean commits with none. The implementer is also barred from AI-style narration comments — new code must be indistinguishable from the code around it |
 
@@ -361,9 +363,20 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   pass, or a red at the pass's own tree proves nothing. With `requireTestFirst: true` in the
   profile, or forced by the org policy, a run without it has not passed. The dashboard shows it
   per criterion.
+- **Broke nothing else** — the criteria run the tests a ticket names, so a change that breaks a
+  test elsewhere passes every one of them. Before any change, `ledger.js baseline <runDir> --cwd
+  <wt>` runs the profile's whole `verify.test` and `verify.analyze` on the base and seals what
+  they report; it refuses a worktree that is off the base or holds any change, so a baseline
+  cannot absorb the run's own work. At the tip, `ledger.js suite` runs both again and seals the
+  comparison: `regression` (green on the base, red now), `new-issues` (analyzer lines the base
+  did not print, compared with line numbers, timings and the checkout path taken out, so old
+  findings that merely moved stay old), `already-red` (failing on the base too), or `clean`. The
+  record counts only while it ran on the files at the branch tip, the verify gate refuses a run
+  with none there, and only `clean` passes. A run started before this rule carries no marker in
+  its init record and is judged as it was.
 - **Intact is not passed** — `ledger.js verify` reports `completeness` beside integrity: the
   verdict, every frozen criterion's latest result, and `passed`, true only for a passing verdict
-  with every criterion PASS by a method other than `asserted`. A run that recorded nothing, or
+  with every criterion PASS by a method other than `asserted`, and the whole suite clean. A run that recorded nothing, or
   recorded failures faithfully, verifies intact and not passed; export, publish and the CI check
   read `passed`.
 - **The chosen design must name what it reuses** — `validate_done.js` requires the `## Chosen`
@@ -488,13 +501,20 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   run shares one deadline inside the hook's own 600 s, so a slow suite blocks as "not verified
   in time" instead of the hook being killed and the stop going through.
 - **A green suite is not the whole check** — the same gate reads the lines the change ADDED and
-  refuses a "done" claim that ships a debug artefact (`console.log`, `debugger`) or an apparent
+  refuses a "done" claim that ships a debug artefact or an apparent
   secret (a credential-shaped name assigned a literal of any length worth hiding). Tests pass
   over both. Added lines only, so reformatting a file that already had logging does not blame
   the change that reformatted it; test and e2e paths are exempt from the secret rule because
   fixtures need credential-shaped strings; and the value itself is redacted in the message,
-  since that message is fed back into the session. Set `hooks.stopGate.hygiene: false` to turn
-  it off.
+  since that message is fed back into the session. Debug artefacts are `console.log` and
+  `debugger` anywhere, plus what each language's own linters reject in its own files: Dart
+  `print(` (debugPrint is the shipped form), Python `breakpoint()` and pdb, Ruby `binding.pry`,
+  PHP `var_dump`/`dd`, JVM `System.out.println` and `printStackTrace()`, C# `Debugger.Break()`,
+  Go `runtime.Breakpoint()`. Python's and Go's print are not listed, since a program's output
+  is often printed. In test files, a focused test (`.only`, `fit`, `solo: true`) or an
+  unconditional skip (`.skip`, `xit`, `skip: true`, `@pytest.mark.skip`, `@Disabled`) also
+  blocks: a focused test makes the runner skip the rest and still exit green. So does a merge
+  conflict marker. Set `hooks.stopGate.hygiene: false` to turn it off.
 - **Approach contract isn't opt-out** — if the survey produced a `codebase-map.md`, the change
   was judged feature-sized and `approach.md` becomes *mandatory*; deleting it to skip the
   failure-mode contract no longer works. Every failure mode must map to a criterion or an
@@ -746,6 +766,17 @@ breaches, and that is judgement.
   matches the Agent tool's completion notice. The prompt-size floor means an unreported dispatch
   is not free, but it is far below what a dispatch really costs. Read the figure against the
   notice when it matters.
+- **That the analyzer comparison read every finding as one line.** `ledger.js suite` compares
+  output lines with numbers and the checkout path taken out. A finding that spans several lines,
+  or prints a word that changes on every run, can read as new when it is not (the run then fails
+  and lists it, so you see it). The other way round is silent: a change that removes one finding
+  and adds another whose line reads the same nets to nothing new.
+- **That a red tip is the change's fault.** A flaky test that fails at the tip reads as a
+  `regression`; run `ledger.js suite` again, and the latest record counts. A suite slower than 30
+  minutes needs `--timeout-ms`.
+- **Leftovers no rule lists.** The hygiene rules catch what each language's linters already call a
+  leftover. A Python or Go print, a stray `debugPrint`, commented-out code and a new TODO are the
+  QA judge's to find, not a gate's.
 - **That the stop gate's narrowed run saw a cross-file break.** With `incremental` on, a stop tests
   only files changed since the gate last passed, so an edit to one file that breaks the test of
   another file already passed is not re-run at that stop. The gate never re-ran tests of untouched

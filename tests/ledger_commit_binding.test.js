@@ -28,7 +28,8 @@ function frozenRunOnBranch(branch = 'ticket/T-1') {
   fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.agents', 'ticket-loop.config.json'),
-    JSON.stringify({ verify: { test: 'node tests.js', analyze: 'node lint.js' } })
+    // The whole suite's own binding to the tip is whole_suite.test.js's; here only the criteria decide.
+    JSON.stringify({ verify: { test: 'node tests.js', analyze: 'node lint.js' }, requireWholeSuite: false })
   );
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'feature.js'), 'module.exports = "no";\n');

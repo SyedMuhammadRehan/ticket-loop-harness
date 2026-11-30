@@ -154,7 +154,7 @@ accepts harness commands only from the scripts beside its own hooks.
 5. **Optional: an org policy.** Put a policy JSON at `~/.claude/ticket-loop/policy.json` (or set
    `TICKET_LOOP_POLICY`) to set a floor every repo's profile must meet: extra `riskPaths`,
    `allowedModels` per role, `qaScope.maxSmallDiffLines`, `requireMatchingTest`,
-   `attribution.commitTrailer`. `doctor.js` reports a profile that breaks it.
+   `requireTestFirst`, `requireWholeSuite`, `attribution.commitTrailer`. `doctor.js` reports a profile that breaks it.
 6. **Optional, and recommended if you walk away from runs: notifications.** Put your channels in
    `~/.claude/ticket-loop/notify.json` (the format is at the top of `scripts/notify.js`): any of
    ntfy, Telegram, WhatsApp, Slack, Discord or a webhook, as many as you like, so one blocked

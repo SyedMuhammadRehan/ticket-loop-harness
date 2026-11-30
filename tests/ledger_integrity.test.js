@@ -16,6 +16,7 @@ const {
   ledger,
   runScript,
   settleDispatches,
+  sealSuite,
   SCRIPTS_DIR,
   RUNNABLE_CONFIG,
   PASSES,
@@ -47,6 +48,7 @@ function ok(root, args) {
 function closedWith(checks, draft = draftOf()) {
   const run = frozen(RUNNABLE_CONFIG, draft);
   for (const [id, result, by] of checks) ok(run.root, ['check', run.runDir, id, result, '--by', by, '--cwd', run.root]);
+  sealSuite(run.root, run.runDir);
   assert.strictEqual(judge(run.root, run.runDir, 'APPROVE').status, 0);
   fs.writeFileSync(path.join(run.runDir, 'report.md'), '# Report\n');
   ok(run.root, ['gate', run.runDir, 'report', '--evidence', path.join(run.runDir, 'report.md')]);
@@ -231,7 +233,15 @@ test('verify says whether the run passed: an intact record of failure or of noth
     ok(bare.root, ['close', bare.runDir]);
     const onlyReport = JSON.parse(ledger(bare.root, ['verify', bare.runDir]).stdout);
     assert.strictEqual(onlyReport.intact, true, 'close stays permissive');
-    assert.deepStrictEqual(onlyReport.completeness, { verdict: null, frozenCriteria: 0, criteria: [], requireTestFirst: false, head: null, passed: false });
+    assert.deepStrictEqual(onlyReport.completeness, {
+      verdict: null,
+      frozenCriteria: 0,
+      criteria: [],
+      requireTestFirst: false,
+      wholeSuite: { required: true, test: 'missing', analyze: 'none', passed: false },
+      head: null,
+      passed: false,
+    });
 
     const report = JSON.parse(ledger(failed.root, ['verify', failed.runDir]).stdout);
     assert.strictEqual(report.intact, true);

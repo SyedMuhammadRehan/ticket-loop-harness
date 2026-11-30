@@ -8,6 +8,7 @@ const {
   rmDir,
   ledger,
   settleDispatches,
+  sealSuite,
   chainDirFor,
   runScript,
   HOOKS_DIR,
@@ -41,6 +42,7 @@ function reportedRun() {
   freezeRun(root, runDir, DRAFT);
   ok(['check', runDir, 'C1', 'PASS', '--by', 'command', '--cwd', root]);
   ok(['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root]);
+  sealSuite(root, runDir);
   ok(['gate', runDir, 'verify', '--evidence', brief]);
   const verdict = judge(root, runDir, 'APPROVE');
   assert.strictEqual(verdict.status, 0, verdict.stderr);
@@ -413,8 +415,14 @@ test('receipt-backed stages are bound to the record they claim, not to a file', 
     assert.strictEqual(verify.status, 1, verify.stderr);
     assert.ok(verify.stderr.includes('no sealed "check" record'), verify.stderr);
 
-    // Recording a real check unlocks the verify gate, and nothing else does.
+    // A real check and the whole suite at the tip unlock the verify gate, and nothing else does.
     assert.strictEqual(ledger(root, ['check', runDir, 'C1', 'PASS', '--by', 'command', '--cwd', root]).status, 0);
+    const noSuite = ledger(root, ['gate', runDir, 'verify']);
+    assert.strictEqual(noSuite.status, 1, noSuite.stderr);
+    assert.ok(noSuite.stderr.includes('the whole suite has not been run at the tip'), noSuite.stderr);
+    fs.mkdirSync(path.join(root, 'tests'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'tests', 'run.js'), 'process.exit(0);\n');
+    assert.strictEqual(ledger(root, ['suite', runDir, '--cwd', root]).status, 0);
     assert.strictEqual(ledger(root, ['gate', runDir, 'verify']).status, 0);
   } finally {
     rmDir(root);

@@ -16,6 +16,7 @@ const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const ledger = require('./ledger.js');
 const { remoteOf, titleOf, body } = require('./handoff.js');
+const { wholeSuiteProblems } = require('./regression.js');
 
 // For tests and wrapped CLIs: a JSON array that replaces `gh` or `glab`, e.g. ["node","fake.js"].
 const CLI_OVERRIDE = 'TICKET_LOOP_PUBLISH_CLI';
@@ -54,6 +55,7 @@ function readinessProblems(runDir) {
     else if (c.result !== 'PASS') problems.push(`${c.id} last recorded ${c.result}`);
     else if (c.by === 'asserted') problems.push(`${c.id} passed only by ${c.by}`);
   }
+  problems.push(...wholeSuiteProblems(done.wholeSuite));
   return problems;
 }
 

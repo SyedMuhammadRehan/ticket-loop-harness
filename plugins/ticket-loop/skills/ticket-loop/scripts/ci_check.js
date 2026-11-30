@@ -20,6 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { verifyBundle, canonical } = require('./verify_bundle.js');
 const { runCriterion } = require('./ledger.js');
+const { wholeSuiteProblems } = require('./regression.js');
 
 const TRUST_FILE = '.agents/ticket-loop.trust';
 const PROFILE_FILE = '.agents/ticket-loop.config.json';
@@ -118,7 +119,11 @@ function check(argv, cwd = process.cwd()) {
     const done = attestation.completeness;
     if (!done || done.passed !== true) {
       const open = ((done && done.criteria) || []).filter((c) => c.result !== 'PASS' || c.by === 'asserted').map((c) => `${c.id} ${c.result}`);
-      failures.push(`the run's criteria did not all pass${open.length ? `: ${open.join(', ')}` : done ? '' : ' (the bundle records no completeness)'}`);
+      const whole = wholeSuiteProblems(done && done.wholeSuite);
+      if (open.length || !whole.length) {
+        failures.push(`the run's criteria did not all pass${open.length ? `: ${open.join(', ')}` : done ? '' : ' (the bundle records no completeness)'}`);
+      }
+      failures.push(...whole);
     }
     const attested = attestation.headSha;
     if (!attested) {

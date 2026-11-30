@@ -15,9 +15,15 @@ that changes a file (a QA fix, a cleanup), run every command criterion again, no
 the change touched; `ledger.js verify` marks a pass the tip has moved past `"atHead": false`,
 and the run does not pass while one is.
 
-1. `{verify.analyze}` → zero errors (skip when null).
-2. `{verify.test}` → full suite green. Goldens or snapshots excluded from it are SKIPPED
-   (local-only convention) and go under "not verified", never inside COMPLETE.
+1–2. Commit, then `node <SKILL_DIR>/scripts/ledger.js suite <runDir> --cwd <wt>`: the ledger runs
+   the whole `{verify.test}` and `{verify.analyze}` and compares them with the Stage 0 baseline.
+   `clean` on both is the only pass. `regression` (green on the base, red now) and `new-issues`
+   (analyzer findings the base did not have, each listed) are this change's → Stage 10. A suite
+   `already-red` on the base is not this run's to fix: go on, and the report says the run could
+   not show it broke nothing. The record is held against the branch tip like a criterion, and
+   the verify gate refuses a run with none at the tip. Do not run the whole suite or the analyzer
+   by hand as well; this is that run. Goldens or snapshots excluded from `{verify.test}` are
+   SKIPPED (local-only convention) and go under "not verified", never inside COMPLETE.
 3. Token criteria (when `designSource != none`): run their named test files.
 4. Runtime criteria (SKIPPED when LOGIC-ONLY or Playwright is down): launch the app per the
    repo's run conventions, in a desktop browser context (set the viewport, and check the user

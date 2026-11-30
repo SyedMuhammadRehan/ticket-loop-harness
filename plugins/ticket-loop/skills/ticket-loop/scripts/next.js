@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
+const regression = require('./regression.js');
 
 const SKILL_DIR = path.join(__dirname, '..');
 const STAGES_DIR = path.join(SKILL_DIR, 'stages');
@@ -33,7 +34,14 @@ function step(stage, why, also = []) {
 // The first thing the chain does not yet show as done, in the order a run does them.
 function decide(state) {
   const { gates, skipped, criteria, verdict, verdictAfterLastCheck } = state;
+  const whole = state.wholeSuite || { required: false };
   const has = (g) => gates.includes(g);
+  const wholeParts = (statuses) => (whole.required ? ['test', 'analyze'].filter((p) => statuses.includes(whole[p])) : []);
+  const unrun = wholeParts(['missing', 'stale']);
+  // A suite already red on the base is the repo's, not this run's to fix: the run goes on, and
+  // its completeness says it could not show it broke nothing.
+  const broken = wholeParts(['regression', 'red', 'new-issues']);
+  const wholeWhy = (parts) => parts.map((p) => regression.explain(p, whole[p])).join('; ');
   if (!has('intake')) return step(1, 'the ticket brief is not gated yet; decide fast-track before the gate', [2]);
   for (const [name, n] of Object.entries(SKIPPABLE)) {
     if (!has(name) && !skipped.includes(name)) return step(n, `${name} has neither a gate nor a sealed skip`);
@@ -46,9 +54,13 @@ function decide(state) {
     if (failing.length) return step(10, `${failing.map((c) => c.id).join(', ')} last recorded FAIL`, [8]);
     if (unchecked.length === criteria.length) return step(7, 'no criterion has a result yet', [8]);
     if (unchecked.length) return step(8, `${unchecked.map((c) => c.id).join(', ')} still unchecked`, [7]);
+    if (broken.length) return step(10, wholeWhy(broken), [8]);
+    if (unrun.length) return step(8, `every criterion has a result, but ${wholeWhy(unrun)}`);
     return step(8, 'every criterion has a result; commit and record the verify gate');
   }
   if (failing.length) return step(10, `${failing.map((c) => c.id).join(', ')} last recorded FAIL after the verify gate`, [8]);
+  if (broken.length) return step(10, `after the verify gate, ${wholeWhy(broken)}`, [8]);
+  if (unrun.length) return step(8, `after the verify gate, ${wholeWhy(unrun)}`);
   if (!verdict) return step(9, 'no QA verdict is sealed yet');
   if (verdict === BLOCK) {
     return verdictAfterLastCheck
@@ -90,6 +102,7 @@ function nextStep(runDir, ledger) {
     gates: c.gates,
     skipped: chain.ofKind(runDir, 'skip').map((r) => r.payload.stage),
     criteria: done.criteria,
+    wholeSuite: done.wholeSuite,
     verdict: c.verdict,
     verdictAfterLastCheck: !!lastVerdict && (!lastCheck || lastVerdict.seq > lastCheck.seq),
   });

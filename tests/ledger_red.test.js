@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkTmpDir, rmDir, ledger, settleDispatches, freezeRun, judge } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, rmDir, ledger, settleDispatches, sealSuite, freezeRun, judge } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 // C1 passes once feature.js exists in the directory it runs in, like a test of code not yet written.
@@ -164,6 +164,7 @@ function finished(profile) {
   fs.writeFileSync(path.join(run.root, 'feature.js'), '');
   assert.strictEqual(pass(run.root, run.runDir, 'C1').status, 0);
   assert.strictEqual(pass(run.root, run.runDir, 'C2').status, 0);
+  sealSuite(run.root, run.runDir);
   assert.strictEqual(judge(run.root, run.runDir, 'APPROVE').status, 0);
   settleDispatches(run.root, run.runDir);
   return run;

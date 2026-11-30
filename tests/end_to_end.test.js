@@ -96,6 +96,9 @@ test('a run that follows the playbook completes with an intact, fully-receipted 
     fs.writeFileSync(path.join(root, 'pass.flag'), '');
     ok(['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root, 'fixed on attempt 2']);
     ok(['check', runDir, 'C3', 'PASS', '--by', 'command', '--cwd', root]);
+    // ...and the repo's whole suite and analyzer, which the criteria alone do not run.
+    for (const f of ['tests.js', 'lint.js']) fs.writeFileSync(path.join(root, f), 'process.exit(0);\n');
+    ok(['suite', runDir, '--cwd', root]);
     ok(['gate', runDir, 'verify']);
 
     // Stage 9 — QA seals its own verdict over the contract it read
