@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkRun, mkTmpDir, rmDir, runScript, ledger, freezeRun, judge, settleDispatches } = require('./helpers.js');
+const { SCRIPTS_DIR, mkRun, mkTmpDir, rmDir, runScript, ledger, freezeRun, judge, settleDispatches, JUDGE_TASK } = require('./helpers.js');
 
 const VERIFY = { test: 'node tests.js', analyze: 'node lint.js' };
 const DRAFT =
@@ -309,7 +309,7 @@ test('a judge dispatched before the contract was frozen cannot seal a verdict ov
   const { root, runDir } = mkRun({ verify: VERIFY });
   try {
     assert.strictEqual(ledger(root, ['init', runDir, 'base123']).status, 0);
-    assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook']).status, 0);
+    assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]).status, 0);
     freezeRun(root, runDir, DRAFT);
     const inputs = ['done.approved.md', 'done-additions.md'].flatMap((f) => ['--inputs', path.join(runDir, f)]);
     const early = ledger(root, ['verdict', runDir, 'APPROVE', ...inputs]);

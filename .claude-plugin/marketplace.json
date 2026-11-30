@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "ticket-loop-harness",
-  "description": "A loop-engineering harness for Claude Code — ticket to reviewed branch, stack-agnostic.",
+  "description": "Don't just generate code, prove it works. A loop-engineering harness for Claude Code — ticket to reviewed branch, stack-agnostic.",
   "owner": {
     "name": "Syed Muhammad Rehan",
     "email": "syedrehan55.rs@gmail.com"
@@ -9,10 +9,10 @@
   "plugins": [
     {
       "name": "ticket-loop",
-      "description": "Loop-engineering harness: ticket → frozen spec → TDD → verify → adversarial QA → evidence report, with guardrail hooks, human gates, an attempt ledger, and cross-run memory. Stack-agnostic via a per-repo profile.",
+      "description": "Don't just generate code, prove it works. Loop-engineering harness: ticket → frozen spec → TDD → verify → adversarial QA → evidence report, with guardrail hooks, human gates, an attempt ledger, and cross-run memory. Stack-agnostic via a per-repo profile.",
       "author": { "name": "Syed Muhammad Rehan" },
       "category": "workflow",
-      "version": "0.54.0",
+      "version": "0.55.0",
       "source": "./plugins/ticket-loop"
     }
   ]

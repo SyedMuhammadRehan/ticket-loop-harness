@@ -1,7 +1,6 @@
 'use strict';
-// A repo's profile names commands the harness runs with no prompt: the after-edit format and
-// analyze, the stop gate's suite, and the ledger's checks. None of them runs until the person has
-// approved that exact profile on this machine, and the approval lives outside every repo.
+// A profile's commands (post_edit, the stop gate, the ledger's checks) run only once this machine
+// approved that exact profile.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

@@ -1,5 +1,7 @@
 # ticket-loop — a loop-engineering harness for Claude Code
 
+**Don't just generate code, prove it works.**
+
 Give Claude Code a ticket and get back a reviewed branch with the evidence for it: a definition
 of done frozen before any code, tests run by the harness rather than reported to it, an
 independent QA judge, and a sealed record of every step.
@@ -964,6 +966,13 @@ Named limits, so they are not mistaken for guarantees:
 - **`verify` does not prove the judge was independent.** It proves the verdict sealed the frozen
   contract and was backed by a `ticket-loop-qa` dispatch the hook counted. It cannot prove which
   process typed the verdict command: process identity is not available to it.
+- **The judge's task text is on the record, not judged.** The dispatch hook saves what a judge was
+  handed under `<git dir>/ticket-loop/<TICKET>/judge-prompts/`, seals its hash with the dispatch,
+  and the verdict carries the same hash; `verify` reports a verdict with no sealed text, or a text
+  changed since. Whether that text was a fair brief is for whoever reads it. A dispatch recorded
+  with `ledger.js dispatch --source hook --prompt-file <file>` by hand, rather than by the hook, seals
+  whatever it is given; compare the saved text with the Agent call in the session log when it
+  matters.
 - **Timestamps are only checked for order.** `at` is this machine's clock at the append. `verify`
   reports a record dated more than five minutes before the one ahead of it, so a record slipped
   into the past shows. A clock that was simply wrong, or a record dated in the future, does not,

@@ -20,7 +20,7 @@ const LEDGER_TIMEOUT_MS = 15000;
 // The ledger must be new enough to keep counters in the sealed chain. An older one accepts
 // `dispatch` happily, writes pre-chain state, and leaves the cap unenforced — so probe first
 // and refuse to call it, rather than corrupting the mirror and reporting a budget that isn't.
-const REQUIRED_LEDGER_PROTOCOL = 2;
+const REQUIRED_LEDGER_PROTOCOL = 3;
 
 // Returns the script's protocol number, or null when it is too old to have one.
 function ledgerProtocol(ledger, cwd) {
@@ -297,6 +297,7 @@ async function main() {
     return;
   }
   const context = dispatchContext(status, runDir, input.session_id, config.staleRunHours);
+  const judging = isJudge(toolInput);
   const res = spawnSync(
     process.execPath,
     [
@@ -305,8 +306,9 @@ async function main() {
       '--prompt-chars', String(promptCharsOf(toolInput)),
       ...(input.session_id ? ['--session', String(input.session_id)] : []),
       ...(typeof toolInput.model === 'string' && toolInput.model.trim() ? ['--model', toolInput.model.trim()] : []),
+      ...(judging ? ['--prompt-file', '-'] : []),
     ],
-    { encoding: 'utf8', cwd: root, timeout: LEDGER_TIMEOUT_MS }
+    { encoding: 'utf8', cwd: root, timeout: LEDGER_TIMEOUT_MS, ...(judging ? { input: String(toolInput.prompt || '') } : {}) }
   );
 
   // Success is the ONLY outcome that permits the dispatch. Enumerating the refusal codes

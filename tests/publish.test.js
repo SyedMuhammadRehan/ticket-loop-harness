@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkTmpDir, rmDir, runScript } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, rmDir, runScript, JUDGE_TASK } = require('./helpers.js');
 
 const LEDGER = path.join(SCRIPTS_DIR, 'ledger.js');
 const PUBLISH = path.join(SCRIPTS_DIR, 'publish.js');
@@ -84,7 +84,7 @@ function finishedRun(t, opts = {}) {
   assert.strictEqual(ledger(['suite', runDir, '--cwd', wt]).status, opts.wholeRed ? 2 : 0);
   fs.rmSync(path.join(wt, 'lint.fail'), { force: true });
   ok(['gate', runDir, 'verify', '--evidence', brief]);
-  ok(['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook']);
+  ok(['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]);
   const qaSeq = JSON.parse(ledger(['status', runDir]).stdout).open[0].seqs[0];
   ok(['verdict', runDir, opts.verdict || 'APPROVE', '--inputs', path.join(runDir, 'done.approved.md'), '--inputs', path.join(runDir, 'done-additions.md')]);
   ok(['outcome', runDir, String(qaSeq), 'ok']);

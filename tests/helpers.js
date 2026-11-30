@@ -20,6 +20,11 @@ const TEST_HOME = path.join(os.tmpdir(), `ticket-loop-test-home-${process.pid}`)
 const trust = require(path.join(SCRIPTS_DIR, 'trust.js'));
 const { findRepoRoot } = require(path.join(HOOKS_DIR, 'hook_lib.js'));
 
+// Fixtures that record a judge's dispatch by hand pass these, as the hook passes the judge's prompt.
+const JUDGE_TASK_FILE = path.join(os.tmpdir(), `ticket-loop-judge-task-${process.pid}.md`);
+fs.writeFileSync(JUDGE_TASK_FILE, '# Adversarial QA judge\nJudge the frozen contract.\n');
+const JUDGE_TASK = ['--prompt-file', JUDGE_TASK_FILE];
+
 function inputPaths(input) {
   try {
     const parsed = JSON.parse(input);
@@ -165,7 +170,7 @@ function freezeRun(root, runDir, draft = draftOf()) {
 // The QA judge as the dispatch hook records it, then the verdict it seals over the frozen
 // contract. Returns the verdict command's result.
 function judge(root, runDir, verdict = 'APPROVE', label = 'ticket-loop:ticket-loop-qa: contract [full]') {
-  const d = ledger(root, ['dispatch', runDir, label, '--source', 'hook']);
+  const d = ledger(root, ['dispatch', runDir, label, '--source', 'hook', ...JUDGE_TASK]);
   if (d.status !== 0) throw new Error(`judge dispatch failed: ${d.stderr}`);
   const inputs = ['done.approved.md', 'done-additions.md']
     .map((f) => path.join(runDir, f))
@@ -194,4 +199,5 @@ module.exports = {
   draftOf,
   freezeRun,
   judge,
+  JUDGE_TASK,
 };

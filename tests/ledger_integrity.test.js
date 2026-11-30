@@ -23,7 +23,7 @@ const {
   FAILS,
   draftOf,
   freezeRun,
-  judge,
+  judge, JUDGE_TASK,
 } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -68,14 +68,14 @@ test('a verdict is backed only by an open QA judge the hook dispatched after the
     ok(root, ['dispatch', runDir, JUDGE]);
     assert.strictEqual(verdict().status, 3, 'a judge dispatch the orchestrator typed itself is not one the hook saw');
 
-    ok(root, ['dispatch', runDir, JUDGE, '--source', 'hook']);
+    ok(root, ['dispatch', runDir, JUDGE, '--source', 'hook', ...JUDGE_TASK]);
     const judgeSeq = chain.last(runDir, 'dispatch').seq;
     ok(root, ['outcome', runDir, String(judgeSeq), 'ok']);
     const afterOutcome = verdict();
     assert.strictEqual(afterOutcome.status, 1, 'a judge that has returned can no longer seal');
     assert.strictEqual(chain.ofKind(runDir, 'verdict').length, 0);
 
-    ok(root, ['dispatch', runDir, JUDGE, '--source', 'hook']);
+    ok(root, ['dispatch', runDir, JUDGE, '--source', 'hook', ...JUDGE_TASK]);
     const open = chain.last(runDir, 'dispatch').seq;
     ok(root, ['dispatch', runDir, 'general-purpose: fix C2', '--source', 'hook']);
     assert.strictEqual(verdict().status, 0);
@@ -147,7 +147,7 @@ test('deleting the close marker re-opens nothing: the ledger still refuses, clos
     assert.strictEqual(close.payload.reportGateSeq, chain.ofKind(runDir, 'gate').find((r) => r.payload.stage === 'report').seq);
 
     fs.rmSync(path.join(runDir, 'closed.json'));
-    for (const args of [['dispatch', runDir, JUDGE, '--source', 'hook'], ['verdict', runDir, 'APPROVE', ...inputs]]) {
+    for (const args of [['dispatch', runDir, JUDGE, '--source', 'hook', ...JUDGE_TASK], ['verdict', runDir, 'APPROVE', ...inputs]]) {
       const res = ledger(root, args);
       assert.strictEqual(res.status, 1, `${args[0]} must still refuse: ${res.stdout}`);
       assert.match(res.stderr, /CLOSED/);
@@ -296,7 +296,7 @@ test('a return is routed by agent id, then to the oldest unmarked dispatch of it
   try {
     ok(root, ['init', runDir, 'abc']);
     ok(root, ['dispatch', runDir, 'general-purpose: C1', '--source', 'hook']);
-    ok(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: review', '--source', 'hook']);
+    ok(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: review', '--source', 'hook', ...JUDGE_TASK]);
     ok(root, ['dispatch', runDir, 'general-purpose: C2', '--source', 'hook']);
     const mark = (...args) => {
       ok(root, ['returned', runDir, ...args]);
