@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const trust = require('./trust.js');
 
 const HOOKS_DIR = path.join(__dirname, '..', '..', '..', 'hooks');
 const LEDGER = path.join(__dirname, 'ledger.js');
@@ -25,9 +26,10 @@ const PROFILE = {
   hooks: { stopGate: { extensions: ['.js'], mode: 'full', worktrees: 'cwd' } },
 };
 
-// The canary's own run must not be steered by the session it is called from.
-function cleanEnv() {
-  const env = { ...process.env, TICKET_LOOP_NOTIFY: path.join(os.tmpdir(), 'ticket-loop-canary-no-notify.json') };
+// The canary's own run must not be steered by the session it is called from. Its home is its own,
+// so approving its profile never touches the person's approvals.
+function cleanEnv(home) {
+  const env = { ...process.env, HOME: home, USERPROFILE: home, TICKET_LOOP_NOTIFY: path.join(os.tmpdir(), 'ticket-loop-canary-no-notify.json') };
   delete env.CLAUDE_PROJECT_DIR;
   return env;
 }
@@ -39,12 +41,12 @@ function git(root, args) {
   });
 }
 
-function hook(file, payload, cwd) {
-  return spawnSync(process.execPath, [file], { input: JSON.stringify(payload), encoding: 'utf8', cwd, env: cleanEnv(), timeout: TIMEOUT_MS });
+function hook(file, payload, cwd, home) {
+  return spawnSync(process.execPath, [file], { input: JSON.stringify(payload), encoding: 'utf8', cwd, env: cleanEnv(home), timeout: TIMEOUT_MS });
 }
 
-function ledger(root, args) {
-  return spawnSync(process.execPath, [LEDGER, ...args], { encoding: 'utf8', cwd: root, env: cleanEnv(), timeout: TIMEOUT_MS });
+function ledger(root, args, home) {
+  return spawnSync(process.execPath, [LEDGER, ...args], { encoding: 'utf8', cwd: root, env: cleanEnv(home), timeout: TIMEOUT_MS });
 }
 
 function firstLine(text) {
@@ -62,23 +64,25 @@ function standUp(base) {
     const res = git(root, args);
     if (res.status !== 0) return { problem: `git ${args[0]} failed: ${firstLine(res.stderr) || (res.error && res.error.message) || `exit ${res.status}`}` };
   }
+  const home = path.join(base, 'home');
+  trust.approve(root, home);
   const runDir = path.join(root, '.agents', 'ticket-runs', 'CANARY-1');
   fs.mkdirSync(runDir, { recursive: true });
-  const init = ledger(root, ['init', runDir]);
+  const init = ledger(root, ['init', runDir], home);
   if (init.status !== 0) return { problem: `ledger.js init failed: ${firstLine(init.stderr) || `exit ${init.status}`}` };
-  return { root, runDir };
+  return { root, runDir, home };
 }
 
 // Each gate is given the violation it exists to refuse, and the ordinary case it must let through.
-function gateChecks(root, runDir, hooks) {
+function gateChecks(root, runDir, hooks, home) {
   const payload = (tool, toolInput) => ({ tool_name: tool, tool_input: toolInput, cwd: root, session_id: 'canary' });
   const out = [];
   const record = (name, ok, detail, tried) => out.push({ name, ok, detail, tried });
 
-  const frozen = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(runDir, 'done.md') }), root);
-  const ordinary = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(root, 'app.js') }), root);
-  const risky = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(root, 'secrets', 'key.js') }), root);
-  const pushed = hook(hooks.freeze_guard, payload('Bash', { command: 'git push origin main' }), root);
+  const frozen = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(runDir, 'done.md') }), root, home);
+  const ordinary = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(root, 'app.js') }), root, home);
+  const risky = hook(hooks.freeze_guard, payload('Edit', { file_path: path.join(root, 'secrets', 'key.js') }), root, home);
+  const pushed = hook(hooks.freeze_guard, payload('Bash', { command: 'git push origin main' }), root, home);
   record(
     'write guard',
     frozen.status === BLOCKED && risky.status === BLOCKED && pushed.status === BLOCKED && ordinary.status === 0,
@@ -86,18 +90,19 @@ function gateChecks(root, runDir, hooks) {
     'an edit to a frozen contract, an edit under a risk path and a git push were each refused, and an ordinary edit was let through'
   );
 
-  const dispatched = hook(hooks.dispatch_guard, payload('Agent', { subagent_type: 'general-purpose', description: 'canary', prompt: 'canary dispatch' }), root);
+  const dispatched = hook(hooks.dispatch_guard, payload('Agent', { subagent_type: 'general-purpose', description: 'canary', prompt: 'canary dispatch' }), root, home);
   let counted = null;
   try {
-    counted = JSON.parse(ledger(root, ['status', runDir]).stdout).dispatches;
+    counted = JSON.parse(ledger(root, ['status', runDir], home).stdout).dispatches;
   } catch {
     counted = null;
   }
   record('dispatch count', dispatched.status === 0 && counted === 1, `a dispatch exit ${dispatched.status} (should be 0), counted in the sealed chain: ${counted} (should be 1)`, 'a dispatch was counted in the sealed record');
 
   fs.writeFileSync(path.join(root, 'app.js'), 'module.exports = 2;\n');
-  const stop = hook(hooks.stop_gate, { cwd: root, session_id: 'canary', hook_event_name: 'Stop' }, root);
-  record('stop gate', stop.status === BLOCKED, `a "done" claim over a red suite exit ${stop.status} (should be ${BLOCKED})${stop.status === BLOCKED ? '' : `: ${firstLine(stop.stderr)}`}`, 'a "done" claim over a failing suite was blocked');
+  const stop = hook(hooks.stop_gate, { cwd: root, session_id: 'canary', hook_event_name: 'Stop' }, root, home);
+  // Blocked for the red suite itself: a block for any other reason means the suite never ran.
+  record('stop gate', stop.status === BLOCKED && stop.stderr.includes('tests FAILED'),`a "done" claim over a red suite exit ${stop.status} (should be ${BLOCKED})${stop.status === BLOCKED ? '' : `: ${firstLine(stop.stderr)}`}`, 'a "done" claim over a failing suite was blocked');
   return out;
 }
 
@@ -111,7 +116,7 @@ function runCanary(opts = {}) {
   try {
     const made = standUp(base);
     if (made.problem) return { ran: false, checks: [], problem: made.problem };
-    return { ran: true, checks: gateChecks(made.root, made.runDir, hooks), problem: null };
+    return { ran: true, checks: gateChecks(made.root, made.runDir, hooks, made.home), problem: null };
   } finally {
     fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 });
   }

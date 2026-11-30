@@ -49,6 +49,7 @@ const { digestOf, FORMAT: ATTESTATION_FORMAT } = require('./verify_bundle.js');
 const { usageOf } = require('./transcript_cost.js');
 const papercuts = require('./papercuts.js');
 const regression = require('./regression.js');
+const trust = require('./trust.js');
 
 // Bumped when the contract between the hooks and this script changes (chain-backed counters,
 // --source de-duplication, the closed.json end-of-run marker). dispatch_guard refuses to trust
@@ -448,6 +449,15 @@ function carriedCriteria(parentDir) {
     .map((c) => ({ id: c.id, run: c.run }));
 }
 
+// The profile's commands run only once the person approved this exact profile on this machine.
+function requireTrusted(runDir, what) {
+  const root = repoRootOf(runDir);
+  const state = trust.trustOf(root);
+  if (state.trusted) return;
+  console.error(`ledger ${what}: refusing — ${trust.refusal(root, state)}`);
+  process.exit(1);
+}
+
 function cmdInit(runDir, baseSha, opts) {
   if (opts.followUpOf) {
     const problem = followUpProblem(runDir, opts.followUpOf, opts);
@@ -464,6 +474,7 @@ function cmdInit(runDir, baseSha, opts) {
     console.error(`ledger init: ${refusal}`);
     process.exit(1);
   }
+  requireTrusted(runDir, 'init');
   // Rotating the chain under a live run dir would zero a run still in flight.
   if (opts.restart && chain.exists(runDir) && fs.existsSync(budgetPath(runDir))) {
     console.error(
@@ -1317,6 +1328,7 @@ function commandResult(runDir, criterion, claimed, opts) {
     if (!/^\d+$/.test(String(opts.timeoutMs)) || Number(opts.timeoutMs) <= 0) refuse(`--timeout-ms must be a whole number above zero, got "${opts.timeoutMs}"`);
     timeoutMs = Number(opts.timeoutMs);
   }
+  requireTrusted(runDir, 'check');
   const ran = runCriterion(criterion.run, opts.cwd, timeoutMs);
   if ((claimed === 'PASS') !== (ran.exitCode === 0)) {
     refuse(
@@ -1403,6 +1415,7 @@ function cmdRed(runDir, id, opts = {}) {
     if (!/^\d+$/.test(String(opts.timeoutMs)) || Number(opts.timeoutMs) <= 0) refuse(`--timeout-ms must be a whole number above zero, got "${opts.timeoutMs}"`);
     timeoutMs = Number(opts.timeoutMs);
   }
+  requireTrusted(runDir, 'red');
   const ran = runCriterion(criterion.run, opts.cwd, timeoutMs);
   if (ran.timedOut || ran.exitCode === null) refuse(`"${ran.command}" did not finish with an exit code, so it showed no failure`);
   if (ran.exitCode === 0) {
@@ -1507,6 +1520,7 @@ function wholeRunSetup(runDir, what, opts) {
     if (!/^\d+$/.test(String(opts.timeoutMs)) || Number(opts.timeoutMs) <= 0) refuse(`--timeout-ms must be a whole number above zero, got "${opts.timeoutMs}"`);
     timeoutMs = Number(opts.timeoutMs);
   }
+  requireTrusted(runDir, what);
   const run = (command) => (command ? runCapturing(command, opts.cwd, timeoutMs, process.env, regression.SUITE_OUTPUT_KEEP_CHARS) : null);
   return { refuse, commands, run };
 }

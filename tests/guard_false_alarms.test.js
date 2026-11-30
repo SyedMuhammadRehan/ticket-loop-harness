@@ -1,5 +1,5 @@
 'use strict';
-// The write guard refused read-only commands a real run needed (CON-1420's papercuts), and let an
+// The write guard refused read-only commands a real run needed (its papercuts), and let an
 // interpreter write into a risk area. Each allowed case below is one of those refusals; each
 // refused case is the write next to it that must stay refused.
 const test = require('node:test');
@@ -17,7 +17,7 @@ const STAR = String.fromCharCode(42);
 const opts = { runActive: true, cwd: REPO, repoDirs: [REPO, WT], riskPaths: ['lib/ui/auth/**', 'src/auth/**', 'package.json'], cleared: [] };
 const denied = (cmd) => policy.commandVerdict(cmd, opts);
 
-// CON-1420's refused command, word for word but the file path: escaped quotes inside a
+// A real run's refused command, word for word but the file path: escaped quotes inside a
 // double-quoted program do not end it.
 test('a regex inside a quoted interpreter program is not a filename wildcard', () => {
   const cmd = String.raw`node -e "

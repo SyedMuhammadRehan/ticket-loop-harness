@@ -78,15 +78,21 @@ Copy `plugins/ticket-loop/skills/ticket-loop` (and `skills/qa-check`) into the r
 **The per-repo profile is executed, so it is as trusted as source code.** The command strings
 in `verify.*`, `hooks.postEdit.format`/`analyze` and `hooks.stopGate.testCommand` are run by
 the plugin's hooks, and **hooks do not prompt for permission**. That is what makes the harness
-stack-agnostic, and it is also the risk:
+stack-agnostic, and it is also the risk, so none of them runs until you approve the profile:
 
-- With a global install, opening **any** repo that ships a `.agents/ticket-loop.config.json`
-  gives that repo arbitrary command execution on your machine — at every file edit
-  (`post_edit`), run or no run, and at every Stop while a ticket run is active (`stop_gate`).
-- So: **review that file before opening an untrusted repo**, exactly as you would review a
-  `Makefile`, a `package.json` `postinstall`, or a `.vscode/tasks.json`.
-- If you work in repos you don't control, prefer the **per-project install** (option 3) so the
-  hooks only exist where you put them, or keep the global install and audit new profiles.
+- A repo's profile runs nothing on your machine until its exact content is approved for that
+  repo: `node <scripts>/trust.js` lists every command it names, and
+  `node <scripts>/trust.js --approve` records the approval in
+  `~/.claude/ticket-loop/trusted-profiles.json`. `/ticket-loop:setup` shows you the commands and
+  asks. Any change to the profile, a pulled one included, needs approving again.
+- Until then `post_edit` formats and analyzes nothing, `ledger.js init` refuses to start a run,
+  and a run already open fails its "done" claim rather than run an unapproved suite.
+- **Read the commands before you say yes**, exactly as you would review a `Makefile`, a
+  `package.json` `postinstall`, or a `.vscode/tasks.json`. The approval records that it was
+  given on this machine; it cannot show who gave it, so never let a session approve a profile
+  you have not read.
+- If you work in repos you don't control, the **per-project install** (option 3) keeps the hooks
+  only where you put them.
 
 The scripts and hooks are zero-dependency Node and readable in a sitting; `guard_policy.js` and
 `chain.js` are the two worth reading first if you want to know what the enforcement actually is.

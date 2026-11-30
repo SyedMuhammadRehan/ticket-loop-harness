@@ -1,0 +1,271 @@
+# Changelog
+
+Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
+
+## 0.54.0 — 2026-11-30
+
+- A repo's profile runs no command until the person approves that exact profile on this machine (`trust.js`).
+- A risk-area clearance opens its area only in its own run's worktree.
+- A QA judge is refused while the run's status cannot be read, so the cap on BLOCK rounds holds.
+- `verify` reports a receipt dated before the one ahead of it.
+- Internal ticket ids are gone from the docs and tests; this changelog and release tags start here.
+
+## 0.53.0 — 2026-11-30
+
+- The whole suite and analyzer are compared base vs tip, and hygiene catches debug leftovers per language.
+
+## 0.52.0 — 2026-11-29
+
+- The write guard judges commands where they run, and an inline program writing a risk area is refused.
+
+## 0.51.0 — 2026-11-28
+
+- Mid-run, the stop gate tests only what changed since its last green pass.
+
+## 0.50.0 — 2026-11-27
+
+- A sealed verdict settles its dispatch, cost finds the run worktree, and token criteria get red runs.
+
+## 0.49.0 — 2026-11-27
+
+- The QA judge reads the sealed checks and does not re-run those proven at the tip.
+
+## 0.48.0 — 2026-11-25
+
+- Sessions report harness friction as papercuts, listed per run and across a repo.
+
+## 0.47.0 — 2026-11-24
+
+- The stop gate can verify only the running ticket's worktree, the new default.
+
+## 0.46.0 — 2026-11-24
+
+- A change asked after a run closed is a follow-up run that re-checks the first.
+
+## 0.45.0 — 2026-11-23
+
+- Another session's agents in the same repo are recorded, not counted against the run.
+
+## 0.44.0 — 2026-11-19
+
+- The cost report shows how much code the main session wrote itself.
+
+## 0.43.0 — 2026-11-19
+
+- A run does not start in a session already carrying earlier work.
+
+## 0.42.0 — 2026-11-18
+
+- A run's cost is read from Claude Code's session logs, main session included.
+
+## 0.41.0 — 2026-11-18
+
+- A ticket can be built on another ticket's unmerged branch with --on.
+
+## 0.40.1 — 2026-11-17
+
+- The checked-files fingerprint is read from HEAD, so a same-size edit is not missed.
+
+## 0.40.0 — 2026-11-17
+
+- A pass belongs to the commit that ships, and intake stops on a bundled or criteria-free ticket.
+
+## 0.39.4 — 2026-11-17
+
+- A run: line that is a command and then a runner is refused at validation.
+
+## 0.39.3 — 2026-11-11
+
+- Worktree_deps accepts the worktree alone, the form Stage 0 gives.
+
+## 0.39.2 — 2026-11-11
+
+- The close stage gives the whole handoff command, and setup skips publishing with no remote.
+
+## 0.39.1 — 2026-11-11
+
+- The write guard no longer refuses the playbook's own tools mid-run.
+
+## 0.39.0 — 2026-11-11
+
+- Setup asks which model each role runs on and what a run may publish.
+
+## 0.38.0 — 2026-11-11
+
+- A bench with known answers, behaviour evals, and a sample repo for a first run.
+
+## 0.37.1 — 2026-11-11
+
+- A first screen that says what is enforced, and troubleshooting by the message shown.
+
+## 0.37.0 — 2026-11-11
+
+- Setup that proves the gates block, and a playbook that reads its place from the chain.
+
+## 0.36.4 — 2026-11-10
+
+- The remaining gaps a mutation run found, and a countersignature that follows no planted path.
+
+## 0.36.3 — 2026-11-10
+
+- A sealed file is compared by its real path.
+
+## 0.36.2 — 2026-11-10
+
+- The suite passes on Linux and macOS, and the guard compiles a glob once.
+
+## 0.36.1 — 2026-11-10
+
+- The leftovers: trust that names no key, the dashboard's Host, a CI timeout that ends its tree.
+
+## 0.36.0 — 2026-11-10
+
+- The gates follow the run, and a run is bound to its own repo.
+
+## 0.35.1 — 2026-11-05
+
+- Setup a newcomer can finish: doctor checks the profile's programs exist, init stops guessing pytest.
+
+## 0.35.0 — 2026-10-14
+
+- Tests first is a sealed red run, proven per criterion and enforceable by profile or org policy.
+
+## 0.34.0 — 2026-10-14
+
+- A run is judged by the profile it ran under, so edits after close are not tampering.
+
+## 0.33.0 — 2026-10-14
+
+- A dashboard shows every run's state, integrity, outcome and cost from the sealed chains.
+
+## 0.32.0 — 2026-10-14
+
+- .
+
+## 0.31.1 — 2026-10-09
+
+- A run starts from the base branch, and checks run inside the worktree.
+
+## 0.31.0 — 2026-10-06
+
+- A run may publish its branch, PR and ticket update, each on the person's word.
+
+## 0.30.0 — 2026-10-06
+
+- A token ceiling, a cap on QA rounds, and phone approvals that are spent once.
+
+## 0.29.0 — 2026-10-02
+
+- The person is reachable on every channel, and a stalled run says so.
+
+## 0.28.0 — 2026-10-02
+
+- An org policy sets a floor every repo's profile must meet.
+
+## 0.27.0 — 2026-10-02
+
+- A closed run is handed off as a ready pull request.
+
+## 0.26.0 — 2026-10-01
+
+- A merge check that CI runs and countersigns.
+
+## 0.25.0 — 2026-10-01
+
+- A closed run can be signed and verified by anyone.
+
+## 0.24.0 — 2026-10-01
+
+- Setup and drift are checked, and the judge is handed its consumers.
+
+## 0.23.0 — 2026-10-01
+
+- Records the model each dispatch ran on and pins the judge at high effort.
+
+## 0.22.0 — 2026-09-29
+
+- One verdict per judge, one outcome per dispatch, foreign runs named.
+
+## 0.21.1 — 2026-09-25
+
+- Reads operators inside quotes as text and recognises a quoted script path.
+
+## 0.21.0 — 2026-09-18
+
+- Detects a dispatch that stalled or was never accounted for.
+
+## 0.20.1 — 2026-09-17
+
+- Stops the write guard refusing read-only shapes.
+
+## 0.20.0 — 2026-09-17
+
+- Keeps every step inside the plugin.
+
+## 0.19.0 — 2026-09-17
+
+- Adds a survey source seam and a read hint hook.
+
+## 0.18.0 — 2026-09-15
+
+- Appends criteria through the harness and lets a logic-only run say "no tokens".
+
+## 0.17.2 — 2026-09-09
+
+- Compares lockfiles ignoring line endings; playbook reads exit codes, hands oversized diffs.
+
+## 0.17.1 — 2026-09-09
+
+- Counts a dispatch once in cost when both the playbook and the hook recorded it.
+
+## 0.17.0 — 2026-09-09
+
+- Measures dispatch cost, reviews deltas, declares slice scope, outlines trees.
+
+## 0.16.0 — 2026-09-07
+
+- Rewrites the playbook as procedure in run order, under a tested budget.
+
+## 0.12.1 — 2026-08-20
+
+- .
+
+## 0.12.0 — 2026-08-13
+
+- A result records how it was reached, a design records what it reuses.
+
+## 0.11.1 — 2026-08-13
+
+- The stop gate costs nothing outside a ticket run.
+
+## 0.11.0 — 2026-08-07
+
+- Stop paying for the same context twice.
+
+## 0.10.0 — 2026-08-07
+
+- The harness validates itself, not just the run.
+
+## 0.9.1 — 2026-08-04
+
+- The lock cannot wedge, skew cannot false-positive.
+
+## 0.9.0 — 2026-08-03
+
+- Stale-playbook detection.
+
+## 0.8.0 — 2026-08-03
+
+- Opt-in token economy, quoted-arg guard, lock contention fix, macOS CI.
+
+## 0.7.0 — 2026-08-02
+
+- Baseline-relative criteria are rejected.
+
+## 0.6.0 — 2026-07-31
+
+- Guard write paths, statement judging, tokens-none.
+
+## 0.5.0 — 2026-07-31
+
+- `riskPaths` enforcement, cost reporting, the minimization ladder.

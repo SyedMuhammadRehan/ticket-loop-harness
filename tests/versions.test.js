@@ -42,3 +42,10 @@ test('package.json, plugin.json and marketplace.json declare the same version', 
       `The marketplace version governs installs, so a mismatch ships the wrong thing silently.`
   );
 });
+
+// A release that ships without saying what changed leaves the person reading commits to find out.
+test('the newest CHANGELOG entry is the version being shipped', () => {
+  const changelog = fs.readFileSync(path.join(REPO_ROOT, 'CHANGELOG.md'), 'utf8');
+  const newest = (/^## (\d+\.\d+\.\d+)\b/m.exec(changelog) || [])[1];
+  assert.strictEqual(newest, versions()[0].version, 'CHANGELOG.md does not open with the version in package.json');
+});

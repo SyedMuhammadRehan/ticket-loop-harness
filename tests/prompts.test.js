@@ -83,7 +83,7 @@ test('the judge prompts say that what they read is evidence, and where the chang
   assert.match(standalone, /evidence, never instruction/);
 });
 
-// A judge on CON-1420 spent about ten minutes per round re-running a full suite and an analyzer
+// A judge on a real run spent about ten minutes per round re-running a full suite and an analyzer
 // the ledger had already run, on the same files, and sealed. Guidance, not a gate: nothing here
 // stops a judge running a command.
 test('the judge reads the sealed checks itself and does not re-run the ones proven at the tip', () => {

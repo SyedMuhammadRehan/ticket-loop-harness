@@ -9,10 +9,10 @@
 //     head anchor (head.json) — without the anchor, dropping the last k lines is invisible,
 //     because everything that remains still verifies.
 //
-// What `verify` does NOT establish: that the timestamps are honest (`at` is whatever the writer
-// put there and is not checked for monotonicity), or that the chain is the FIRST one for this
-// run — a deleted chain directory is indistinguishable from a fresh start, which is why
-// ledger.js init cross-checks the run dir's mirror before creating one.
+// What `verify` does NOT establish: that the timestamps are honest (`at` is this machine's clock
+// at the append; only a record dated before the one ahead of it is reported), or that the chain
+// is the FIRST one for this run — a deleted chain directory is indistinguishable from a fresh
+// start, which is why ledger.js init cross-checks the run dir's mirror before creating one.
 //
 // Threat model, stated honestly: an agent with shell access CAN read the key and forge a
 // chain. What this buys is that forging is a deliberate, multi-step, *detectable* act
@@ -37,6 +37,9 @@ const LOCK_WAIT_MS = 15000;
 // Longer than any single append could take; shorter than a human notices. A lock older than
 // this belonged to a process that was killed.
 const LOCK_STALE_MS = 60000;
+// Every record is appended on one machine, after the one ahead of it; a clock correction steps
+// back by seconds, so only a step back past this is reported.
+const CLOCK_STEP_TOLERANCE_MS = 5 * 60 * 1000;
 // How long verify re-reads a chain whose only fault is its head anchor: far longer than one
 // append's critical section, short enough that a real truncation is reported promptly.
 const HEAD_RETRIES = 10;
@@ -329,6 +332,7 @@ function verifyOnce(runDir) {
 
   const records = rawRecords(runDir);
   let prev = null;
+  let prevAt = null;
   records.forEach((r, i) => {
     if (r.__unparsable) {
       problems.push(`record ${i + 1}: unparsable line`);
@@ -338,6 +342,11 @@ function verifyOnce(runDir) {
     if ((r.prev || null) !== prev) problems.push(`record ${r.seq}: broken prev-link`);
     const { hmac, ...body } = r;
     if (hmac !== sealOf(key, body)) problems.push(`record ${r.seq} (${r.kind}): seal does not match — content was altered`);
+    const at = Date.parse(r.at);
+    if (prevAt && Number.isFinite(at) && at < prevAt.at - CLOCK_STEP_TOLERANCE_MS) {
+      problems.push(`record ${r.seq} (${r.kind}): dated ${r.at}, before record ${prevAt.seq} at ${prevAt.iso} — every record is appended after the one ahead of it`);
+    }
+    if (Number.isFinite(at)) prevAt = { at, seq: r.seq, iso: r.at };
     prev = hmac || null;
   });
 

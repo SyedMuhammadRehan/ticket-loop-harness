@@ -30,19 +30,20 @@ const { activeRuns } = lib;
 // runs on every single edit; the chain remains authoritative and the mirror is hook-protected.
 // Unreadable or malformed means "nothing cleared", so a damaged mirror denies rather than
 // opening every risk-tier path.
-// Unions across every active run: with two runs in flight, reading only the first would deny
-// an edit the other run legitimately cleared, and which one came first depends on readdir order.
-function clearedGlobs(runDirs) {
-  const globs = new Set();
-  for (const runDir of runDirs || []) {
+// Each clearance is held to the worktree on its run's ticket branch, so one run's clearance does
+// not open the area in another run's worktree. A run with no such worktree has its clearances
+// hold anywhere in the repo.
+function clearances(runDirs, worktrees) {
+  return (runDirs || []).flatMap((runDir) => {
+    const own = worktrees.find((w) => w.branch === `refs/heads/ticket/${path.basename(runDir)}`);
     try {
       const parsed = JSON.parse(fs.readFileSync(path.join(runDir, 'clearances.json'), 'utf8'));
-      for (const c of parsed.cleared || []) if (c.glob) globs.add(c.glob);
+      return (parsed.cleared || []).filter((c) => c.glob).map((c) => ({ glob: c.glob, tree: own ? own.path : null }));
     } catch {
       // No mirror, or a damaged one: contributes nothing, so the edit stays denied.
+      return [];
     }
-  }
-  return [...globs];
+  });
 }
 
 // Which open run is arming this denial, when it is not this session's own. Read only on a
@@ -73,13 +74,17 @@ function harnessDirs() {
   return dirs;
 }
 
-// The repo and every worktree of it: where a risk path can be. Empty when git cannot say, which
-// judges every path as the repo's.
-function repoDirsOf(root) {
+// Every worktree of the repo with its branch. Empty when git cannot say, which judges every path
+// as the repo's and holds every clearance everywhere.
+function worktreesOf(root) {
   const res = spawnSync('git', ['-C', root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', timeout: 5000 });
   if (res.status !== 0) return [];
-  const dirs = (res.stdout || '').split(/\r?\n/).filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length).trim());
-  return dirs.length ? [root, ...dirs] : [];
+  const out = [];
+  for (const line of (res.stdout || '').split(/\r?\n/)) {
+    if (line.startsWith('worktree ')) out.push({ path: line.slice('worktree '.length).trim(), branch: null });
+    else if (line.startsWith('branch ') && out.length) out[out.length - 1].branch = line.slice('branch '.length).trim();
+  }
+  return out;
 }
 
 // Reads are judged on the path alone: no run lookup, so every other Read costs nothing.
@@ -107,6 +112,10 @@ function main() {
   // beyond the run-dir scan.
   const config = runActive ? lib.loadConfig(root).config : {};
   const arming = () => (runActive ? armingRuns(root, runs, input.session_id, config.staleRunHours) : []);
+  const realpath = (p) => fs.realpathSync.native(p);
+  const riskArmed = runActive && (config.riskPaths || []).length > 0;
+  const worktrees = runActive && (riskArmed || typeof toolInput.command === 'string') ? worktreesOf(root) : [];
+  const cleared = riskArmed ? clearances(runs, worktrees) : [];
 
   if (target) {
     const verdict = policy.pathVerdict(target, { runActive });
@@ -116,7 +125,7 @@ function main() {
       const risk = policy.riskVerdict(target, {
         runActive,
         riskPaths: config.riskPaths || [],
-        cleared: clearedGlobs(runs),
+        cleared: policy.clearedAt(path.resolve(input.cwd || process.cwd(), target), { clearances: cleared, realpath }),
       });
       if (risk) deny(`${target} is a ${risk.reason}.`, arming());
     }
@@ -126,11 +135,11 @@ function main() {
     const verdict = policy.commandVerdict(toolInput.command, {
       runActive,
       cwd: input.cwd || process.cwd(),
-      repoDirs: runActive ? repoDirsOf(root) : [],
+      repoDirs: worktrees.length ? [root, ...worktrees.map((w) => w.path)] : [],
       harnessDirs: harnessDirs(),
-      realpath: (p) => fs.realpathSync.native(p),
+      realpath,
       riskPaths: runActive ? config.riskPaths || [] : [],
-      cleared: runActive ? clearedGlobs(runs) : [],
+      clearances: cleared,
     });
     if (verdict) {
       deny(

@@ -166,6 +166,46 @@ function repoWithRiskPaths(riskPaths, cleared) {
   return root;
 }
 
+// Two runs in flight, each in its own worktree, each clearing its own area: a clearance opens its
+// area only in the worktree of the run that recorded it.
+test('a clearance opens its area in its own run\'s worktree only', () => {
+  const { spawnSync } = require('node:child_process');
+  const base = mkTmpDir('tl-scoped');
+  const main = path.join(base, 'main');
+  const git = (cwd, args) => assert.strictEqual(spawnSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).status, 0);
+  try {
+    fs.mkdirSync(path.join(main, '.agents'), { recursive: true });
+    git(main, ['init', '-q', '-b', 'main']);
+    fs.writeFileSync(path.join(main, '.agents', 'ticket-loop.config.json'), JSON.stringify({ verify: { test: 'x' }, riskPaths: ['lib/auth/**', 'db/migrations/**'] }));
+    fs.writeFileSync(path.join(main, '.gitignore'), '.agents/ticket-runs/\n');
+    fs.writeFileSync(path.join(main, 'README.md'), 'x\n');
+    git(main, ['add', '-A']);
+    git(main, ['commit', '-qm', 'base']);
+    const wt = {};
+    for (const [ticket, glob] of [['PROJ-1', 'lib/auth/**'], ['PROJ-2', 'db/migrations/**']]) {
+      wt[ticket] = path.join(base, ticket);
+      git(main, ['worktree', 'add', '-q', wt[ticket], '-b', `ticket/${ticket}`]);
+      const runDir = path.join(main, '.agents', 'ticket-runs', ticket);
+      fs.mkdirSync(runDir, { recursive: true });
+      fs.writeFileSync(path.join(runDir, 'budget.json'), '{}');
+      fs.writeFileSync(path.join(runDir, 'clearances.json'), JSON.stringify({ cleared: [{ glob, reason: 'test', at: 'now' }] }));
+    }
+    const edit = (tree, rel) => runHook({ file_path: path.join(wt[tree], rel) }, wt[tree]).status;
+    assert.strictEqual(edit('PROJ-1', 'lib/auth/login.js'), 0, 'PROJ-1 cleared lib/auth in its own worktree');
+    assert.strictEqual(edit('PROJ-2', 'db/migrations/001.sql'), 0, 'PROJ-2 cleared db/migrations in its own worktree');
+    assert.strictEqual(edit('PROJ-2', 'lib/auth/login.js'), 2, 'PROJ-1\'s clearance opened lib/auth in PROJ-2\'s worktree');
+    assert.strictEqual(edit('PROJ-1', 'db/migrations/001.sql'), 2, 'PROJ-2\'s clearance opened db/migrations in PROJ-1\'s worktree');
+
+    const shell = (tree, command) => runHook({ command }, wt[tree]).status;
+    assert.strictEqual(shell('PROJ-1', 'echo x > lib/auth/login.js'), 0);
+    assert.strictEqual(shell('PROJ-2', 'echo x > lib/auth/login.js'), 2, 'a shell write in the other run\'s worktree is not cleared');
+    assert.strictEqual(shell('PROJ-1', `echo x > ${path.join(wt['PROJ-2'], 'lib', 'auth', 'login.js').replace(/\\/g, '/')}`), 2, 'naming the other worktree from this one is not cleared');
+  } finally {
+    for (const t of ['PROJ-1', 'PROJ-2']) spawnSync('git', ['-C', main, 'worktree', 'remove', '--force', path.join(base, t)]);
+    rmDir(base);
+  }
+});
+
 test('an edit under a riskPaths glob is denied while a run is active', () => {
   const root = repoWithRiskPaths(['lib/ui/auth/**', '**/migrations/**', 'pubspec.yaml']);
   try {

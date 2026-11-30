@@ -57,6 +57,34 @@ test('any non-zero ledger exit refuses the dispatch, not just the known refusals
   }
 });
 
+// The QA cap is read from the run's status, so a status that cannot be read (a slow disk past the
+// hook's timeout, say) must not let a judge past the cap; other agents are still counted by
+// `ledger dispatch`, which enforces the dispatch cap itself.
+test('a judge is refused when the run status cannot be read; another agent is not', () => {
+  const { root } = setup();
+  try {
+    const pluginRoot = path.join(root, 'plugin-slow-status');
+    const scripts = path.join(pluginRoot, 'skills', 'ticket-loop', 'scripts');
+    fs.mkdirSync(scripts, { recursive: true });
+    fs.writeFileSync(
+      path.join(scripts, 'ledger.js'),
+      `const c = process.argv[2];\n` +
+        `if (c === 'protocol') { console.log('${REQUIRED_LEDGER_PROTOCOL}'); process.exit(0); }\n` +
+        `if (c === 'status') { console.error('status timed out'); process.exit(1); }\n` +
+        `process.exit(0);\n`
+    );
+    const send = (toolInput) =>
+      runScript(SCRIPT, [], { input: JSON.stringify({ tool_input: toolInput, cwd: root }), cwd: root, env: { CLAUDE_PLUGIN_ROOT: pluginRoot } });
+    const judged = send({ subagent_type: 'ticket-loop:ticket-loop-qa', description: 'QA round 4', prompt: 'judge the contract' });
+    assert.strictEqual(judged.status, 2, `a judge with no readable status must be refused:\n${judged.stderr}`);
+    assert.match(judged.stderr, /QA cap/);
+    const worker = send({ subagent_type: 'implementer', description: 'slice C1', prompt: 'implement C1' });
+    assert.strictEqual(worker.status, 0, worker.stderr);
+  } finally {
+    rmDir(root);
+  }
+});
+
 // A run cannot be active and unbudgeted at the same time: hiding ledger.js would otherwise
 // buy unlimited dispatches. Outside a run the hook has already returned, so this cannot
 // block anyone who is not running a ticket.

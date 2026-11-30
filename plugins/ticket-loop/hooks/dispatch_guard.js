@@ -266,7 +266,15 @@ async function main() {
     process.exit(2);
   }
   const { config } = lib.loadConfig(root);
-  const { status } = lib.runStatus(ledger, runDir, root, LEDGER_TIMEOUT_MS);
+  const { status, error: statusError } = lib.runStatus(ledger, runDir, root, LEDGER_TIMEOUT_MS);
+  // The QA cap is read from the status alone; `ledger dispatch` still counts every other agent.
+  if (!status && isJudge(toolInput)) {
+    console.error(
+      `BLOCKED: the run's status could not be read (${statusError}), so the QA cap cannot be checked and this judge ` +
+        `is refused. Try again; if it keeps failing, "ledger.js verify ${runDir}" shows what is wrong. This dispatch was not counted.`
+    );
+    process.exit(2);
+  }
   if (isForeignSession(status, input.session_id, input.transcript_path, runDir)) {
     spawnSync(
       process.execPath,
