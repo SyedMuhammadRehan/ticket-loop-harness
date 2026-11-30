@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { verifyBundle, canonical } = require('./verify_bundle.js');
-const { runCriterion } = require('./ledger.js');
+const { runCriterion } = require('./criterion_runner.js');
 const { wholeSuiteProblems } = require('./regression.js');
 
 const TRUST_FILE = '.agents/ticket-loop.trust';
