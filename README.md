@@ -127,7 +127,19 @@ plugins/ticket-loop/
       chain.js                       # HMAC-sealed receipt chain (lives OUTSIDE the run dir)
       validate_done.js               # done-list + approach contract validator → validation receipt
       freeze_done.js                 # draft → frozen done.md + done.approved.md (receipt-gated)
-      ledger.js                      # budget, stage receipts, check history, QA scope, cost, integrity report
+      ledger.js                      # the ledger's command line, and the stage, dispatch and criterion records
+      run_core.js                    #   what every ledger command reads: run files, caps, profile, frozen contract
+      init_run.js                    #   a run's start: base, repo and ticket checks, and the sealed init record
+      checks.js                      #   red runs, checks by command, the whole suite at base and tip
+      criterion_runner.js            #   runs a check's command to its deadline and fingerprints the worktree
+      dispatches.js                  #   dispatches paired with outcomes; open, stalled, on the wrong model
+      budget.js                      #   caps, tokens and the cost report
+      approvals.js                   #   phone approvals, publish consent, raises and clearances
+      qa_scope.js                    #   how much of the change a QA round re-reads
+      verdict_close.js               #   the judge's verdict, close and archive
+      integrity.js                   #   `ledger.js verify`: integrity, unbacked claims, completeness
+      export_run.js                  #   a closed run as a signed bundle
+      trust.js                       # the person's approval of a repo's profile, kept under the home directory
       regression.js                  # the whole suite and analyzer at the tip against the base: what this change broke
       memory.js                      # cross-run lessons store
       verify_falsifiable.js          # preflight: can verify.test actually fail?
