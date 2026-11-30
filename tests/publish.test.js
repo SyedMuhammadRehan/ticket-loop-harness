@@ -80,6 +80,9 @@ function finishedRun(t, opts = {}) {
   if (opts.c2 === 'FAIL') fs.writeFileSync(path.join(wt, 'lint.fail'), '');
   ok(['check', runDir, 'C2', opts.c2 || 'PASS', '--by', 'command', '--cwd', wt]);
   fs.rmSync(path.join(wt, 'lint.fail'), { force: true });
+  if (opts.wholeRed) fs.writeFileSync(path.join(wt, 'lint.fail'), '');
+  assert.strictEqual(ledger(['suite', runDir, '--cwd', wt]).status, opts.wholeRed ? 2 : 0);
+  fs.rmSync(path.join(wt, 'lint.fail'), { force: true });
   ok(['gate', runDir, 'verify', '--evidence', brief]);
   ok(['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook']);
   const qaSeq = JSON.parse(ledger(['status', runDir]).stdout).open[0].seqs[0];
@@ -139,7 +142,12 @@ test('a run whose record does not say it passed is refused, whatever was consent
   assert.match(res.stderr, /C2 last recorded FAIL/);
   const blocked = finishedRun(t, { verdict: 'BLOCK' });
   assert.match(publish(blocked, 'push').stderr, /QA verdict is BLOCK/);
-  assert.strictEqual(git(failing.bare, 'for-each-ref', 'refs/heads') + git(blocked.bare, 'for-each-ref', 'refs/heads'), '');
+  const wholeRed = finishedRun(t, { wholeRed: true });
+  assert.match(publish(wholeRed, 'push').stderr, /the whole analyzer fails at the tip/, 'every criterion passed; the whole analyzer did not');
+  assert.strictEqual(
+    git(failing.bare, 'for-each-ref', 'refs/heads') + git(blocked.bare, 'for-each-ref', 'refs/heads') + git(wholeRed.bare, 'for-each-ref', 'refs/heads'),
+    ''
+  );
 });
 
 test('a run still open, or one whose sealed evidence changed, is not published even though it passed', (t) => {

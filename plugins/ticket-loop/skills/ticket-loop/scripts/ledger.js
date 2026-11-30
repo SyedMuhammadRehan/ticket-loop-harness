@@ -14,6 +14,8 @@
 //   ledger.js check <runDir> <id> <result> --by <m> [--cwd <dir>] [--timeout-ms <n>]
 //                                                  record a result AND how it was reached;
 //                                                  --by command runs the criterion's frozen run:
+//   ledger.js baseline <runDir> --cwd <wt>         whole suite + analyzer on the untouched base
+//   ledger.js suite <runDir> --cwd <wt>            the same at the tip, compared with the baseline
 //   ledger.js verdict <runDir> <v> [--inputs f]    record the QA verdict + what it judged
 //   ledger.js close <runDir>                       end the run (needs a report receipt)
 //   ledger.js archive <runDir>                     sanctioned CLEAN-RESTART move
@@ -46,6 +48,7 @@ const { withoutBom } = require('./load_config.js');
 const { digestOf, FORMAT: ATTESTATION_FORMAT } = require('./verify_bundle.js');
 const { usageOf } = require('./transcript_cost.js');
 const papercuts = require('./papercuts.js');
+const regression = require('./regression.js');
 
 // Bumped when the contract between the hooks and this script changes (chain-backed counters,
 // --source de-duplication, the closed.json end-of-run marker). dispatch_guard refuses to trust
@@ -548,6 +551,7 @@ function cmdInit(runDir, baseSha, opts) {
     profile: fs.existsSync(configRel) ? readJson(configRel) : null,
     policy: { path: policyFile.replace(/\\/g, '/'), sha256: orgPolicy ? orgPolicy.sha256 : null },
     closesInChain: true,
+    wholeSuite: true,
     ...(rotated ? { restartedFrom: rotated.retired, retiredSeal: rotated.retiredSeal, retiredRecords: rotated.retiredRecords } : {}),
   });
 
@@ -688,6 +692,11 @@ function cmdGate(runDir, stage, evidence) {
   }
   if (proof.receipt && chain.ofKind(runDir, proof.receipt).length === 0) {
     refuse(`there is no sealed "${proof.receipt}" record in the chain yet`);
+  }
+  if (stage === 'verify') {
+    const whole = regressionFor(runDir);
+    const unrun = whole.required ? ['test', 'analyze'].filter((part) => ['missing', 'stale'].includes(whole[part])) : [];
+    if (unrun.length) refuse(regression.explain(unrun[0], whole[unrun[0]]));
   }
 
   chain.append(runDir, 'gate', { stage, evidence: hashed });
@@ -1223,12 +1232,19 @@ const RUNNER_GRACE_MS = 30000;
 // The criterion's own frozen command, run by the ledger rather than reported to it: a result
 // "by command" is the exit code this process saw.
 function runCriterion(command, cwd, timeoutMs, env = process.env) {
+  return runCapturing(command, cwd, timeoutMs, env, CHECK_OUTPUT_KEEP_CHARS).result;
+}
+
+// The same run, returning the kept output beside the sealable result, and whether the start of
+// the output was cut to fit.
+function runCapturing(command, cwd, timeoutMs, env, keep) {
   const started = Date.now();
-  const res = spawnSync(process.execPath, ['-e', CRITERION_RUNNER, JSON.stringify([command, cwd, timeoutMs, CHECK_OUTPUT_KEEP_CHARS])], {
+  const res = spawnSync(process.execPath, ['-e', CRITERION_RUNNER, JSON.stringify([command, cwd, timeoutMs, keep])], {
     encoding: 'utf8',
     timeout: timeoutMs + RUNNER_GRACE_MS,
     windowsHide: true,
     env,
+    maxBuffer: keep * 2 + 1024 * 1024,
   });
   let ran;
   try {
@@ -1237,12 +1253,16 @@ function runCriterion(command, cwd, timeoutMs, env = process.env) {
     ran = { code: null, timedOut: false, out: `the command could not be run: ${(res.stderr || (res.error && res.error.message) || '').trim()}` };
   }
   return {
-    command,
-    cwd: path.resolve(cwd).replace(/\\/g, '/'),
-    exitCode: typeof ran.code === 'number' ? ran.code : null,
-    ms: Date.now() - started,
-    ...(ran.timedOut ? { timedOut: true } : {}),
-    outputTail: tailOf(ran.out, OUTPUT_TAIL_LINES),
+    result: {
+      command,
+      cwd: path.resolve(cwd).replace(/\\/g, '/'),
+      exitCode: typeof ran.code === 'number' ? ran.code : null,
+      ms: Date.now() - started,
+      ...(ran.timedOut ? { timedOut: true } : {}),
+      outputTail: tailOf(ran.out, OUTPUT_TAIL_LINES),
+    },
+    output: ran.out || '',
+    truncated: String(ran.out || '').length >= keep,
   };
 }
 
@@ -1463,6 +1483,127 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
   console.log(
     `ledger: check ${criterion.id} ${normalized}${ran ? ` ("${ran.command}" exited ${ran.exitCode} in ${ran.ms} ms)` : ''} — history: ${history.join(' → ')}`
   );
+}
+
+// The repo's whole suite and analyzer as its profile names them, run by the ledger. Both
+// `baseline` and `suite` take the same checks on --cwd and the same timeout.
+function wholeRunSetup(runDir, what, opts) {
+  requireChain(runDir);
+  requireOpen(runDir, what);
+  const refuse = (why) => {
+    console.error(`ledger ${what}: refusing — ${why}`);
+    process.exit(1);
+  };
+  const verify = readConfig(runDir).verify || {};
+  const commands = { test: verify.test || null, analyze: verify.analyze || null };
+  if (!commands.test && !commands.analyze) refuse('the profile names neither verify.test nor verify.analyze, so there is nothing to run');
+  if (!opts.cwd || !fs.existsSync(opts.cwd) || !fs.statSync(opts.cwd).isDirectory()) {
+    refuse(`--cwd <dir> must name the ticket worktree${opts.cwd ? `; ${opts.cwd} is not one` : ''}`);
+  }
+  const elsewhere = checkoutProblem(runDir, opts.cwd);
+  if (elsewhere) refuse(elsewhere);
+  let timeoutMs = regression.SUITE_TIMEOUT_MS;
+  if (opts.timeoutMs !== undefined) {
+    if (!/^\d+$/.test(String(opts.timeoutMs)) || Number(opts.timeoutMs) <= 0) refuse(`--timeout-ms must be a whole number above zero, got "${opts.timeoutMs}"`);
+    timeoutMs = Number(opts.timeoutMs);
+  }
+  const run = (command) => (command ? runCapturing(command, opts.cwd, timeoutMs, process.env, regression.SUITE_OUTPUT_KEEP_CHARS) : null);
+  return { refuse, commands, run };
+}
+
+function rootsOf(...dirs) {
+  const out = new Set();
+  for (const d of dirs.filter(Boolean)) {
+    out.add(path.resolve(d));
+    try {
+      out.add(fs.realpathSync.native(d));
+    } catch {
+      // A directory that is gone has only the spelling it was given.
+    }
+  }
+  return [...out];
+}
+
+function describeRan(name, r) {
+  return `${name}: "${r.command}" ${r.timedOut ? 'timed out' : `exited ${r.exitCode}`} in ${r.ms} ms`;
+}
+
+// The base as it stood before the change, so a failure at the tip can be told apart from one the
+// repo already had. Only an untouched checkout of the run's base qualifies: one sealed after work
+// began would count that work's findings as the repo's own.
+function cmdBaseline(runDir, opts = {}) {
+  const { refuse, commands, run } = wholeRunSetup(runDir, 'baseline', opts);
+  const baseSha = (chain.first(runDir, 'init') || { payload: {} }).payload.baseSha;
+  if (!baseSha) refuse('the run was initialised without a base commit, so there is no base to measure');
+  const treeAt = (rev) => ((gitLines(opts.cwd, ['rev-parse', '--verify', '--quiet', `${rev}^{tree}`]) || [])[0] || '').trim() || null;
+  const baseTree = treeAt(baseSha);
+  if (!baseTree || treeAt('HEAD') !== baseTree) refuse(`${opts.cwd} is not at the run's base (${baseSha.slice(0, 12)}); the baseline is taken before any change is committed`);
+  const dirty = gitLines(opts.cwd, ['status', '--porcelain', '--untracked-files=all']);
+  if (dirty === null || dirty.some((l) => l.trim())) refuse(`${opts.cwd} has uncommitted or untracked changes; the baseline is taken on the untouched base`);
+  const roots = rootsOf(opts.cwd);
+  const test = run(commands.test);
+  const analyze = run(commands.analyze);
+  const rec = chain.append(runDir, 'baseline', {
+    baseSha,
+    tree: baseTree,
+    cwd: path.resolve(opts.cwd).replace(/\\/g, '/'),
+    ...(test ? { test: test.result } : {}),
+    ...(analyze ? { analyze: { ...analyze.result, truncated: analyze.truncated, issues: regression.issueCounts(analyze.output, roots) } } : {}),
+  });
+  const said = [test && describeRan('suite', test.result), analyze && describeRan('analyzer', analyze.result)].filter(Boolean);
+  console.log(`ledger: baseline sealed (seq ${rec.seq}) on ${baseSha.slice(0, 12)} — ${said.join('; ')}`);
+}
+
+// The whole suite and analyzer at the tip, judged against the baseline. Sealed whatever the
+// outcome: a red suite is a fact about the run, and completeness reads it.
+function cmdSuite(runDir, opts = {}) {
+  const { commands, run } = wholeRunSetup(runDir, 'suite', opts);
+  const baseline = chain.last(runDir, 'baseline');
+  const base = baseline ? baseline.payload : null;
+  const roots = rootsOf(opts.cwd, base && base.cwd);
+  const content = contentOf(opts.cwd);
+  const tree = treeOf(opts.cwd);
+  const test = run(commands.test);
+  const analyze = run(commands.analyze);
+  const testPart = test ? { ...test.result, status: regression.testStatus(test.result.exitCode, base && base.test) } : null;
+  let analyzePart = null;
+  if (analyze) {
+    const fresh = regression.newIssues(analyze.output, base && base.analyze ? base.analyze.issues : null, roots);
+    const status = regression.analyzeStatus(analyze.result.exitCode, base && base.analyze, fresh, analyze.truncated);
+    analyzePart = { ...analyze.result, status, newCount: fresh.count, newIssues: status === 'new-issues' ? fresh.lines : [] };
+  }
+  const rec = chain.append(runDir, 'suite', {
+    content,
+    tree,
+    baselineSeq: baseline ? baseline.seq : null,
+    ...(testPart ? { test: testPart } : {}),
+    ...(analyzePart ? { analyze: analyzePart } : {}),
+  });
+  const lines = [`ledger: suite sealed (seq ${rec.seq})${baseline ? ` against the baseline at seq ${baseline.seq}` : ', with no baseline'}`];
+  for (const [name, part] of [['test', testPart], ['analyze', analyzePart]]) {
+    if (!part) continue;
+    lines.push(`  ${describeRan(name === 'test' ? 'suite' : 'analyzer', part)} — ${part.status}`);
+    const why = regression.explain(name, part.status);
+    if (why) lines.push(`    ${why}`);
+    if (name === 'test' && part.status !== 'clean') lines.push(...part.outputTail.split('\n').map((l) => `    | ${l}`));
+    for (const issue of (part.newIssues || [])) lines.push(`    + ${issue}`);
+    if (part.newCount > (part.newIssues || []).length && part.status === 'new-issues') lines.push(`    … ${part.newCount - part.newIssues.length} more`);
+  }
+  const clean = [testPart, analyzePart].every((p) => !p || p.status === 'clean');
+  (clean ? console.log : console.error)(lines.join('\n'));
+  if (!clean) process.exit(2);
+}
+
+// What `completeness` and the verify gate read: whether this run is held to the whole-suite
+// comparison, and where its latest suite record stands against the branch tip. A run initialised
+// before the rule existed carries no marker and is judged as it was.
+function regressionFor(runDir, head = shippedTree(runDir)) {
+  const init = chain.first(runDir, 'init');
+  const cfg = readConfig(runDir);
+  const verify = cfg.verify || {};
+  const commands = { test: verify.test || null, analyze: verify.analyze || null };
+  const required = !!(init && init.payload.wholeSuite === true) && cfg.requireWholeSuite !== false && !!(commands.test || commands.analyze);
+  return regression.regressionOf({ required, commands, suite: chain.last(runDir, 'suite'), headTree: head ? head.tree : null });
 }
 
 // A verdict is a claim that an independent judge read the frozen contract. Two things have to
@@ -2368,12 +2509,14 @@ function completeness(runDir) {
     };
   });
   const requireTestFirst = readConfig(runDir).requireTestFirst === true;
+  const wholeSuite = regressionFor(runDir, head);
   const passed =
     PASSING_VERDICTS.includes(verdict) &&
+    (!wholeSuite.required || wholeSuite.passed) &&
     criteria.length > 0 &&
     criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false) &&
     (!requireTestFirst || criteria.every((c) => c.testFirst !== 'missing'));
-  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, head, passed };
+  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, head, passed };
 }
 
 function cmdVerify(runDir) {
@@ -2559,6 +2702,8 @@ function main() {
         '       ledger.js red <runDir> <id> --cwd <worktree>  (before implementing: the test must fail)\n' +
         '       ledger.js check <runDir> <id> <PASS|FAIL|SKIPPED> --by <command|observed|human|asserted> [note]\n' +
         '                 --by command also takes --cwd <dir> [--timeout-ms <n>]: the ledger runs the frozen run: command\n' +
+        '       ledger.js baseline <runDir> --cwd <worktree>  (before any change: the whole suite and analyzer on the base)\n' +
+        '       ledger.js suite <runDir> --cwd <worktree>  (at the tip: the same, compared with the baseline)\n' +
         '       ledger.js verdict <runDir> <verdict> [--inputs <file>]...\n' +
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
@@ -2592,6 +2737,10 @@ function main() {
       return cmdNext(runDir, asJson);
     case 'red':
       return cmdRed(runDir, rest[0], { cwd: checkCwd, timeoutMs });
+    case 'baseline':
+      return cmdBaseline(runDir, { cwd: checkCwd, timeoutMs });
+    case 'suite':
+      return cmdSuite(runDir, { cwd: checkCwd, timeoutMs });
     case 'check':
       return cmdCheck(runDir, rest[0], rest[1], checkMethod, rest.slice(2).join(' '), { cwd: checkCwd, timeoutMs });
     case 'verdict':
@@ -2647,6 +2796,7 @@ module.exports = {
   tokenStats,
   dispatchPairs,
   readConfig,
+  regressionFor,
   runCriterion,
   publishAllowed,
   PUBLISH_ACTS,

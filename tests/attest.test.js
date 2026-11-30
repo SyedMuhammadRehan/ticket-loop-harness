@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SCRIPTS_DIR, mkRun, mkTmpDir, rmDir, runScript, settleDispatches, RUNNABLE_CONFIG, freezeRun, judge } = require('./helpers.js');
+const { SCRIPTS_DIR, mkRun, mkTmpDir, rmDir, runScript, settleDispatches, sealSuite, RUNNABLE_CONFIG, freezeRun, judge } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { canonical, verifyBundle } = require(path.join(SCRIPTS_DIR, 'verify_bundle.js'));
 
@@ -36,6 +36,7 @@ function closedRun(env) {
   freezeRun(root, runDir);
   ok(['check', runDir, 'C1', 'PASS', '--by', 'command', '--cwd', root]);
   ok(['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root]);
+  sealSuite(root, runDir);
   ok(['gate', runDir, 'verify', '--evidence', brief]);
   assert.strictEqual(judge(root, runDir, 'APPROVE').status, 0);
   ok(['gate', runDir, 'qa', '--evidence', brief]);

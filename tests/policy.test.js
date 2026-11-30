@@ -162,6 +162,14 @@ test('the org policy forces tests-first on, and a profile cannot turn it off', (
   assert.strictEqual(policy.applyPolicy({}, null).cfg.requireTestFirst, undefined, 'with no policy the profile decides');
 });
 
+test('the org policy keeps the whole-suite check on, and a profile cannot turn it off', () => {
+  const policy = require(path.join(SCRIPTS_DIR, 'policy.js'));
+  const { cfg, applied } = policy.applyPolicy({ requireWholeSuite: false }, { policy: { requireWholeSuite: true } });
+  assert.strictEqual(cfg.requireWholeSuite, true);
+  assert.ok(applied.includes('requireWholeSuite forced on'), JSON.stringify(applied));
+  assert.strictEqual(policy.applyPolicy({ requireWholeSuite: false }, null).cfg.requireWholeSuite, false, 'with no policy the profile decides');
+});
+
 test('the org policy cuts what a repo may publish down to its own list', () => {
   const policy = require(path.join(SCRIPTS_DIR, 'policy.js'));
   const org = { policy: { publish: { allowed: ['push'] } } };

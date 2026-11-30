@@ -85,6 +85,17 @@ function settleDispatches(root, runDir, env) {
   }
 }
 
+// The whole suite and analyzer at the tip, as Stage 8 runs them, for a repo whose RUNNABLE_CONFIG
+// commands are green. Writes tests.js and lint.js only where they do not exist yet.
+function sealSuite(root, runDir, cwd = root) {
+  for (const f of ['tests.js', 'lint.js']) {
+    const file = path.join(cwd, f);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, 'process.exit(0);\n');
+  }
+  const res = runScript(path.join(SCRIPTS_DIR, 'ledger.js'), ['suite', runDir, '--cwd', cwd], { cwd: root });
+  if (res.status !== 0) throw new Error(`suite failed: ${res.stderr}`);
+}
+
 function chainDirFor(root, ticket = 'T-1') {
   return path.join(root, '.git', 'ticket-loop', ticket);
 }
@@ -137,6 +148,7 @@ module.exports = {
   mkRun,
   ledger,
   settleDispatches,
+  sealSuite,
   chainDirFor,
   RUNNABLE_CONFIG,
   PASSES,

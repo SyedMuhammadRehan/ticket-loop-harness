@@ -7,6 +7,7 @@
 //   qaScope.maxSmallDiffLines  caps the diff size a focused QA read may cover
 //   requireMatchingTest    forces hooks.stopGate.requireMatchingTest on
 //   requireTestFirst       forces requireTestFirst on: a run passes only with a red run per test criterion
+//   requireWholeSuite      true refuses a profile's requireWholeSuite: false
 //   attribution.commitTrailer  forces the trailer string onto every worktree commit
 //   dispatchPolicy.maxRunTokens  caps the tokens one run may spend
 //   publish.allowed        the most a repo may publish; a profile's list is cut down to it
@@ -105,6 +106,10 @@ function applyPolicy(cfg, loaded) {
   if (p.requireTestFirst === true && out.requireTestFirst !== true) {
     out.requireTestFirst = true;
     applied.push('requireTestFirst forced on');
+  }
+  if (p.requireWholeSuite === true && out.requireWholeSuite === false) {
+    out.requireWholeSuite = true;
+    applied.push('requireWholeSuite forced on');
   }
   if (p.attribution && typeof p.attribution.commitTrailer === 'string') {
     out.attribution = { ...(out.attribution || {}), commitTrailer: p.attribution.commitTrailer };

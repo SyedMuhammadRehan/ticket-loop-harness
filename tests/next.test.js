@@ -79,7 +79,11 @@ test('next walks a run from preflight to closed, naming each stage file in turn'
 
     suite(root, 'lint.js', 0);
     ok(root, ['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root]);
-    assert.strictEqual(next(root, runDir).stage, 8, 'all passing, the verify gate still to record');
+    const unrun = next(root, runDir);
+    assert.strictEqual(unrun.stage, 8);
+    assert.match(unrun.why, /the whole suite has not been run at the tip/);
+    ok(root, ['suite', runDir, '--cwd', root]);
+    assert.strictEqual(next(root, runDir).stage, 8, 'all passing and the whole suite clean, the verify gate still to record');
     ok(root, ['gate', runDir, 'verify']);
     assert.strictEqual(next(root, runDir).stage, 9);
 

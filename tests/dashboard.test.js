@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { SCRIPTS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, RUNNABLE_CONFIG, freezeRun, judge } = require('./helpers.js');
+const { SCRIPTS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, sealSuite, RUNNABLE_CONFIG, freezeRun, judge } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 const DASHBOARD = path.join(SCRIPTS_DIR, 'dashboard.js');
@@ -28,6 +28,7 @@ function finishedRun() {
   const open = JSON.parse(ok(root, ['status', runDir]).stdout).open;
   ok(root, ['outcome', runDir, String(open[0].seqs[0]), 'ok', '--tokens', '12345', '--ms', '60000']);
   for (const id of ['C1', 'C2']) ok(root, ['check', runDir, id, 'PASS', '--by', 'command', '--cwd', root]);
+  sealSuite(root, runDir);
   assert.strictEqual(judge(root, runDir, 'APPROVE').status, 0);
   settleDispatches(root, runDir);
   return { root, runDir };

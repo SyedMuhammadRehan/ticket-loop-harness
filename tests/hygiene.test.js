@@ -119,3 +119,79 @@ test('redactSecrets removes credentials and keeps the words around them', () => 
   assert.strictEqual(redactSecrets(plain), plain, 'paths and commands are not secrets');
   assert.strictEqual(redactSecrets('x'.repeat(50), 10).length, 10);
 });
+
+// Each language's leftovers are the ones its own linters reject, checked beside the legitimate
+// form that must stay quiet: a rule that fires on shipped code gets switched off.
+const whats = (file, lines) => scanDiff(diff(file, lines)).map((f) => `${f.kind}: ${f.what}`);
+
+test('a Dart print is a leftover; debugPrint, a logger and a method named print are not', () => {
+  assert.strictEqual(whats('lib/cart.dart', ["  print('total $total');"]).length, 1);
+  assert.strictEqual(whats('lib/cart.dart', ['debugger();']).length, 1);
+  for (const ok of ["debugPrint('total');", "log.print('x');", "printer.print(doc);", "final printed = 1;", "void reprint() {}"]) {
+    assert.deepStrictEqual(whats('lib/cart.dart', [ok]), [], ok);
+  }
+});
+
+test('a Python debugger is a leftover; print is not, since it is often the program output', () => {
+  for (const bad of ['breakpoint()', 'import pdb; pdb.set_trace()', 'from ipdb import set_trace', '    pudb.set_trace()']) {
+    assert.ok(whats('app/views.py', [bad]).length >= 1, bad);
+  }
+  assert.deepStrictEqual(whats('app/views.py', ['print(report)', 'self.breakpoint(x)']), []);
+});
+
+test('JVM, Ruby, PHP, C# and Go debuggers are leftovers in their own files only', () => {
+  assert.strictEqual(whats('src/main/App.java', ['System.out.println("x");']).length, 1);
+  assert.strictEqual(whats('src/main/App.kt', ['e.printStackTrace()']).length, 1);
+  assert.strictEqual(whats('app/user.rb', ['binding.pry']).length, 1);
+  assert.strictEqual(whats('src/Cart.php', ['var_dump($cart);', 'dd($cart);']).length, 2);
+  assert.deepStrictEqual(whats('src/Cart.php', ['$this->dd($x);', 'Foo::dd($x);']), []);
+  assert.strictEqual(whats('src/App.cs', ['Debugger.Break();']).length, 1);
+  assert.strictEqual(whats('cmd/main.go', ['runtime.Breakpoint()']).length, 1);
+  assert.deepStrictEqual(whats('cmd/main.go', ['fmt.Println("listening")']), [], 'a Go program prints its output');
+  assert.deepStrictEqual(whats('lib/x.dart', ['System.out.println("x");', 'binding.pry']), [], 'rules belong to their language');
+});
+
+// A focused test makes the runner skip the rest and still exit 0: the suite looks green while
+// most of it never ran.
+test('a focused or unconditionally skipped test in a test file is reported', () => {
+  const cases = {
+    'src/cart.test.js': ['it.only("adds", () => {});', 'describe.skip("old", () => {});', 'fit("x", () => {});', 'xit("y", () => {});'],
+    'test/cart_test.dart': ["test('adds', () {}, solo: true);", "test('old', () {}, skip: true);"],
+    'tests/test_cart.py': ['@pytest.mark.skip'],
+    'src/test/java/CartTest.java': ['@Disabled'],
+  };
+  for (const [file, lines] of Object.entries(cases)) {
+    for (const line of lines) {
+      const found = scanDiff(diff(file, [line]));
+      assert.strictEqual(found.length, 1, `${file}: ${line} → ${JSON.stringify(found)}`);
+      assert.strictEqual(found[0].kind, 'switch');
+    }
+  }
+});
+
+// Go, Python and JVM tests often sit beside the code rather than under a tests/ folder.
+test('a test file is known by its own name, not only by a tests folder', () => {
+  assert.strictEqual(whats('app/test_views.py', ['@pytest.mark.skip'])[0], 'switch: skipped test (@pytest.mark.skip)');
+  assert.strictEqual(whats('src/main/CartTest.java', ['@Disabled']).length, 1);
+  assert.deepStrictEqual(whats('pkg/auth/auth_test.go', ['const token = "abcdefgh12345678"']), [], 'a Go fixture may hold a credential-shaped string');
+});
+
+test('a skip that names its reason, a conditional skip, or the same words in source are not reported', () => {
+  assert.deepStrictEqual(whats('test/cart_test.dart', ["test('x', () {}, skip: 'needs a device');"]), []);
+  assert.deepStrictEqual(whats('tests/test_cart.py', ['@pytest.mark.skipif(sys.platform == "win32", reason="posix")']), []);
+  assert.deepStrictEqual(whats('src/test/java/CartTest.java', ['profit(1);', 'exit(0);']), []);
+  assert.deepStrictEqual(whats('src/router.js', ['router.only(route);', 'list.skip(2);']), [], 'not a test file');
+});
+
+test('a merge conflict marker is reported; a heading underline or a long arrow is not', () => {
+  const found = scanDiff(diff('src/app.js', ['<<<<<<< HEAD', 'const a = 1;', '=======', 'const a = 2;', '>>>>>>> feature']));
+  assert.deepStrictEqual(found.map((f) => f.kind), ['conflict', 'conflict']);
+  assert.deepStrictEqual(whats('src/app.js', ['<<<<<<<<<< not one', '// >>>>>>> quoted']), []);
+});
+
+test('the gate message names each finding and what it is', () => {
+  const { describe } = require(path.join(HOOKS_DIR, 'hygiene.js'));
+  const text = describe(scanDiff(diff('test/cart_test.dart', ["print('x');", "test('a', () {}, solo: true);"])));
+  assert.match(text, /1 debug artefact\(s\)[\s\S]*print\(\) \(Dart/);
+  assert.match(text, /1 focused or skipped test\(s\)[\s\S]*solo: true/);
+});

@@ -13,6 +13,62 @@ const DEBUG_ARTEFACTS = [
   { re: /(^|[\s;{])debugger\s*(?:;|$)/, what: 'debugger statement' },
 ];
 
+// Per language, only what that language's own linters already call a leftover. A print in a
+// Python or Go program is often its output, so neither language's print is listed; Dart's is,
+// because Flutter's default lints reject it and debugPrint is the sanctioned form.
+const DEBUG_ARTEFACTS_BY_LANGUAGE = [
+  {
+    ext: /\.dart$/i,
+    rules: [
+      { re: /(^|[^\w.$])print\s*\(/, what: 'print() (Dart; debugPrint or a logger is the shipped form)' },
+      { re: /(^|[^\w.$])debugger\s*\(/, what: 'debugger() (Dart)' },
+    ],
+  },
+  {
+    ext: /\.py$/i,
+    rules: [
+      { re: /(^|[^\w.])breakpoint\s*\(\s*\)/, what: 'breakpoint() (Python)' },
+      { re: /\b(?:i?pdb|pudb)\s*\.\s*set_trace\s*\(/, what: 'pdb.set_trace() (Python)' },
+      { re: /^\s*(?:import|from)\s+(?:i?pdb|pudb)\b/, what: 'debugger import (Python)' },
+    ],
+  },
+  {
+    ext: /\.rb$/i,
+    rules: [
+      { re: /\bbinding\s*\.\s*(?:pry|irb)\b/, what: 'binding.pry / binding.irb (Ruby)' },
+      { re: /^\s*byebug\b/, what: 'byebug (Ruby)' },
+    ],
+  },
+  { ext: /\.php$/i, rules: [{ re: /(^|[^\w>:$\\])(?:var_dump|dd)\s*\(/, what: 'var_dump() / dd() (PHP)' }] },
+  {
+    ext: /\.(?:java|kt|kts)$/i,
+    rules: [
+      { re: /\bSystem\s*\.\s*(?:out|err)\s*\.\s*print(?:ln|f)?\s*\(/, what: 'System.out.println (JVM)' },
+      { re: /\.\s*printStackTrace\s*\(\s*\)/, what: 'printStackTrace() (JVM)' },
+    ],
+  },
+  { ext: /\.cs$/i, rules: [{ re: /\bDebugger\s*\.\s*(?:Break|Launch)\s*\(/, what: 'Debugger.Break() (C#)' }] },
+  { ext: /\.go$/i, rules: [{ re: /\bruntime\s*\.\s*Breakpoint\s*\(/, what: 'runtime.Breakpoint() (Go)' }] },
+];
+
+// In a test file: a focused test makes the runner skip every other test and still exit green,
+// and an unconditional skip turns a test off without saying why. A skip that names its reason
+// (Dart `skip: 'why'`, pytest `skipif`) is not listed.
+const TEST_SWITCHES = [
+  { re: /\b(?:describe|it|test|context|suite)\s*\.\s*only\s*\(/, what: 'focused test (.only) — the rest of the suite does not run' },
+  { re: /(^|[^\w.$])f(?:it|describe|context)\s*\(/, what: 'focused test (fit / fdescribe) — the rest of the suite does not run' },
+  { re: /\bsolo\s*:\s*true\b/, what: 'focused test (solo: true) — the rest of the suite does not run' },
+  { re: /\b(?:describe|it|test|context|suite)\s*\.\s*skip\s*\(/, what: 'skipped test (.skip)' },
+  { re: /(^|[^\w.$])x(?:it|describe|context|test)\s*\(/, what: 'skipped test (xit / xdescribe)' },
+  { re: /\bskip\s*:\s*true\b/, what: 'skipped test (skip: true, no reason given)' },
+  { re: /@pytest\s*\.\s*mark\s*\.\s*skip\b(?!if)/, what: 'skipped test (@pytest.mark.skip)' },
+  { re: /@(?:Disabled|Ignore)\b/, what: 'skipped test (@Disabled / @Ignore)' },
+];
+
+// A merge left half-done. Seven characters then a space or the line's end, so a line of
+// `<<<<<<<<` in a doc or a `=======` heading underline is not one.
+const CONFLICT_MARKER = /^(?:<{7}|>{7})(?: |$)/;
+
 // A name that reads like a credential, assigned a literal long enough to be one. Short values
 // are placeholders far more often than they are secrets, and flagging them teaches the reader
 // to skim past this warning.
@@ -21,7 +77,8 @@ const SECRET_ASSIGNMENT =
 
 // Fixtures need credential-shaped strings to test credential handling, so the secret rule does
 // not run over them. The debug rule still does.
-const TEST_PATH = /(^|[\\/])(?:tests?|e2e|__tests__|spec)[\\/]|[._-](?:test|spec)\.[cm]?[jt]sx?$/i;
+const TEST_PATH =
+  /(^|[\\/])(?:tests?|e2e|__tests__|spec)[\\/]|[._-](?:test|spec)\.[cm]?[jt]sx?$|_(?:test|spec)\.(?:go|dart|py|rb)$|(^|[\\/])test_[^\\/]*\.py$|Tests?\.(?:java|kt|cs)$/i;
 
 // A value that announces it is not real.
 const OBVIOUS_PLACEHOLDER = /^(?:x+|\.+|\*+|<.*>|\$\{.*\}|change[_-]?me|your[_-]|example|placeholder|redacted|dummy|fake|todo)/i;
@@ -66,12 +123,18 @@ function scanDiff(diff, opts = {}) {
   for (const added of addedLines(diff)) {
     if (!matches(added.file)) continue;
     const text = added.text;
-    for (const artefact of DEBUG_ARTEFACTS) {
-      if (artefact.re.test(text)) {
-        findings.push({ kind: 'debug', file: added.file, line: added.line, what: artefact.what, text: text.trim() });
-      }
+    const report = (kind, what) => findings.push({ kind, file: added.file, line: added.line, what, text: text.trim() });
+    if (CONFLICT_MARKER.test(text)) report('conflict', 'merge conflict marker');
+    const language = DEBUG_ARTEFACTS_BY_LANGUAGE.filter((l) => l.ext.test(added.file)).flatMap((l) => l.rules);
+    for (const artefact of [...DEBUG_ARTEFACTS, ...language]) {
+      if (artefact.re.test(text)) report('debug', artefact.what);
     }
-    if (isTestPath(added.file)) continue;
+    if (isTestPath(added.file)) {
+      for (const sw of TEST_SWITCHES) {
+        if (sw.re.test(text)) report('switch', sw.what);
+      }
+      continue;
+    }
     const secret = text.match(SECRET_ASSIGNMENT);
     if (secret && !OBVIOUS_PLACEHOLDER.test(secret[2])) {
       findings.push({
@@ -130,10 +193,15 @@ function describe(findings) {
     lines.push('  Move the value to an environment variable. If it is real, rotate it: removing it from');
     lines.push('  a later commit does not un-leak it.');
   }
-  if (debug.length) {
-    lines.push(`${debug.length} debug artefact(s) in added lines:`);
-    for (const f of debug) lines.push(`  ${f.file}:${f.line}  ${f.text}`);
-  }
+  const listed = (kind, heading) => {
+    const of = findings.filter((f) => f.kind === kind);
+    if (!of.length) return;
+    lines.push(`${of.length} ${heading} in added lines:`);
+    for (const f of of) lines.push(`  ${f.file}:${f.line}  ${f.what}: ${f.text}`);
+  };
+  listed('conflict', 'merge conflict marker(s)');
+  listed('debug', 'debug artefact(s)');
+  listed('switch', 'focused or skipped test(s)');
   return lines.join('\n');
 }
 

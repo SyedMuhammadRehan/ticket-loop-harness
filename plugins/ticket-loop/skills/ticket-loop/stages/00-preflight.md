@@ -55,3 +55,5 @@ validator refuses one that drops any. The judge reviews the follow-up's diff fro
    each allowed act SEPARATELY (push the branch? open the PR/MR? update the ticket?) and record the answers:
    `ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>"`. It seals the profile hash,
    writes `budget.json` and the `ledger.md` skeleton; if it warns there is no config to seal, STOP.
+6. Unless `--dry-run` or the worktree holds work: `ledger.js baseline <runDir> --cwd <wt>` seals the
+   whole suite and analyzer on the untouched base (slow suite: background it). Red goes in the report.
