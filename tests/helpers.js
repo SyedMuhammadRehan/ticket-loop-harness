@@ -16,6 +16,32 @@ function rmDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+const TEST_HOME = path.join(os.tmpdir(), `ticket-loop-test-home-${process.pid}`);
+const trust = require(path.join(SCRIPTS_DIR, 'trust.js'));
+const { findRepoRoot } = require(path.join(HOOKS_DIR, 'hook_lib.js'));
+
+function inputPaths(input) {
+  try {
+    const parsed = JSON.parse(input);
+    return [parsed.cwd, parsed.tool_input && parsed.tool_input.file_path];
+  } catch {
+    return [];
+  }
+}
+
+function approveFixtures(candidates, cwd, home) {
+  const roots = new Set();
+  for (const c of candidates) {
+    if (typeof c !== 'string' || !c) continue;
+    const p = path.resolve(cwd || process.cwd(), c);
+    if (fs.existsSync(p)) roots.add(findRepoRoot(fs.statSync(p).isDirectory() ? p : path.dirname(p)));
+  }
+  for (const root of roots) {
+    const state = trust.trustOf(root, home);
+    if (!state.trusted && trust.profileHash(root) !== null && !state.reason.includes('inside the repo')) trust.approve(root, home);
+  }
+}
+
 // Run a harness script as a child process, the way the skill/hooks invoke it.
 //
 // CLAUDE_PLUGIN_ROOT is scrubbed unless a test sets it deliberately. When the suite runs from
@@ -35,6 +61,17 @@ function runScript(scriptPath, args = [], opts = {}) {
   if (!opts.env || !('TICKET_LOOP_NOTIFY' in opts.env)) env.TICKET_LOOP_NOTIFY = path.join(os.tmpdir(), 'ticket-loop-no-notify.json');
   // Nor may the session logs of the person running the suite be read as a fixture's cost.
   if (!opts.env || !('CLAUDE_CONFIG_DIR' in opts.env)) env.CLAUDE_CONFIG_DIR = path.join(os.tmpdir(), 'ticket-loop-no-claude-config');
+  // Nor may the person's own approvals be read or written. Every fixture's profile counts as
+  // approved in the home the script will see; trust.test.js passes `untrusted` to see what an
+  // unapproved one does.
+  if (!opts.env || !('HOME' in opts.env)) {
+    env.HOME = TEST_HOME;
+    env.USERPROFILE = TEST_HOME;
+  }
+  const childHome = process.platform === 'win32' ? env.USERPROFILE : env.HOME;
+  if (!opts.untrusted && childHome && path.resolve(childHome) !== path.resolve(os.homedir())) {
+    approveFixtures([opts.cwd, ...args, ...inputPaths(opts.input)], opts.cwd, childHome);
+  }
   return spawnSync(process.execPath, [scriptPath, ...args], {
     encoding: 'utf8',
     cwd: opts.cwd,

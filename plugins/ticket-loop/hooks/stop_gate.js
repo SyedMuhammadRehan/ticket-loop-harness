@@ -672,7 +672,8 @@ async function main() {
     return;
   }
 
-  const problems = runProblems(activeRuns);
+  const trust = runActive ? lib.profileTrust(root) : { trusted: true };
+  const problems = [...runProblems(activeRuns), ...(trust.trusted ? [] : [`stop_gate: the run's suite is NOT verified: ${trust.message}`])];
   const failures = problems.map((message) => ({ message }));
   if (problems.length === 0) {
     const verifyTest = config.verify && config.verify.test;

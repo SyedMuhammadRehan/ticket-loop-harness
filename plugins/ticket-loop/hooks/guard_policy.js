@@ -704,12 +704,33 @@ function statementDirs(raw, opts, canon = makeCanon(opts)) {
 // A path as the repo sees it: relative to the repo or worktree it falls in, or null when it falls
 // in none of them. With no repo directories given, every path is the repo's, as before.
 function repoView(token, dir, opts, canon = makeCanon(opts), dirs = (opts.repoDirs || []).map(foldPath)) {
-  if (dirs.length === 0 || (!dir && !ABSOLUTE.test(String(token).replace(/\\/g, '/')))) return token;
+  return placeInRepo(token, dir, canon, dirs).view;
+}
+
+// { view, home }: the path as the repo sees it, and the repo or worktree directory it falls in
+// (null when that cannot be told).
+function placeInRepo(token, dir, canon, dirs) {
+  if (dirs.length === 0 || (!dir && !ABSOLUTE.test(String(token).replace(/\\/g, '/')))) return { view: token, home: null };
   const abs = ABSOLUTE.test(String(token).replace(/\\/g, '/')) ? canon(token) : resolveFrom(dir, token);
-  if (abs === null) return token;
+  if (abs === null) return { view: token, home: null };
   const home = dirs.filter((d) => insideAny(abs, [d])).sort((a, b) => b.length - a.length)[0];
-  if (!home) return null;
-  return abs === home ? '.' : abs.slice(home.length + 1);
+  if (!home) return { view: null, home: null };
+  return { view: abs === home ? '.' : abs.slice(home.length + 1), home };
+}
+
+// The cleared globs that hold at `home`. A clearance belongs to its run's worktree; one from a
+// run with no worktree of its own holds anywhere.
+function clearedIn(home, opts, canon) {
+  const scoped = (opts.clearances || []).filter((c) => !c.tree || (home && (canon(c.tree) || foldPath(c.tree)) === home));
+  return [...(opts.cleared || []), ...scoped.map((c) => c.glob)];
+}
+
+// The cleared globs that hold for an edit of the absolute path `file`.
+function clearedAt(file, opts = {}) {
+  const canon = makeCanon(opts);
+  const abs = canon(file) || foldPath(file);
+  const inTree = (c) => !c.tree || insideAny(abs, [canon(c.tree) || foldPath(c.tree)]);
+  return [...(opts.cleared || []), ...(opts.clearances || []).filter(inTree).map((c) => c.glob)];
 }
 
 // Staging and committing record files already changed; they write none of the paths they name.
@@ -771,6 +792,7 @@ function commandRiskVerdict(raw, opts) {
 
 function riskHitIn(placed, areas, opts) {
   const seen = new Set();
+  const judged = new Set();
   for (const { stmt, dir, canon, dirs } of placed) {
     const programs = new Set(programWords(stmt).map((w) => w.replace(/["']/g, '')));
     const words = shellWords(maskShellOperators(stmt))
@@ -779,10 +801,10 @@ function riskHitIn(placed, areas, opts) {
     for (const token of [...words, ...programLiterals(stmt)]) {
       if (!token || token.startsWith('-') || seen.has(`${dir}|${token}`)) continue;
       seen.add(`${dir}|${token}`);
-      const view = repoView(token.replace(/^["']|["']$/g, ''), dir, opts, canon, dirs);
-      if (view === null || seen.has(view)) continue;
-      seen.add(view);
-      const hit = riskHitForToken(view, areas, opts);
+      const { view, home } = placeInRepo(token.replace(/^["']|["']$/g, ''), dir, canon, dirs);
+      if (view === null || judged.has(`${home}|${view}`)) continue;
+      judged.add(`${home}|${view}`);
+      const hit = riskHitForToken(view, areas, opts.clearances ? { ...opts, cleared: clearedIn(home, opts, canon) } : opts);
       if (hit) return hit;
     }
   }
@@ -1003,6 +1025,7 @@ function secretPathVerdict(filePath, opts = {}) {
 }
 
 module.exports = {
+  clearedAt,
   commandVerdict,
   pathVerdict,
   riskVerdict,

@@ -23,6 +23,12 @@ command on its own, from the repo root.
   `node <SCRIPTS>/init.js`. Never edit the profile to make a later step pass.
 - **true**: leave it alone.
 
+Then `node <SCRIPTS>/trust.js`. It lists every command the profile makes the harness run with no
+prompt, and exits 0 when this machine already approved the profile as it is. Otherwise show the
+user that list word for word and ask whether those commands may run here. Only on their yes run
+`node <SCRIPTS>/trust.js --approve`. On a no, stop: no run can start on an unapproved profile.
+Never approve on their behalf.
+
 ## 2. The health check, with the gates tried
 
 `node <SCRIPTS>/doctor.js --canary`

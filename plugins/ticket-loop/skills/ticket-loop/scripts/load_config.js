@@ -7,6 +7,7 @@ const policy = require('./policy.js');
 const notify = require('./notify.js');
 const path = require('path');
 const { verifyTestWarnings } = require('./verify_falsifiable.js');
+const trust = require('./trust.js');
 
 const DEFAULTS = {
   stack: 'unknown',
@@ -277,6 +278,10 @@ function resolve(start = process.cwd()) {
   }
   warnings.push(...stopGateWarnings(cfg));
   warnings.push(...verifyTestWarnings(cfg));
+  const approval = fs.existsSync(configPath) ? trust.trustOf(root) : null;
+  if (approval && !approval.trusted) {
+    warnings.push(`UNAPPROVED PROFILE: ${approval.reason}; no run starts and no hook runs its commands until the person approves it: ${trust.approveCommand(root)}`);
+  }
   const skew = pluginVersionSkew();
   if (skew && skew.newest) {
     warnings.push(

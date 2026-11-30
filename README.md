@@ -190,10 +190,14 @@ With no config, the loop degrades honestly (asks / logic-only) — it never sile
 > merge-base rather than its working tree.
 
 > ⚠️ **The profile is executed, so it is as trusted as code.** The strings in `verify.*` and
-> `hooks.*` are run by hooks, and hooks do not prompt for permission. Installing this plugin
-> globally means any repo you open that ships a `.agents/ticket-loop.config.json` can run
-> commands on your machine at every file edit and every Stop. Review that file before opening
-> an untrusted repo — see the Security section in [INSTALL.md](INSTALL.md).
+> `hooks.*` are run by hooks and by the ledger, and neither prompts for permission. So none of
+> them runs until you have approved that exact profile on this machine:
+> `node <scripts>/trust.js` lists what it runs, and `node <scripts>/trust.js --approve` records
+> your yes (`/ticket-loop:setup` asks you). The approval is kept in
+> `~/.claude/ticket-loop/trusted-profiles.json`, outside every repo, by repo and by content, so a
+> profile changed by a pull needs approving again. Until then edits are not formatted, no run
+> starts, and a run already open refuses its "done" claim. See the Security section in
+> [INSTALL.md](INSTALL.md).
 
 ## Install
 
@@ -487,6 +491,11 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   `verify.test`, but not a receipt chain, which lives in your git dir. A run with no chain on
   this machine arms the deny-only gates and blocks the stop, but never makes a profile command
   execute.
+- **A profile runs nothing until you approve it** — `post_edit`, the stop gate and the ledger's
+  `init`, `red`, `check --by command`, `baseline` and `suite` each check `trust.js` first: the
+  profile's content hash must match the one you approved for that repo. The approvals file is
+  found under your home directory only, never through a variable a repo's settings could set,
+  and one that sits inside the repo is refused.
 - **A "done" claim is checked against the branch point** — `stop_gate.js` compares each tree
   (main repo *and* every worktree, including detached-HEAD and non-`ticket/*` branches) against
   its merge-base, not against `git status`. This is the fix for the gate's worst old bug: the
@@ -522,7 +531,9 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
 - **`riskPaths` is a fence, not a note** — while a run is active, `freeze_guard` matches every
   Edit/Write target, and every path named by a shell command that is not read-only, against the
   profile's `riskPaths` globs and **denies** it until a clearance for that area exists. Clearances are per-glob (clearing `lib/ui/auth/**` does not open
-  `**/migrations/**`), are recorded in the sealed chain with a mandatory reason via
+  `**/migrations/**`) and per run: a clearance opens its area only inside the worktree on that
+  run's `ticket/<TICKET>` branch, so with two runs in flight one run's clearance does not open the
+  other's. They are recorded in the sealed chain with a mandatory reason via
   `ledger.js clear`, and are read by the hook from a write-protected mirror — a malformed
   mirror denies rather than opening everything. Outside a run the hook ignores `riskPaths`
   entirely, so ordinary development is never policed. Commands are judged where they run: after
@@ -542,13 +553,13 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   sessions sealed in the chain made inside the run's window, counts each once, and reports the
   main session and its agents apart, with the context each call carried and the lines of code
   each wrote. A session whose log is
-  not on this machine is named as missing, never counted as free. On CON-1375 the typed figures
+  not on this machine is named as missing, never counted as free. On a real run the typed figures
   said 111,630 tokens; the logs said 86 million, almost all of it 500,000 tokens of earlier
   history re-sent on every call.
 - **The judge does not repeat proven checks** — it reads `ledger.js verify` itself and is told
   that a criterion the ledger ran by command at the branch tip is proven, so its time goes to
   judging the checks rather than re-running a suite. This is guidance in the judge's prompt, not
-  a gate: nothing stops a judge running a command. On CON-1420 a judge spent about ten minutes a
+  a gate: nothing stops a judge running a command. On a real run a judge spent about ten minutes a
   round re-running a sealed full suite and analyzer.
 - **A re-review reads the delta** — every `qascope` seals the tree and file set it scoped, so
   after a verdict the next `qascope` can tell whether the fix stayed inside what that judge
@@ -787,6 +798,10 @@ breaches, and that is judgement.
   without it. A pass `--by human` or `--by observed` is not held to a commit at all: whether it
   still describes the tip after a later commit is the judge's question, and yours. A run whose
   branch is not `ticket/<TICKET>` has no tip to compare and is not held either.
+- **That no hook ran out of time.** Claude Code lets a tool call through when its hook times out,
+  so a guard that never answered refused nothing. The write guard's verdicts are kept far under a
+  second, and a test holds them there, but a machine stalled long enough (a frozen disk, a
+  suspended laptop) gets past any hook. Nothing records that it happened.
 - **The re-plan cap.** `ledger.js replan` refuses past `maxReplans`, but only when the
   orchestrator calls it; no hook sees a re-plan happen.
 - **That the stop gate's give-up is read as a failure.** After three consecutive blocked stops
@@ -796,9 +811,11 @@ breaches, and that is judgement.
 - **That the red run failed for the right reason.** The receipt proves the test failed before
   the code changed and passed after; it cannot tell a failure on the missing behaviour from one
   on a typo or an unrelated broken test. The output tail is sealed, so the judge can read why.
-- **What a repo's own profile runs when you edit.** `post_edit` runs the profile's `format` and
-  `analyze` commands on every matching edit, run or no run, like any repo-owned task config. Open
-  an untrusted repo's profile before you edit in it with the plugin enabled.
+- **That you read the profile before approving it.** Once approved, `post_edit` runs its `format`
+  and `analyze` on every matching edit, run or no run. The approval proves only that it was given
+  on this machine, not that a person gave it: the agent can run `trust.js --approve` the same way,
+  and nothing tells the two apart. `ci_check.js` runs the profile's commands in CI with no
+  approval, since the pipeline is the repo owner's own.
 - **That a slice's declared files are honest.** Declare too widely and the fence says nothing;
   too narrowly and every slice lists noise until it is ignored. A legitimate undeclared file is
   a survey miss worth writing down, because that is how the next survey gets better.
@@ -812,6 +829,9 @@ breaches, and that is judgement.
   before it was recorded. What you get is that clearing an area is a deliberate, separate,
   *sealed* act naming the area and the reason, and it appears in the report; skipping the
   conversation is visible after the fact rather than invisible.
+- **Where a clearance of a run with no worktree reaches.** A run whose work is not in a worktree on
+  its `ticket/<TICKET>` branch has nowhere to hold its clearances to, so they open the area in the
+  main checkout and in every worktree, another open run's included.
 - **What the risk fence cannot see in a command.** Only a plain `cd <literal path>` moves the
   folder the guard judges from; after anything else (`cd -`, a variable, `popd`, `source`, a `cd`
   inside brackets, `git -C`) later statements are judged as if they ran in the repo, which can
@@ -944,8 +964,10 @@ Named limits, so they are not mistaken for guarantees:
 - **`verify` does not prove the judge was independent.** It proves the verdict sealed the frozen
   contract and was backed by a `ticket-loop-qa` dispatch the hook counted. It cannot prove which
   process typed the verdict command: process identity is not available to it.
-- **Timestamps are not checked.** `at` is whatever the writer put there; there is no monotonicity
-  check, so a receipt's clock is not evidence.
+- **Timestamps are only checked for order.** `at` is this machine's clock at the append. `verify`
+  reports a record dated more than five minutes before the one ahead of it, so a record slipped
+  into the past shows. A clock that was simply wrong, or a record dated in the future, does not,
+  so a receipt's clock is evidence of order at most.
 - **Running the integrity check is still the loop's job.** Nothing forces `ledger.js verify` to
   run, or forces its real output into `report.md`. Read the Integrity section knowing that.
 - **The chain lock is a lock directory, not a kernel lock.** Appends are serialized through it,

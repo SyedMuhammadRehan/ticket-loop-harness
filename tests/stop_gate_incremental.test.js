@@ -1,5 +1,5 @@
 'use strict';
-// Mid-run, a stop re-verifies only what changed since the gate last passed. On CON-1420 the gate
+// Mid-run, a stop re-verifies only what changed since the gate last passed. On a real run the gate
 // re-tested the ticket's whole 75-file change at every turn end: 35 minutes, most of it on files
 // untouched since the previous green stop. The ledger's checks at verify still cover the final tree.
 const test = require('node:test');

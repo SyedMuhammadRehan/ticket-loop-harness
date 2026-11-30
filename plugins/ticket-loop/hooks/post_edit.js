@@ -78,6 +78,11 @@ function main() {
   if (!shouldProcess(file, conf)) process.exit(0);
   if (!fs.existsSync(file)) process.exit(0);
   if (!isInside(root, file)) process.exit(0);
+  const trust = lib.profileTrust(root);
+  if (!trust.trusted) {
+    console.error(`post_edit: format and analyze skipped: ${trust.message}`);
+    process.exit(0);
+  }
 
   if (conf.format) {
     const res = lib.runArgv(lib.buildArgv(conf.format, { '{file}': file }), {

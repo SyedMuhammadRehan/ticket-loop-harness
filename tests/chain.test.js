@@ -443,6 +443,35 @@ test('a history rewritten and re-sealed under the wrong key does not verify', ()
   }
 });
 
+// Re-dates the last record and re-seals it with the run's own key, as a forger holding it would.
+function redateLast(runDir, deltaMs) {
+  const file = chain.chainPath(runDir);
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const prior = lines[lines.length - 2];
+  const last = lines[lines.length - 1];
+  delete last.hmac;
+  last.at = new Date(Date.parse(prior.at) + deltaMs).toISOString();
+  last.hmac = chain.sealOf(fs.readFileSync(chain.keyPath(runDir), 'utf8').trim(), last);
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+}
+
+test('a record dated before the one ahead of it is reported, a clock correction is not', () => {
+  const { root, runDir } = fresh();
+  try {
+    chain.append(runDir, 'init', {});
+    chain.append(runDir, 'check', { id: 'C1', result: 'PASS' });
+    redateLast(runDir, -2 * 60 * 60 * 1000);
+    const back = chain.verify(runDir);
+    assert.ok(back.problems.some((p) => /dated .* before record 1/.test(p)), JSON.stringify(back.problems));
+
+    redateLast(runDir, -5 * 1000);
+    const corrected = chain.verify(runDir);
+    assert.ok(!corrected.problems.some((p) => /before record/.test(p)), JSON.stringify(corrected.problems));
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('a missing key makes the chain unverifiable rather than silently fine', () => {
   const { root, runDir } = fresh();
   try {

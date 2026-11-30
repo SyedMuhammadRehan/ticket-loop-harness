@@ -1309,22 +1309,22 @@ test('a run stacked on another branch starts only from that branch tip, and reco
     g('add', 'a.txt');
     g('commit', '-qm', 'base');
     const mainTip = g('rev-parse', 'HEAD');
-    g('checkout', '-q', '-b', 'ticket/CON-1375');
+    g('checkout', '-q', '-b', 'ticket/PROJ-1375');
     fs.writeFileSync(path.join(root, 'a.txt'), '2\n');
     g('commit', '-qam', 'the ticket below');
     const belowTip = g('rev-parse', 'HEAD');
 
-    const notItsTip = ledger(root, ['init', runDir, mainTip, '--stack-on', 'ticket/CON-1375']);
+    const notItsTip = ledger(root, ['init', runDir, mainTip, '--stack-on', 'ticket/PROJ-1375']);
     assert.strictEqual(notItsTip.status, 1, 'a base that is not the named branch tip is not stacked on it');
-    assert.match(notItsTip.stderr, /not the tip of ticket\/CON-1375/);
-    const noSuchBranch = ledger(root, ['init', runDir, belowTip, '--stack-on', 'ticket/CON-9999']);
+    assert.match(notItsTip.stderr, /not the tip of ticket\/PROJ-1375/);
+    const noSuchBranch = ledger(root, ['init', runDir, belowTip, '--stack-on', 'ticket/PROJ-9999']);
     assert.strictEqual(noSuchBranch.status, 1);
-    assert.match(noSuchBranch.stderr, /ticket\/CON-9999 is not a branch/);
+    assert.match(noSuchBranch.stderr, /ticket\/PROJ-9999 is not a branch/);
     assert.ok(!chain.exists(runDir), 'nothing is initialised on a refused stack');
 
-    const stacked = ledger(root, ['init', runDir, belowTip, '--stack-on', 'ticket/CON-1375']);
+    const stacked = ledger(root, ['init', runDir, belowTip, '--stack-on', 'ticket/PROJ-1375']);
     assert.strictEqual(stacked.status, 0, stacked.stderr);
-    assert.deepStrictEqual(chain.first(runDir, 'init').payload.stackedOn, { ref: 'ticket/CON-1375', sha: belowTip });
+    assert.deepStrictEqual(chain.first(runDir, 'init').payload.stackedOn, { ref: 'ticket/PROJ-1375', sha: belowTip });
   } finally {
     rmDir(root);
   }
@@ -1356,9 +1356,9 @@ test('init refuses a base that is not the tip of the base branch unless a reason
     assert.match(wrong.stderr, /not the tip of the profile's base branch main/);
     assert.ok(!chain.exists(runDir), 'nothing is initialised on a wrong base');
 
-    const reasoned = ledger(root, ['init', runDir, otherTip, '--off-base', 'stacked on CON-816, merged first']);
+    const reasoned = ledger(root, ['init', runDir, otherTip, '--off-base', 'stacked on PROJ-816, merged first']);
     assert.strictEqual(reasoned.status, 0, reasoned.stderr);
-    assert.strictEqual(chain.first(runDir, 'init').payload.offBase, 'stacked on CON-816, merged first');
+    assert.strictEqual(chain.first(runDir, 'init').payload.offBase, 'stacked on PROJ-816, merged first');
 
     const { root: root2, runDir: runDir2 } = mkRun({ verify: { test: 'x' }, hooks: { stopGate: { extensions: ['.js'], baseRef: 'main' } } });
     try {

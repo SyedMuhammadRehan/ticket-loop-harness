@@ -24,6 +24,13 @@ try {
 } catch {
   chainLib = null;
 }
+// Without trust.js no profile is approved, so a hand-copied hook set runs no profile command.
+let trustLib = null;
+try {
+  trustLib = require(path.join(__dirname, '..', 'skills', 'ticket-loop', 'scripts', 'trust.js'));
+} catch {
+  trustLib = null;
+}
 const CHAIN_FILE = 'chain.jsonl';
 const LEDGER_REL = path.join('skills', 'ticket-loop', 'scripts', 'ledger.js');
 const DEFAULT_TIMEOUT_MS = 120000;
@@ -141,6 +148,13 @@ function runArgv(argv, opts = {}) {
     res = spawnSync(cmd, quoted, { encoding: 'utf8', cwd: opts.cwd, timeout, shell: true });
   }
   return res;
+}
+
+// { trusted, message } for the profile at `root`: whether its commands may run on this machine.
+function profileTrust(root) {
+  if (!trustLib) return { trusted: false, message: 'trust.js is missing beside the hooks, so no profile command runs' };
+  const state = trustLib.trustOf(root);
+  return { trusted: state.trusted, message: state.trusted ? null : trustLib.refusal(root, state) };
 }
 
 // Run a repo-owned verify command string (may contain &&, ./..., etc) through the
@@ -422,6 +436,7 @@ module.exports = {
   runRoot,
   commandPaths,
   loadConfig,
+  profileTrust,
   activeRuns,
   runRecords,
   hasReceiptChain,

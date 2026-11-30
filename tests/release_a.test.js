@@ -1,5 +1,5 @@
 'use strict';
-// Three things CON-1420 tripped on: a judge that sealed its verdict still read as a stalled
+// Three things a real run tripped on: a judge that sealed its verdict still read as a stalled
 // dispatch; `cost` read the main checkout and reported an empty diff for a 75-file change; and a
 // (token) criterion could not get a failing-first receipt, so its proof was made by hand outside
 // the record.
