@@ -140,6 +140,7 @@ function main() {
       realpath,
       riskPaths: runActive ? config.riskPaths || [] : [],
       clearances: cleared,
+      checkCommands: runActive ? [(config.verify || {}).analyze, (config.verify || {}).test] : [],
     });
     if (verdict) {
       deny(

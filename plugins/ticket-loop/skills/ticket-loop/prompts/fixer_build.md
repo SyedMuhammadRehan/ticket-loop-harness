@@ -19,6 +19,7 @@ warm in the prompt cache. Do not reorder these sections when filling them.
    change public behaviour a criterion depends on: STOP and return `GATE_C: <path> — <why>`.
 4. Edit in place with targeted edits; never rewrite a whole file to change part of it, and
    never reproduce file contents in your return. Native file tools over `cat`/`sed`/`echo >`.
+   Leave git to the orchestrator: no `git add`, `git commit` or `git stash`.
 5. Re-run the failing command and then the profile's full `{verify.analyze}` / `{verify.test}`
    before returning; both tails go in your return.
 6. Return format — bounded: `STATUS: green|red|GATE_C`, files changed, `root-cause: <one line>`,

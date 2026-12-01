@@ -439,3 +439,16 @@ test('on Windows a stream-suffixed write lands on the file itself', { skip: proc
     rmDir(dir);
   }
 });
+
+test("the hook lets the profile's analyzer name a folder above a risk area mid-run", () => {
+  const root = mkFakeRepo({ verify: { analyze: 'dart analyze', test: 'flutter test' }, riskPaths: ['lib/ui/auth/**'] });
+  try {
+    const runDir = path.join(root, RUN);
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'budget.json'), '{}');
+    assert.strictEqual(runHook({ command: 'dart analyze lib/ | grep -E "error|warning"' }, root).status, 0);
+    assert.strictEqual(runHook({ command: 'dart analyze --fix lib/' }, root).status, 2, 'a flag the profile does not give is a write');
+  } finally {
+    rmDir(root);
+  }
+});

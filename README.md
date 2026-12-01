@@ -550,7 +550,9 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   other's. They are recorded in the sealed chain with a mandatory reason via
   `ledger.js clear`, and are read by the hook from a write-protected mirror — a malformed
   mirror denies rather than opening everything. Outside a run the hook ignores `riskPaths`
-  entirely, so ordinary development is never policed. Commands are judged where they run: after
+  entirely, so ordinary development is never policed. The profile's own `verify.analyze` and
+  `verify.test`, word for word with only paths after them, are not writes, so they may name a
+  folder above a risk area; an added flag or a redirect makes them one. Commands are judged where they run: after
   a plain `cd <path>` into a folder outside the repo and its worktrees, relative paths name that
   folder, not the repo; folders are compared by their resolved location, so a Windows short name
   or a symlink spelling of the worktree is still the worktree; a path an inline program
@@ -715,7 +717,8 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   policy's cap. Tokens are known only when a
   dispatch's outcome is recorded, so a run overshoots by whatever is in flight when it crosses
   the line — one dispatch, or several running in parallel. After three BLOCK verdicts the hook
-  refuses a fourth judge, so a review loop nobody steers stops and asks. A phone approval backs exactly one clearance or raise, within
+  refuses a fourth judge, so a review loop nobody steers stops and asks; the person can allow one more
+  round with `ledger.js raise <runDir> --qa-rounds 1 "<who agreed>"`, sealed like any raise. A phone approval backs exactly one clearance or raise, within
   `approvalMinutes`.
 - **The run's place is in the chain, not in the model's memory** — the playbook is a short
   router plus one file per stage. Before each stage the orchestrator runs `ledger.js next`,

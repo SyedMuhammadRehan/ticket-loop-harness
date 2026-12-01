@@ -46,7 +46,9 @@ implementation is new, reused, or one line.
 5. Edit in place, in chunks. NEVER rewrite a whole file to change part of it, and never
    reproduce a file's contents in your return message — use targeted edits. Reach for the
    native file tools (read / search / edit) over shelling out to `cat`, `grep`, `sed` or
-   `echo >`; keep the terminal for build, test and git. Rewriting a 400-line file to change
+   `echo >`; keep the terminal for build and test. Leave git to the orchestrator: no
+   `git add`, `git commit` or `git stash`; it commits after it checks your diff, and a
+   commit from a subagent can be refused by the session's permission mode. Rewriting a 400-line file to change
    4 lines costs the run a hundred times what the change is worth and buries the diff the
    judge has to read.
 6. Comments: match the repo's existing comment DENSITY and style. Comment only

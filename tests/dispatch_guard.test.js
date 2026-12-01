@@ -505,3 +505,26 @@ test('after three BLOCK verdicts a fourth judge is refused, while other work sti
     rmDir(root);
   }
 });
+
+test('a person can allow one more judge past the cap, and a later BLOCK caps it again', () => {
+  const { root, runDir } = setup();
+  const block = () => chain.append(runDir, 'verdict', { verdict: 'BLOCK', inputs: [], dispatchSeq: 1, dispatchSource: 'hook' });
+  const judge = () => dispatch(root, { subagent_type: 'ticket-loop:ticket-loop-qa', description: 'QA round' });
+  try {
+    for (let i = 0; i < 3; i++) block();
+    const refused = judge();
+    assert.strictEqual(refused.status, 2);
+    assert.match(refused.stderr, /raise .* --qa-rounds 1/, 'the refusal says how the person lifts it');
+
+    assert.notStrictEqual(ledger(root, ['raise', runDir, '--qa-rounds', '1']).status, 0, 'a raise names who agreed');
+    assert.notStrictEqual(ledger(root, ['raise', runDir, '--qa-rounds', '0', 'Rehan']).status, 0);
+    const raised = ledger(root, ['raise', runDir, '--qa-rounds', '1', 'Rehan agreed in chat to one more round']);
+    assert.strictEqual(raised.status, 0, raised.stderr);
+    assert.strictEqual(judge().status, 0, 'one more judge is allowed');
+
+    block();
+    assert.strictEqual(judge().status, 2, 'a fourth BLOCK uses the round up');
+  } finally {
+    rmDir(root);
+  }
+});

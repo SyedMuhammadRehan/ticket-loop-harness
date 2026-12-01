@@ -172,12 +172,14 @@ function isForeignSession(status, sessionId, transcriptPath, runDir) {
 
 // A refusal this dispatch must not pass, or null.
 function budgetRefusal(status, toolInput, runDir) {
-  if (isJudge(toolInput) && status.blockVerdicts >= MAX_QA_BLOCKS) {
+  const qaCap = MAX_QA_BLOCKS + (Number(status.qaRoundsRaised) || 0);
+  if (isJudge(toolInput) && status.blockVerdicts >= qaCap) {
     return {
       key: `qa-cap:${runDir}`,
       text:
-        `${status.blockVerdicts} QA verdicts in this run were BLOCK; a ${MAX_QA_BLOCKS + 1}th judge is refused. ` +
-        `Stop and ask the person whether the contract or the work is wrong (Stage 10 escalation).`,
+        `${status.blockVerdicts} QA verdicts in this run were BLOCK; another judge is refused. ` +
+        `Stop and ask the person whether the contract or the work is wrong (Stage 10 escalation). ` +
+        `If they want one more review round: "ledger.js raise ${runDir} --qa-rounds 1 \\"<who agreed, and why>\\"".`,
     };
   }
   if (status.maxRunTokens && status.tokensUsed >= status.maxRunTokens) {

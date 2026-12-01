@@ -75,6 +75,7 @@ function counters(runDir) {
     gates: chain.ofKind(runDir, 'gate').map((r) => r.payload.stage),
     verdict: (chain.last(runDir, 'verdict') || { payload: {} }).payload.verdict || null,
     blockVerdicts: chain.ofKind(runDir, 'verdict').filter((r) => r.payload.verdict === 'BLOCK').length,
+    qaRoundsRaised: chain.ofKind(runDir, 'raise').reduce((n, r) => n + (Number(r.payload.qaRounds) || 0), 0),
     ...tokenCeiling(runDir),
   };
 }

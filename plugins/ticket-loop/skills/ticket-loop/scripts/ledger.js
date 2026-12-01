@@ -30,7 +30,7 @@
 //   ledger.js verify <runDir>                      chain integrity + tamper report
 //   ledger.js keygen                               create this machine's Ed25519 signing key
 //   ledger.js approval <runDir> --question .. --choice n ..   a person's answer from a notify channel
-//   ledger.js raise <runDir> --tokens <n> <reason> [--approval <seq>]  a person lifts the token ceiling
+//   ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> <reason> [--approval <seq>]  a person lifts the token ceiling or the judge cap
 //   ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who said so>"  per-run publish answers
 //   ledger.js export <runDir> --out <file>         signed bundle of a closed run, for verify_bundle.js
 //   ledger.js protocol                             compatibility probe for the hooks
@@ -549,6 +549,7 @@ function main() {
   const inputs = takeFlag(argv, '--inputs');
   const revisionReason = takeFlag(argv, '--reason')[0];
   const tokens = takeFlag(argv, '--tokens')[0];
+  const qaRounds = takeFlag(argv, '--qa-rounds')[0];
   const ms = takeFlag(argv, '--ms')[0];
   const agentId = takeFlag(argv, '--agent')[0];
   const agentType = takeFlag(argv, '--type')[0];
@@ -609,7 +610,7 @@ function main() {
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
-        '       ledger.js raise <runDir> --tokens <n> "<reason>" [--approval <seq>]\n' +
+        '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
         '       ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>" [--approval <seq>]\n' +
         '       ledger.js cost <runDir> [--worktree <path>] | clear <runDir> <glob> <reason>\n' +
         '       ledger.js revise <runDir> <file> --reason "<why>"\n' +
@@ -663,7 +664,7 @@ function main() {
     case 'consent':
       return cmdConsent(runDir, consentAnswers, rest.join(' '), approvalSeq);
     case 'raise':
-      return cmdRaise(runDir, tokens, rest.join(' '), approvalSeq);
+      return cmdRaise(runDir, tokens, rest.join(' '), approvalSeq, qaRounds);
     case 'revise':
       return cmdRevise(runDir, rest[0], revisionReason);
     case 'outcome':
