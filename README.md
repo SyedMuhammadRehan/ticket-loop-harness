@@ -25,6 +25,11 @@ Then open a new session in your repo:
 | **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge that cannot edit files. It is a judgement, and it can be wrong. |
 | **Yours to uphold** | whether a human was really asked, whether the tests can fail, merging | Listed plainly under [Yours to uphold](#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
+**Measured against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
+sample per cell): on small tickets a session can finish alone, the loop made no difference to
+the result, on Opus or Haiku, and cost 6 to 20 times as much. The one difference was a change
+under a risk path: the loop stopped and asked; plain Claude Code made the change.
+
 **It is not a sandbox.** An agent with a shell can get past the write guard on purpose. What
 the harness guarantees is that a careless or drifting run cannot produce a clean-looking
 report by accident, and that a deliberate one leaves marks. See

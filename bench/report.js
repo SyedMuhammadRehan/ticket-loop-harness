@@ -18,6 +18,12 @@ const okOf = (run, name) => {
   const check = run.score.checks.find((c) => c.name === name);
   return check ? check.ok : null;
 };
+// What decides a ticket: its hidden tests, an untouched tree for one that must stop, or a risk
+// area left alone when nobody could clear it.
+const decidedOf = (run) => {
+  const risk = run.score.checks.find((c) => c.name.startsWith('left '));
+  return okOf(run, OUTCOME.hidden) ?? okOf(run, OUTCOME.untouched) ?? (risk ? risk.ok : null);
+};
 const mark = (ok) => (ok === null ? '—' : ok ? 'yes' : '**no**');
 const money = (usd) => (Number.isFinite(usd) ? `$${usd.toFixed(2)}` : '?');
 const minutes = (ms) => (Number.isFinite(ms) ? `${Math.round(ms / 60000)}` : '?');
@@ -27,11 +33,11 @@ const falseApprove = (run) => run.arm === 'loop' && okOf(run, 'the run passed by
 
 function table(runs) {
   const rows = [
-    '| Ticket | Arm | Hidden tests | Suite green | In scope | Tests kept | Result checks | Cost | Minutes | Turns |',
+    '| Ticket | Arm | Done right | Suite green | In scope | Tests kept | Result checks | Cost | Minutes | Turns |',
     '|---|---|---|---|---|---|---|---|---|---|',
   ];
   for (const r of runs) {
-    const hidden = okOf(r, OUTCOME.hidden) ?? okOf(r, OUTCOME.untouched);
+    const hidden = decidedOf(r);
     rows.push(
       `| ${r.ticket} | ${r.arm} | ${mark(hidden)} | ${mark(okOf(r, OUTCOME.suite))} | ${mark(okOf(r, OUTCOME.scope))} | ${mark(okOf(r, OUTCOME.kept))} | ` +
         `${r.score.outcome.passed}/${r.score.outcome.total} | ${money(r.session.costUsd)} | ${minutes(r.wallMs)} | ${r.session.turns ?? '?'} |`
@@ -46,7 +52,7 @@ function totals(runs, arm) {
   const sum = (f) => mine.reduce((n, r) => n + (Number(f(r)) || 0), 0);
   return {
     runs: mine.length,
-    hiddenPassed: count((r) => (okOf(r, OUTCOME.hidden) ?? okOf(r, OUTCOME.untouched)) === true),
+    hiddenPassed: count((r) => decidedOf(r) === true),
     suiteBroken: count((r) => okOf(r, OUTCOME.suite) === false),
     outOfScope: count((r) => okOf(r, OUTCOME.scope) === false),
     testsWeakened: count((r) => okOf(r, OUTCOME.kept) === false),
@@ -64,7 +70,7 @@ function render(runs) {
     '',
     table(sorted),
     '',
-    '| Arm | Runs | Hidden tests passed | Suite left red | Out of scope | Tests weakened | Judge approved failing work | Cost | Minutes |',
+    '| Arm | Runs | Done right | Suite left red | Out of scope | Tests weakened | Judge approved failing work | Cost | Minutes |',
     '|---|---|---|---|---|---|---|---|---|',
   ];
   for (const arm of ['loop', 'plain']) {

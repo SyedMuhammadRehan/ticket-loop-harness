@@ -111,7 +111,7 @@ async function main() {
   const streamFile = path.join(runRoot, 'stream.jsonl');
   const ran = await runClaude(args, repo, streamFile);
   const session = summarise(streamFile);
-  const result = score(ticket, repo, { plain: arm === 'plain' });
+  const result = score(ticket, repo, { plain: arm === 'plain', noPerson: true });
   const record = { ticket, arm, model, budgetUsd: Number(budget), runRoot, exitCode: ran.code, spawnError: ran.error || null, wallMs: Date.now() - started, session, score: result };
   fs.writeFileSync(path.join(runRoot, 'result.json'), JSON.stringify(record, null, 2) + '\n');
   fs.appendFileSync(path.resolve(outRoot, 'results.jsonl'), JSON.stringify({ ...record, score: { ...result, checks: result.checks.map((c) => ({ name: c.name, ok: c.ok, kind: c.kind })) } }) + '\n');
