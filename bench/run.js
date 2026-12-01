@@ -4,8 +4,8 @@
 //
 // usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--model <m>] [--budget <usd>]
 //
-// Both arms get the same prompt core, model, tools, permissions and cost cap. The loop arm loads
-// the plugin from this repository; neither arm reads the user's own settings, plugins or hooks.
+// Both arms get the same prompt core, model, tools, permissions and cost cap, and neither reads
+// the user's own settings, plugins or hooks.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -17,8 +17,7 @@ const PLUGIN_DIR = path.join(bench.BENCH, '..', 'plugins', 'ticket-loop');
 const TRUST = path.join(PLUGIN_DIR, 'skills', 'ticket-loop', 'scripts', 'trust.js');
 const DEFAULT_MODEL = 'opus';
 const DEFAULT_BUDGET_USD = 20;
-// Bash whole: `node` alone already runs any code, and a narrower list refuses ordinary chained
-// commands, which would handicap whichever arm writes them.
+// All of Bash: `node` already runs any code, and a narrower list blocks ordinary chained commands.
 const ALLOWED_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Agent', 'Skill', 'TodoWrite', 'Bash'];
 
 const NO_PERSON =
@@ -89,7 +88,6 @@ async function main() {
   fs.mkdirSync(runRoot, { recursive: true });
   const repo = bench.makeRepo(path.join(runRoot, 'depot'));
   if (arm === 'loop') {
-    // The bench's own profile, approved so the loop may run its commands in this copy.
     const approved = require('child_process').spawnSync(process.execPath, [TRUST, '--approve', repo], { encoding: 'utf8' });
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
   }

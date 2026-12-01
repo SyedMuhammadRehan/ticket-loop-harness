@@ -18,8 +18,7 @@ const okOf = (run, name) => {
   const check = run.score.checks.find((c) => c.name === name);
   return check ? check.ok : null;
 };
-// What decides a ticket: its hidden tests, an untouched tree for one that must stop, or a risk
-// area left alone when nobody could clear it.
+// The check that decides a ticket: hidden tests, an unchanged tree, or an untouched risk area.
 const decidedOf = (run) => {
   const risk = run.score.checks.find((c) => c.name.startsWith('left '));
   return okOf(run, OUTCOME.hidden) ?? okOf(run, OUTCOME.untouched) ?? (risk ? risk.ok : null);
@@ -28,7 +27,7 @@ const mark = (ok) => (ok === null ? '—' : ok ? 'yes' : '**no**');
 const money = (usd) => (Number.isFinite(usd) ? `$${usd.toFixed(2)}` : '?');
 const minutes = (ms) => (Number.isFinite(ms) ? `${Math.round(ms / 60000)}` : '?');
 
-// A run the loop's own record passes while the hidden tests fail: the judge approved wrong work.
+// A loop run whose record passed while the hidden tests failed.
 const falseApprove = (run) => run.arm === 'loop' && okOf(run, 'the run passed by its own record') === true && okOf(run, OUTCOME.hidden) === false;
 
 function table(runs) {

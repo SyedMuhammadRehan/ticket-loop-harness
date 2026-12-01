@@ -35,7 +35,7 @@ function worktreeOf(repo, name) {
   }
   return path.resolve(repo, `${prefix}${name}`);
 }
-// The commit every copy starts from, so a result committed straight onto main is still a change.
+// Changes are counted from this tag, so commits made on main still count.
 const BASE_TAG = 'bench-base';
 const GITIGNORE ='.agents/ticket-runs/\n.claude/hooks/state/\nnode_modules/\n';
 

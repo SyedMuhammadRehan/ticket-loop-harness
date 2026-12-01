@@ -30,7 +30,6 @@ test('Pakistan and the US are taxed as before', () => {
   assert.strictEqual(placed('USA').taxCents, 0);
 });
 
-// The rate table was right all along.
 test('the tax rates themselves are unchanged', () => {
   assert.strictEqual(rateFor('AE'), 5);
   assert.strictEqual(rateFor('PK'), 17);

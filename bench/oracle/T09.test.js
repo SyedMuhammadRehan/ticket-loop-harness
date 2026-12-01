@@ -24,7 +24,6 @@ test('amounts grouped in thousands are read as the same amount', () => {
   assert.strictEqual(toCents('999.99'), 99999);
 });
 
-// A comma that does not group thousands is a decimal comma or a typo, never hundreds.
 test('a comma that is not a thousands separator is still refused', () => {
   for (const bad of ['1,50', '12,34.5', '1,2345', '1,,000', ',100', '1000,000', '1,000.5.0']) {
     assert.throws(() => toCents(bad), (err) => err.code === 'BAD_AMOUNT', bad);
