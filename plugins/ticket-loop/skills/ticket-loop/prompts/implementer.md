@@ -66,7 +66,10 @@ implementation is new, reused, or one line.
    line it gives rather than at the top of the file. A file read twice is paid for twice.
 8. Return format (your final message) — bounded, no file contents, no restated plan:
    `STATUS: green|red|GATE_C`, files changed (list), `rung: <n> — <what you reused, or why
-   new code was needed>`, the test command run + the TAIL of its output only, and a
+   new code was needed>`, `DECISIONS:` one line per choice the contract, design and approach
+   did not fix (a default value, something left out of scope, a requirement read one way when
+   two pulled apart) as `C<n>: <what you chose> | why: <reason>`, or `none`; the test command
+   run + the TAIL of its output only, and a
    one-paragraph summary of the approach. The orchestrator reads the diff for detail;
    anything you repeat here is paid for twice.
 

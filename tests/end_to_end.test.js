@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SCRIPTS_DIR, HOOKS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, RUNNABLE_CONFIG, PASSES, FLIPS } = require('./helpers.js');
+const { SCRIPTS_DIR, HOOKS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, RUNNABLE_CONFIG, PASSES, FLIPS, findingsFor } = require('./helpers.js');
 
 const VALIDATE = path.join(SCRIPTS_DIR, 'validate_done.js');
 const FREEZE = path.join(SCRIPTS_DIR, 'freeze_done.js');
@@ -99,6 +99,7 @@ test('a run that follows the playbook completes with an intact, fully-receipted 
     // ...and the repo's whole suite and analyzer, which the criteria alone do not run.
     for (const f of ['tests.js', 'lint.js']) fs.writeFileSync(path.join(root, f), 'process.exit(0);\n');
     ok(['suite', runDir, '--cwd', root]);
+    ok(['decision', runDir, 'C1: kept the existing retry helper | why: the approach names it']);
     ok(['gate', runDir, 'verify']);
 
     // Stage 9 — QA seals its own verdict over the contract it read
@@ -108,6 +109,8 @@ test('a run that follows the playbook completes with an intact, fully-receipted 
         'verdict', runDir, 'APPROVE_WITH_COMMENTS',
         '--inputs', path.join(runDir, 'done.approved.md'),
         '--inputs', path.join(runDir, 'done-additions.md'),
+        '--inputs', path.join(runDir, 'decisions.md'),
+        ...findingsFor('APPROVE_WITH_COMMENTS'),
       ]).status,
       0
     );

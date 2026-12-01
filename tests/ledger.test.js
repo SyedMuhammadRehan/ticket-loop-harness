@@ -43,6 +43,7 @@ function reportedRun() {
   ok(['check', runDir, 'C1', 'PASS', '--by', 'command', '--cwd', root]);
   ok(['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root]);
   sealSuite(root, runDir);
+  ok(['decision', runDir, 'none']);
   ok(['gate', runDir, 'verify', '--evidence', brief]);
   const verdict = judge(root, runDir, 'APPROVE');
   assert.strictEqual(verdict.status, 0, verdict.stderr);
@@ -423,6 +424,7 @@ test('receipt-backed stages are bound to the record they claim, not to a file', 
     fs.mkdirSync(path.join(root, 'tests'), { recursive: true });
     fs.writeFileSync(path.join(root, 'tests', 'run.js'), 'process.exit(0);\n');
     assert.strictEqual(ledger(root, ['suite', runDir, '--cwd', root]).status, 0);
+    assert.strictEqual(ledger(root, ['decision', runDir, 'none']).status, 0);
     assert.strictEqual(ledger(root, ['gate', runDir, 'verify']).status, 0);
   } finally {
     rmDir(root);

@@ -3,7 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
-const { closedPath, sealedFile, requireChain, requireOpen, samePath, FROZEN_CONTRACT } = require('./run_core.js');
+const { closedPath, sealedFile, requireChain, requireOpen, samePath, caps, runWorktree, FROZEN_CONTRACT } = require('./run_core.js');
+const { judgeFindings } = require('./findings.js');
+const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
 
 const VERDICTS = ['BLOCK', 'APPROVE_WITH_COMMENTS', 'APPROVE'];
@@ -25,7 +27,7 @@ function judgeDispatch(runDir, freeze) {
   return { judges, judge: judges.filter((r) => !judged.has(r.seq) && !settled.has(r.seq)).pop() || null };
 }
 
-function cmdVerdict(runDir, verdict, inputs) {
+function cmdVerdict(runDir, verdict, inputs, findingArgs = []) {
   requireChain(runDir);
   requireOpen(runDir, 'verdict');
   const normalized = String(verdict || '').toUpperCase().replace(/[\s-]+/g, '_');
@@ -42,6 +44,7 @@ function cmdVerdict(runDir, verdict, inputs) {
   const contract = FROZEN_CONTRACT.map((name) => path.join(path.resolve(runDir), name)).filter(
     (f, i) => i === 0 || fs.existsSync(f)
   );
+  if (fs.existsSync(decisionsPath(runDir))) contract.push(decisionsPath(runDir));
   const unsealed = contract.filter((f) => !hashed.some((e) => samePath(e.file, f)));
   if (unsealed.length) {
     console.error(
@@ -77,8 +80,15 @@ function cmdVerdict(runDir, verdict, inputs) {
     process.exit(3);
   }
 
+  const judged = judgeFindings(normalized, findingArgs, { tree: runWorktree(runDir), baseSha: caps(runDir).baseSha, runDir });
+  if (judged.error) {
+    console.error(`ledger verdict: refusing — ${judged.error}`);
+    process.exit(1);
+  }
+
   chain.append(runDir, 'verdict', {
     verdict: normalized,
+    findings: judged.findings,
     inputs: hashed,
     dispatchSeq: judge.seq,
     dispatchSource: judge.payload.source,

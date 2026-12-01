@@ -17,6 +17,10 @@ fixer, QA): `node <SKILL_DIR>/scripts/ledger.js dispatch <runDir> "<kind>: <slic
 Exit 2 means the dispatch budget is spent: do not dispatch; go to Stage 11 as INCOMPLETE. The
 `dispatch_guard` hook counts the tool call either way and also refuses it at the token ceiling
 or the QA cap; this call labels it for the report.
+**Decisions:** record each line of an implementer's `DECISIONS:`, and each choice you make
+on an inline slice, with `node <SKILL_DIR>/scripts/ledger.js decision <runDir> "C<n>: <choice> | why: <reason>"`
+(or `decision <runDir> none`). The verify gate refuses a run with none recorded, and the judge
+reads them.
 **When a dispatch returns**, seal what it cost, using the total tokens and duration the Agent
 tool reports on completion and never an estimate:
 `node <SKILL_DIR>/scripts/ledger.js outcome <runDir> <seq> ok "<note>" --tokens <n> --ms <n>`

@@ -2,6 +2,11 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.57.0 — 2026-12-01
+
+- The judge seals each finding with its verdict; a BLOCK on code the change did not touch is refused and reported as pre-existing.
+- Each choice the build made that the contract did not fix is recorded with `ledger.js decision`, sealed, required before the verify gate, and judged.
+
 ## 0.56.0 — 2026-12-01
 
 - A person can allow one more judge past the three-BLOCK cap with `ledger.js raise --qa-rounds`.

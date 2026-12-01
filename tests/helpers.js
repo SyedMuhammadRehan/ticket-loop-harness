@@ -172,11 +172,17 @@ function freezeRun(root, runDir, draft = draftOf()) {
 function judge(root, runDir, verdict = 'APPROVE', label = 'ticket-loop:ticket-loop-qa: contract [full]') {
   const d = ledger(root, ['dispatch', runDir, label, '--source', 'hook', ...JUDGE_TASK]);
   if (d.status !== 0) throw new Error(`judge dispatch failed: ${d.stderr}`);
-  const inputs = ['done.approved.md', 'done-additions.md']
+  const inputs = ['done.approved.md', 'done-additions.md', 'decisions.md']
     .map((f) => path.join(runDir, f))
     .filter((f) => fs.existsSync(f))
     .flatMap((f) => ['--inputs', f]);
-  return ledger(root, ['verdict', runDir, verdict, ...inputs]);
+  return ledger(root, ['verdict', runDir, verdict, ...inputs, ...findingsFor(verdict)]);
+}
+
+// The least a verdict of each kind has to carry, anchored on a criterion so no diff is needed.
+function findingsFor(verdict) {
+  const kind = { BLOCK: 'BLOCK', APPROVE_WITH_COMMENTS: 'COMMENT' }[verdict];
+  return kind ? ['--finding', `[${kind}] C1 — fixture finding`] : [];
 }
 
 module.exports = {
@@ -198,6 +204,7 @@ module.exports = {
   FLIPS,
   draftOf,
   freezeRun,
+  findingsFor,
   judge,
   JUDGE_TASK,
 };

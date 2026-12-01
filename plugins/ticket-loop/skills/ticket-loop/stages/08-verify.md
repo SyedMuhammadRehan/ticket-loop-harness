@@ -34,5 +34,6 @@ and the run does not pass while one is.
    `screenshots/runtime_<check>_<width>.png`. A launch that fails three times marks every
    runtime criterion SKIPPED (app launch failure); the run continues.
 5. All green → `git -C <wt> commit` as `verify green` →
-   `node <SKILL_DIR>/scripts/ledger.js gate <runDir> verify` → Stage 9.
+   `node <SKILL_DIR>/scripts/ledger.js gate <runDir> verify` → Stage 9. The gate refuses a run
+   with no `ledger.js decision` recorded (Stage 7).
    Any FAIL → Stage 10.

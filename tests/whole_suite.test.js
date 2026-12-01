@@ -69,7 +69,8 @@ function setup({ files = {}, config = {}, legacy = false } = {}) {
   assert.strictEqual(ledger(root, ['init', runDir, base]).status, 0);
   if (legacy) asLegacyInit(runDir);
   freezeRun(root, runDir, DRAFT);
-  const write = (rel, text) => fs.writeFileSync(path.join(root, rel), text);
+  assert.strictEqual(ledger(root, ['decision', runDir, 'none']).status, 0);
+  const write =(rel, text) => fs.writeFileSync(path.join(root, rel), text);
   const commit = (msg = 'work') => git(root, ['commit', '-qam', msg]);
   const run = (cmd) => ledger(root, [cmd, runDir, '--cwd', root]);
   const checkAll = () => {
