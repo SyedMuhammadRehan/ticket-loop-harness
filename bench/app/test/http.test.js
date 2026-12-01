@@ -57,3 +57,20 @@ test('domain refusals map to their statuses by code', () => {
   assert.strictEqual(post({ items: [{ sku: 'TAPE-5M', qty: 1 }], region: 'ZZ' }), 422);
   assert.strictEqual(handle({ method: 'GET', url: '/nowhere' }).status, 404);
 });
+
+test('a price is set from text, and a decimal comma is refused rather than read as hundreds', () => {
+  const { handle, session, store } = app();
+  const put = (price) => handle({ method: 'PUT', url: '/products/TAPE-5M/price', headers: session, body: { price } });
+  assert.strictEqual(put('10.49').status, 200);
+  assert.strictEqual(store.products.get('TAPE-5M').priceCents, 1049);
+  assert.strictEqual(put('1,50').status, 400);
+  assert.strictEqual(store.products.get('TAPE-5M').priceCents, 1049);
+});
+
+test('an order may name its region by country name', () => {
+  const { handle, session } = app();
+  const regionOf = (region) => handle({ method: 'POST', url: '/orders', headers: session, body: { items: [{ sku: 'TAPE-5M', qty: 1 }], region } }).body.region;
+  assert.strictEqual(regionOf('Pakistan'), 'PK');
+  assert.strictEqual(regionOf('usa'), 'US');
+  assert.strictEqual(regionOf('AE'), 'AE');
+});
