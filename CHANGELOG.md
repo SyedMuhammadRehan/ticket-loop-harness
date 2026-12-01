@@ -2,6 +2,12 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.56.0 — 2026-12-01
+
+- A person can allow one more judge past the three-BLOCK cap with `ledger.js raise --qa-rounds`.
+- Worker prompts leave git to the orchestrator, which commits each green slice.
+- The profile's own check commands may name a folder above a risk area mid-run.
+
 ## 0.55.1 — 2026-11-30
 
 - `ledger.js` is split into eleven modules beside it; its commands, output and records are unchanged.

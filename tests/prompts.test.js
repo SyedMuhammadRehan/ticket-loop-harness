@@ -110,3 +110,12 @@ test('no template references a fill the skill does not document', () => {
     }
   }
 });
+
+// A subagent's commit can be refused by the session's permission mode.
+test('every worker prompt leaves committing to the orchestrator', () => {
+  for (const file of ['implementer.md', 'fixer_build.md', 'fixer_ui.md']) {
+    const text = fs.readFileSync(path.join(PROMPTS, file), 'utf8');
+    assert.match(text, /Leave git to the orchestrator: no\s+`git add`, `git commit`/, file);
+  }
+  assert.match(playbook(), /git -C <wt> commit -m "wip\(<TICKET>\)/, 'the orchestrator commits each green slice');
+});

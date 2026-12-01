@@ -95,16 +95,17 @@ function cmdConsent(runDir, answers, reason, approvalSeq) {
   console.log(`ledger: publish consent recorded — ${PUBLISH_ACTS.map((a) => `${a} ${acts[a] ? 'yes' : 'no'}`).join(', ')}`);
 }
 
-function cmdRaise(runDir, tokensArg, reason, approvalSeq) {
+function cmdRaise(runDir, tokensArg, reason, approvalSeq, qaRoundsArg) {
   requireChain(runDir);
   requireOpen(runDir, 'raise');
+  if (!reason || !reason.trim()) {
+    console.error('ledger raise: need a reason — who agreed to spend more, and on what');
+    process.exit(1);
+  }
+  if (qaRoundsArg !== undefined) return raiseQaRounds(runDir, qaRoundsArg, reason, approvalSeq);
   const tokens = Number(tokensArg);
   if (!Number.isInteger(tokens) || tokens <= 0) {
     console.error('ledger raise: --tokens must be a whole number above zero');
-    process.exit(1);
-  }
-  if (!reason || !reason.trim()) {
-    console.error('ledger raise: need a reason — who agreed to spend more, and on what');
     process.exit(1);
   }
   const orgCap = orgTokenCap(runDir);
@@ -120,6 +121,18 @@ function cmdRaise(runDir, tokensArg, reason, approvalSeq) {
   chain.append(runDir, 'raise', { tokens, reason: reason.trim(), ...(approval ? { approvalSeq: approval.seq, approvedVia: approval.payload.channel } : {}) });
   const { tokensUsed, maxRunTokens } = tokenCeiling(runDir);
   console.log(`ledger: token ceiling raised by ${tokens} — ${tokensUsed} of ${maxRunTokens === null ? 'no ceiling' : maxRunTokens} used`);
+}
+
+// Each round lets one more judge past the BLOCK cap.
+function raiseQaRounds(runDir, roundsArg, reason, approvalSeq) {
+  const qaRounds = Number(roundsArg);
+  if (!Number.isInteger(qaRounds) || qaRounds <= 0) {
+    console.error('ledger raise: --qa-rounds must be a whole number above zero');
+    process.exit(1);
+  }
+  const approval = approvalSeq !== undefined ? usableApproval(runDir, approvalSeq, 'raise') : null;
+  chain.append(runDir, 'raise', { qaRounds, reason: reason.trim(), ...(approval ? { approvalSeq: approval.seq, approvedVia: approval.payload.channel } : {}) });
+  console.log(`ledger: ${qaRounds} more judge round(s) allowed past the BLOCK cap`);
 }
 
 // GATE A/C clearance for a risk-tier area. freeze_guard denies edits under riskPaths until one

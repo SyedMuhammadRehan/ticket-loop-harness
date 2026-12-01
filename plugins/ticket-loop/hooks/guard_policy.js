@@ -776,12 +776,27 @@ function globReachesFrom(raw, opts) {
   );
 }
 
+// A profile check command exactly as written, with only paths after it and only read-only pipes.
+function isProfileCheck(stmt, checkCommands) {
+  const masked = maskQuotedInterior(stmt);
+  if (/>/.test(stripNullRedirection(masked).replace(/\d?>&\d/g, ''))) return false;
+  if (/\$\(|`/.test(stmt)) return false;
+  const [head, ...piped] = splitOutsideQuotes(stmt, /\|/g).map((s) => s.trim());
+  if (!head || !piped.every((s) => isReadOnly(s))) return false;
+  const words = head.split(/\s+/).filter((w) => !/^\d?>&\d$/.test(w));
+  return (checkCommands || []).some((command) => {
+    const own = String(command || '').trim().split(/\s+/).filter(Boolean);
+    if (own.length < 2 || words.length < own.length) return false;
+    return own.every((w, i) => words[i].toLowerCase() === w.toLowerCase()) && words.slice(own.length).every((w) => !w.startsWith('-'));
+  });
+}
+
 // A risk path written through the shell is the same edit the Edit tool is refused.
 function commandRiskVerdict(raw, opts) {
   const canon = makeCanon(opts);
   const dirs = (opts.repoDirs || []).map((d) => canon(d) || foldPath(d));
   const placed = statementDirs(raw, opts, canon).map((p) => ({ ...p, canon, dirs }));
-  const writers = placed.filter(({ stmt }) => !isReadOnly(stmt) && !STAGES_ONLY.test(stmt));
+  const writers = placed.filter(({ stmt }) => !isReadOnly(stmt) && !STAGES_ONLY.test(stmt) && !isProfileCheck(stmt, opts.checkCommands));
   if (writers.length === 0) return null;
   const cds = placed.filter(({ stmt }) => /^(cd|pushd|chdir|set-location|sl)\b/i.test(stmt));
   const areas = opts.riskPaths.map((glob) => ({ glob, literal: normalisePath(String(glob).split(/[*?[]/)[0]) }));

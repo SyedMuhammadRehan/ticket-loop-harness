@@ -23,7 +23,8 @@ warm in the prompt cache. Do not reorder these sections when filling them.
    never reproduce file contents in your return. Native file tools over `cat`/`sed`/`echo >`.
 4. Read narrowly: the files named below and what they really reference, with offset/limit on
    anything large. A file read twice is paid for twice.
-5. Same hard-stop paths and return format as the implementer prompt:
+5. Leave git to the orchestrator: no `git add`, `git commit` or `git stash`.
+6. Same hard-stop paths and return format as the implementer prompt:
    `STATUS: green|red|dispute|GATE_C` + files + test output tail + summary.
 
 ---

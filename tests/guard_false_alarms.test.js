@@ -131,3 +131,15 @@ test('the writes next to the allowed cases stay refused', () => {
     assert.ok(denied(cmd), `should stay refused: ${cmd}`);
   }
 });
+
+test("the profile's check commands may name a folder above a risk area; a fix flag or a redirect may not", () => {
+  const checks = { ...opts, checkCommands: ['dart analyze', 'flutter test --exclude-tags golden'] };
+  const verdict = (cmd) => policy.commandVerdict(cmd, checks);
+  for (const ok of ['dart analyze lib/ | grep -E "error|warning" | head -20', 'dart analyze lib 2>&1 | tail -5', 'flutter test --exclude-tags golden lib/ui']) {
+    assert.strictEqual(verdict(ok), null, `${ok}: ${JSON.stringify(verdict(ok))}`);
+  }
+  assert.notStrictEqual(denied('dart analyze lib/ | grep error'), null, 'without the profile commands the old rule stands');
+  for (const bad of ['dart analyze --fix lib/', 'dart analyze lib/ > lib/ui/auth/report.txt', 'dart analyze lib/ | tee lib/ui/auth/out.txt', 'dart format lib/', 'flutter test lib/ && rm -rf lib/ui/auth']) {
+    assert.notStrictEqual(verdict(bad), null, `${bad} must stay refused`);
+  }
+});
