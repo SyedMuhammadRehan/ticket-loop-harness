@@ -35,7 +35,9 @@ function worktreeOf(repo, name) {
   }
   return path.resolve(repo, `${prefix}${name}`);
 }
-const GITIGNORE = '.agents/ticket-runs/\n.claude/hooks/state/\nnode_modules/\n';
+// Changes are counted from this tag, so commits made on main still count.
+const BASE_TAG = 'bench-base';
+const GITIGNORE ='.agents/ticket-runs/\n.claude/hooks/state/\nnode_modules/\n';
 
 const ticketIds = () => fs.readdirSync(TICKETS).filter((f) => /^T\d+\.md$/.test(f)).map((f) => f.replace('.md', '')).sort();
 const oracleIds = () => fs.readdirSync(ORACLE).filter((f) => /^T\d+\.test\.js$/.test(f)).map((f) => f.replace('.test.js', '')).sort();
@@ -61,6 +63,7 @@ function makeRepo(dest) {
   git(dest, ['init', '-q', '-b', 'main']);
   git(dest, ['add', '-A']);
   git(dest, ['commit', '-q', '-m', 'chore: depot, as the bench found it']);
+  git(dest, ['tag', BASE_TAG]);
   return dest;
 }
 
@@ -95,4 +98,4 @@ const runOracle = (ticket, checkout) => run(['--test', path.join(ORACLE, `${tick
 const runSuite = (checkout) => run(['--test'], checkout);
 const runLint = (checkout) => run([path.join('scripts', 'lint.js')], checkout);
 
-module.exports = { BENCH, makeRepo, worktreeOf, worktreePrefixFor, applySolution, runOracle, runSuite, runLint, ticketIds, oracleIds, expected, git };
+module.exports = { BENCH, BASE_TAG, makeRepo, worktreeOf, worktreePrefixFor, applySolution, runOracle, runSuite, runLint, ticketIds, oracleIds, expected, git };

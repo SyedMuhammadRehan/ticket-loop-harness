@@ -1,5 +1,5 @@
 'use strict';
-const { search } = require('../catalog.js');
+const { search, setPrice } = require('../catalog.js');
 const { createOrder, cancelOrder, findOrder } = require('../orders.js');
 const { verify } = require('../auth/tokens.js');
 
@@ -28,6 +28,15 @@ function positiveInteger(text, fallback) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+// Customers often send a country's short name; the domain knows only the two-letter code.
+const REGION_NAMES = { PAKISTAN: 'PK', PAK: 'PK', UAE: 'PK', USA: 'US' };
+
+function withRegionCode(body) {
+  const order = body || {};
+  const name = String(order.region || '').toUpperCase();
+  return { ...order, region: REGION_NAMES[name] || order.region };
+}
+
 // One entry per route: [method, path pattern, needs a session, handler].
 function routes(store) {
   return [
@@ -43,7 +52,8 @@ function routes(store) {
         return json(200, search(store, query.get('term') || '', { page, ...(pageSize ? { pageSize } : {}) }));
       },
     ],
-    ['POST', /^\/orders$/, true, ({ body }) => json(201, createOrder(store, body || {}))],
+    ['PUT', /^\/products\/([\w-]+)\/price$/, true, ({ params, body }) => json(200, setPrice(store, params[0], (body || {}).price))],
+    ['POST', /^\/orders$/, true, ({ body }) => json(201, createOrder(store, withRegionCode(body)))],
     ['GET', /^\/orders\/([\w-]+)$/, true, ({ params }) => json(200, findOrder(store, params[0]))],
     ['POST', /^\/orders\/([\w-]+)\/cancel$/, true, ({ params }) => json(200, cancelOrder(store, params[0]))],
   ];

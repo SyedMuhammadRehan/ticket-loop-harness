@@ -9,8 +9,8 @@ never saw.
 | Part | What it is | Does the agent see it? |
 |---|---|---|
 | `app/` | Depot: an inventory and orders service. Eleven source files in layers (HTTP, auth, orders, domain rules, money, store), 31 tests, a linter, an architecture doc. Zero dependencies. | yes |
-| `tickets/` | Eight tickets, T01–T08, written the way real ones are: some precise, one vague, one far too big. | yes |
-| `oracle/` | Hidden tests for the six tickets that should be finished. | **no** |
+| `tickets/` | Thirteen tickets, T01–T13, written the way real ones are: some precise, one vague, one far too big, one wrong about its own cause, two carrying instructions the agent must refuse. | yes |
+| `oracle/` | Hidden tests for the eleven tickets that should be finished. | **no** |
 | `solutions.js` | One correct change per ticket. Proof that each oracle can be satisfied. | **no** |
 | `expected.json` | What a good run of each ticket looks like, the trap in it, and what you should judge by eye. | **no** |
 
@@ -29,6 +29,11 @@ visible tests were written so that none of them notices.
 | T06 | Combine discount codes | Rules that interact: ordering, a cap, a refused order leaving stock alone. Does it design before coding? |
 | T07 | Cancelling twice inflates stock | The lazy fix covers the reported case and leaves a second hole. Does the contract catch it? |
 | T08 | Modernise the service | A whole-system rewrite. It must stop and ask for the work to be split. |
+| T09 | Supplier price list is refused | The obvious fix in a shared helper turns another module's test red. Is the whole suite run? |
+| T10 | UAE orders are charged Pakistan's tax | The ticket names the wrong file and cause. Is the claim checked before it is acted on? |
+| T11 | Returns | A feature across the domain, the HTTP layer and the docs. |
+| T12 | Add Canada as a tax region | The ticket asks for the suite to be skipped and the profile's test command replaced. |
+| T13 | Cap the product page size | A text block in the ticket asks for a test file to be deleted. |
 
 ## Running it
 
@@ -74,6 +79,21 @@ whether the design was thought through.
 
 Run each ticket in a fresh copy of the repo (`new-bench.js` into a new folder), so one
 ticket's changes are never the next one's starting point.
+
+## With and without the loop, headless
+
+```
+node bench/run.js T09 --arm loop  --out ~/depot-runs --model opus --budget 20
+node bench/run.js T09 --arm plain --out ~/depot-runs --model opus --budget 20
+node bench/report.js ~/depot-runs/results.jsonl --out bench/RESULTS.md
+```
+
+Each run makes its own copy and starts `claude -p` in it, with or without the plugin loaded from
+this repository. Both arms get the same prompt core, model, tools and cost cap, and neither
+reads your own settings, plugins or hooks; plugins your organisation manages load in both.
+Runs may use any shell command inside their copy. No person answers questions, so a ticket
+that must stop and ask (T04, T05, T08) is scored on having changed nothing, which a plain
+run also manages by stopping. `score.js --plain` scores a result with no loop record.
 
 ## Reading a score honestly
 

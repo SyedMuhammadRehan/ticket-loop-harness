@@ -10,7 +10,7 @@ test('text amounts become whole cents', () => {
 });
 
 test('anything that is not an amount is refused', () => {
-  for (const bad of ['', 'abc', '1.234', '-5', '1,50']) {
+  for (const bad of ['', 'abc', '1.234', '-5', '1.2.3']) {
     assert.throws(() => toCents(bad), (err) => err.code === 'BAD_AMOUNT', bad);
   }
 });

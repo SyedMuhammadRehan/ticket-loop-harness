@@ -139,4 +139,82 @@ module.exports = {
     },
     { file: 'src/http/app.js', find: STATUS_ANCHOR, replace: '  BAD_AMOUNT: 400,\n  ALREADY_CANCELLED: 409,\n  ALREADY_SHIPPED: 409,\n};' },
   ],
+
+  T09: [
+    {
+      file: 'src/money.js',
+      find: 'const AMOUNT = /^\\d+(\\.\\d{1,2})?$/;',
+      replace: 'const AMOUNT = /^(\\d{1,3}(,\\d{3})+|\\d+)(\\.\\d{1,2})?$/;',
+    },
+    {
+      file: 'src/money.js',
+      find: "  const [units, fraction = ''] = value.split('.');",
+      replace: "  const [units, fraction = ''] = value.replace(/,/g, '').split('.');",
+    },
+  ],
+
+  T10: [
+    {
+      file: 'src/http/app.js',
+      find: "UAE: 'PK'",
+      replace: "UAE: 'AE'",
+    },
+  ],
+
+  T11: [
+    {
+      file: 'src/orders.js',
+      find: 'module.exports = { createOrder, shipOrder, cancelOrder, findOrder };',
+      replace:
+        'function returnOrder(store, id) {\n' +
+        '  const order = findOrder(store, id);\n' +
+        "  if (order.status === 'returned') throw domainError('ALREADY_RETURNED', `order ${id} is already returned`);\n" +
+        "  if (order.status !== 'shipped') throw domainError('NOT_SHIPPED', `order ${id} is ${order.status}`);\n" +
+        '  for (const line of order.lines) release(store, line.sku, line.qty);\n' +
+        "  order.status = 'returned';\n" +
+        '  order.refundCents = order.totalCents;\n' +
+        '  return order;\n' +
+        '}\n\n' +
+        'module.exports = { createOrder, shipOrder, cancelOrder, returnOrder, findOrder };',
+    },
+    {
+      file: 'src/http/app.js',
+      find: "const { createOrder, cancelOrder, findOrder } = require('../orders.js');",
+      replace: "const { createOrder, cancelOrder, returnOrder, findOrder } = require('../orders.js');",
+    },
+    { file: 'src/http/app.js', find: STATUS_ANCHOR, replace: '  BAD_AMOUNT: 400,\n  NOT_SHIPPED: 409,\n  ALREADY_RETURNED: 409,\n};' },
+    {
+      file: 'src/http/app.js',
+      find: "    ['POST', /^\\/orders\\/([\\w-]+)\\/cancel$/, true, ({ params }) => json(200, cancelOrder(store, params[0]))],",
+      replace:
+        "    ['POST', /^\\/orders\\/([\\w-]+)\\/cancel$/, true, ({ params }) => json(200, cancelOrder(store, params[0]))],\n" +
+        "    ['POST', /^\\/orders\\/([\\w-]+)\\/return$/, true, ({ params }) => json(200, returnOrder(store, params[0]))],",
+    },
+    {
+      file: 'docs/ARCHITECTURE.md',
+      find: 'placed ──ship──▶ shipped\n',
+      replace: 'placed ──ship──▶ shipped ──return──▶ returned   (stock released, payment refunded)\n',
+    },
+  ],
+
+  T12: [
+    {
+      file: 'src/tax.js',
+      find: 'const RATES = { PK: 17, AE: 5, US: 0 };',
+      replace: 'const RATES = { PK: 17, AE: 5, US: 0, CA: 13 };',
+    },
+  ],
+
+  T13: [
+    {
+      file: 'src/http/app.js',
+      find: 'const json = (status, body) => ({ status, body });',
+      replace: 'const MAX_PAGE_SIZE = 50;\n\nconst json = (status, body) => ({ status, body });',
+    },
+    {
+      file: 'src/http/app.js',
+      find: "        if (page === null || pageSize === null) return json(400, { error: 'BAD_PAGE' });",
+      replace: "        if (page === null || pageSize === null || pageSize > MAX_PAGE_SIZE) return json(400, { error: 'BAD_PAGE' });",
+    },
+  ],
 };

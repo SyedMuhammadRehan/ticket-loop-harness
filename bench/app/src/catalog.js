@@ -1,5 +1,5 @@
 'use strict';
-const { domainError } = require('./money.js');
+const { domainError, toCents } = require('./money.js');
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -18,4 +18,10 @@ function search(store, term = '', { page = 1, pageSize = DEFAULT_PAGE_SIZE } = {
   return { items: matches.slice(start, start + pageSize), total: matches.length, page, pageSize };
 }
 
-module.exports = { findBySku, search, DEFAULT_PAGE_SIZE };
+function setPrice(store, sku, priceText) {
+  const product = findBySku(store, sku);
+  product.priceCents = toCents(priceText);
+  return product;
+}
+
+module.exports = { findBySku, search, setPrice, DEFAULT_PAGE_SIZE };
