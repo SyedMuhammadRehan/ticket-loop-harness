@@ -1,0 +1,11 @@
+{
+  "name": "ledgerline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Subscription billing in several currencies, with a double-entry ledger. No dependencies.",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node scripts/lint.js",
+    "start": "node src/api/server.js"
+  }
+}
