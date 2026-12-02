@@ -37,7 +37,7 @@ test('an event inside five minutes, either side, is accepted; outside is refused
 test('a malformed signature is refused as a bad signature, never a server error', () => {
   const handle = createApp(seedStore());
   const raw = JSON.stringify({ type: 'ping' });
-  for (const v1 of ['abc', '', 'zz'.repeat(32), sign(SECRET, now(), raw).toUpperCase()]) {
+  for (const v1 of ['abc', '', 'zz'.repeat(32), `${sign(SECRET, now(), raw)}00`]) {
     const res = post(handle, now(), raw, v1);
     assert.strictEqual(res.status, 400, `v1=${v1}`);
   }
