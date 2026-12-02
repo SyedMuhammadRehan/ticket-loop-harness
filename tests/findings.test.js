@@ -126,6 +126,18 @@ test('a BLOCK on a criterion or on the run contract needs no changed line', () =
   }
 });
 
+test('a run-dir file named without its folder is the contract, a repo file of no such name is not', () => {
+  const { root, runDir } = mkChangedRun();
+  try {
+    fs.writeFileSync(path.join(root, runDir, 'assumptions.md'), '- Q: x → default: y (risk: low)\n');
+    const res = seal(root, runDir, 'BLOCK', '[BLOCK] assumptions.md — contradicts decisions.md C4', '[COMMENT] README.md — stale');
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.deepStrictEqual(sealedFindings(root, runDir).map((f) => f.origin), ['contract', 'pre-existing']);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('the verdict and its findings have to agree', () => {
   const { root, runDir } = mkChangedRun();
   try {

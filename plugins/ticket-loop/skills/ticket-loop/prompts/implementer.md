@@ -60,6 +60,9 @@ implementation is new, reused, or one line.
    State the constraint and stop: do not argue for it in the next three lines, do not paste
    the same note beside every call in a series, and do not describe what the code did before
    your change — that is a commit message, and it rots where you put it.
+   Name tests and code by behaviour, as the neighbouring tests do: no ticket id, criterion id
+   (`C1:`) or run reference in a test name, a comment or an identifier. The run dir is gone
+   once the branch merges, and those ids mean nothing to the next maintainer.
 7. Read narrowly. Open the files the slice names and follow real references out of them;
    do not re-read a file already quoted below, and use offset/limit on anything large. The
    codebase context below carries an outline (`path:line  kind  name`): start a read at the

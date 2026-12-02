@@ -11,7 +11,8 @@ recorded, not hidden.
 **Red run** (a `(test)` criterion, its test written, nothing implemented): `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id> --cwd <wt>`.
 **Inline or dispatch.** Do a slice yourself, with the same TDD discipline and red run, the implementer
 prompt's ladder, and the same ledger entry, when it is test-only or a one-file change expected
-under `dispatchPolicy.minSliceLines` (default 50). Dispatch when the slice is feature-sized,
+under `dispatchPolicy.minSliceLines` (default 50). Inline work follows the implementer prompt's
+rules too, including naming tests by behaviour with no ticket or criterion id in them. Dispatch when the slice is feature-sized,
 needs a fresh context, or is the QA judge. **Before EVERY dispatch** (survey, implementer,
 fixer, QA): `node <SKILL_DIR>/scripts/ledger.js dispatch <runDir> "<kind>: <slice-or-check> [<model>]"`
 Exit 2 means the dispatch budget is spent: do not dispatch; go to Stage 11 as INCOMPLETE. The
