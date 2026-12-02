@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.57.1 — 2026-12-02
+
+- A quoted argument to a harness call may hold ; ( ) & | % and name any file; $(...) and backticks inside double quotes refuse it.
+
 ## 0.57.0 — 2026-12-01
 
 - The judge seals each finding with its verdict; a BLOCK on code the change did not touch is refused and reported as pre-existing.

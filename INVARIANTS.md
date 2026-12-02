@@ -127,7 +127,7 @@ review were interactions between two rows below, which the code alone did not ma
 | 26 | Publishing is refused while a run is active | `guard_policy.js` → `PUBLISHING` | `guard_policy.test.js` :: `publishing is refused while a run is active` | Merge and push are the human's decision |
 | 63 | A write reaching the run dir through a variable, a loop body, `xargs` or a `find` flag is refused; the same shapes that only read are not | `guard_policy.js` → `isReadOnly` | `guard_policy.test.js` :: `the same shapes carrying a write are still denied` | A guard that refuses reading is one operators learn to route around |
 | 68 | An operator inside a quoted argument is text, not a statement boundary | `guard_policy.js` → `splitOutsideQuotes` | `guard_policy.test.js` :: `operators inside a quoted argument are text, not a pipeline or a redirection` | A grep alternation refused as a pipeline is a read the operator learns to route around |
-| 69 | A sanctioned call is recognised however its script path is quoted | `guard_policy.js` → `HARNESS_SCRIPT` | `guard_policy.test.js` :: `a sanctioned call may name its script by a quoted absolute path` | The installed plugin lives under a quoted absolute path; the harness's own calls must pass its own guard |
+| 69 | A sanctioned call is recognised however its script path is quoted | `guard_policy.js` → `maskQuoted` | `guard_policy.test.js` :: `a sanctioned call may name its script by a quoted absolute path` | The installed plugin lives under a quoted absolute path; the harness's own calls must pass its own guard |
 
 ## Risk paths
 
@@ -480,3 +480,10 @@ uphold" and must stay there rather than migrating into this table:
 | 327 | A decision after the judge passed the run is refused, and one recorded around that is reported | `decisions.js` → `unjudged` | `decisions.test.js` :: `a decision after the judge passed the run is refused, and one recorded around that is reported` | A choice added after the approval is one no judge read, and the sealed revision would otherwise account for it silently |
 | 328 | A BLOCK on a changed file needs a line, and a path through the run dir that lands in code is code | `findings.js` → `judgeFindings` | `findings.test.js` :: `a BLOCK naming a changed file but no line, or reaching untouched code through the run dir, is refused` | A file-level anchor or a path trick would carry an old bug through as introduced or as contract |
 | 329 | The diff is read right for spaces in a path, a pure deletion, and added or removed lines that look like headers | `findings.js` → `changedLines` | `findings.test.js` :: `the diff is read right for spaces in a path, a pure deletion, and an added line starting "++"` | A misread diff refuses a legitimate BLOCK as pre-existing |
+
+## Quoted arguments to a harness call
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 330 | `$(...)` and backticks inside double quotes refuse a sanctioned call | `guard_policy.js` → `maskQuoted` | `guard_policy.test.js` :: `$(...) and backticks inside double quotes cannot ride the sanctioned-writer exemption` | Bash and PowerShell run them inside double quotes, so a quoted substitution rode a ledger call |
+| 331 | Punctuation inside a quoted argument does not refuse a sanctioned call | `guard_policy.js` → `maskQuoted` | `guard_policy.test.js` :: `punctuation inside a quoted argument does not refuse a sanctioned call` | A quoted argument naming a file called ledger.js kept its ; as an operator, and a judge lost three of four findings to it |
