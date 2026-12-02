@@ -16,7 +16,7 @@
 //                                                  --by command runs the criterion's frozen run:
 //   ledger.js baseline <runDir> --cwd <wt>         whole suite + analyzer on the untouched base
 //   ledger.js suite <runDir> --cwd <wt>            the same at the tip, compared with the baseline
-//   ledger.js verdict <runDir> <v> [--inputs f]    record the QA verdict + what it judged
+//   ledger.js verdict <runDir> <v> [--inputs f] [--finding x]  record the QA verdict, what it judged, its findings
 //   ledger.js close <runDir>                       end the run (needs a report receipt)
 //   ledger.js archive <runDir>                     sanctioned CLEAN-RESTART move
 //   ledger.js status <runDir>                      counters as JSON
@@ -54,6 +54,7 @@ const {
 const { runCriterion } = require('./criterion_runner.js');
 const { cmdInit } = require('./init_run.js');
 const { VERDICTS, cmdVerdict, cmdClose, cmdArchive } = require('./verdict_close.js');
+const { cmdDecision } = require('./decisions.js');
 const { cmdRed, cmdCheck, cmdBaseline, cmdSuite } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const {
@@ -221,6 +222,14 @@ function cmdGate(runDir, stage, evidence) {
     const whole = regressionFor(runDir);
     const unrun = whole.required ? ['test', 'analyze'].filter((part) => ['missing', 'stale'].includes(whole[part])) : [];
     if (unrun.length) refuse(regression.explain(unrun[0], whole[unrun[0]]));
+  }
+  if (stage === 'verify' && !chain.ofKind(runDir, 'decision').length) {
+    console.error(
+      `ledger gate: refusing to record "verify" — no decision is recorded. Record each choice the build made that the ` +
+        `contract did not fix (a default, a scope cut, a requirement read one way) with ` +
+        `"ledger.js decision ${runDir} \\"C<n>: <choice> | why: <reason>\\"", or "ledger.js decision ${runDir} none".`
+    );
+    process.exit(1);
   }
 
   chain.append(runDir, 'gate', { stage, evidence: hashed });
@@ -547,6 +556,7 @@ function main() {
   const baseRef = takeFlag(argv, '--base')[0];
   const evidence = takeFlag(argv, '--evidence');
   const inputs = takeFlag(argv, '--inputs');
+  const findingArgs = takeFlag(argv, '--finding');
   const revisionReason = takeFlag(argv, '--reason')[0];
   const tokens = takeFlag(argv, '--tokens')[0];
   const qaRounds = takeFlag(argv, '--qa-rounds')[0];
@@ -606,7 +616,7 @@ function main() {
         '                 --by command also takes --cwd <dir> [--timeout-ms <n>]: the ledger runs the frozen run: command\n' +
         '       ledger.js baseline <runDir> --cwd <worktree>  (before any change: the whole suite and analyzer on the base)\n' +
         '       ledger.js suite <runDir> --cwd <worktree>  (at the tip: the same, compared with the baseline)\n' +
-        '       ledger.js verdict <runDir> <verdict> [--inputs <file>]...\n' +
+        '       ledger.js verdict <runDir> <verdict> [--inputs <file>]... [--finding "[BLOCK|COMMENT] <file:line|C<n>> — <text>"]...\n' +
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
@@ -617,7 +627,8 @@ function main() {
         '       ledger.js outcome <runDir> <dispatchSeq> <ok|died> [note] [--tokens <n>] [--ms <n>]\n' +
         '       ledger.js returned <runDir> [--agent <id>] [--type <agentType>] [--message-chars <n>] [--session <id>]\n' +
         '       ledger.js slice <runDir> <id> --files <glob>[,<glob>]...\n' +
-        '       ledger.js addition <runDir> "- [ ] C<n> (kind): <criterion> | run: <command>"'
+        '       ledger.js addition <runDir> "- [ ] C<n> (kind): <criterion> | run: <command>"\n' +
+        '       ledger.js decision <runDir> "C<n>|AC#<n>: <what was chosen> | why: <reason>" | decision <runDir> none'
     );
     process.exit(1);
   }
@@ -646,7 +657,7 @@ function main() {
     case 'check':
       return cmdCheck(runDir, rest[0], rest[1], checkMethod, rest.slice(2).join(' '), { cwd: checkCwd, timeoutMs });
     case 'verdict':
-      return cmdVerdict(runDir, rest[0], inputs);
+      return cmdVerdict(runDir, rest[0], inputs, findingArgs);
     case 'close':
       return cmdClose(runDir);
     case 'archive':
@@ -673,6 +684,8 @@ function main() {
       return cmdReturned(runDir, { agentId, agentType, messageChars, session });
     case 'slice':
       return cmdSlice(runDir, rest[0], sliceFiles);
+    case 'decision':
+      return cmdDecision(runDir, rest.join(' '));
     case 'addition':
       return cmdAddition(runDir, rest.join(' '));
     case 'verify':

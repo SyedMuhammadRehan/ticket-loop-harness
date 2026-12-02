@@ -68,6 +68,19 @@ editor or `git commit -F <file>`.
 **Do:** nothing edits these. A new criterion goes in with
 `ledger.js addition <runDir> "- [ ] C<n> (kind): … | run: …"`.
 
+### `no decision is recorded`
+
+**Means:** the verify gate needs at least one `ledger.js decision` record for the run.
+**Do:** record each choice the build made that the contract did not fix,
+`ledger.js decision <runDir> "C<n>: <choice> | why: <reason>"`, or `ledger.js decision <runDir> none`.
+
+### `[BLOCK] finding(s) on code this change did not touch`
+
+**Means:** the judge anchored a BLOCK on a line outside the change; the message lists the lines
+that did change.
+**Do:** the judge makes it a `[COMMENT]` starting "pre-existing:", or anchors the BLOCK on the
+changed line that makes the old bug reachable, or on the criterion it breaks.
+
 ### `enforcement control plane`
 
 **Means:** a run is open, and the file is the profile, a hook, a script or Claude Code

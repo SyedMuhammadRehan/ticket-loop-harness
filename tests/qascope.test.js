@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { mkTmpDir, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK } = require('./helpers.js');
+const { mkTmpDir, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK, findingsFor } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 function git(cwd, ...args) {
@@ -192,7 +192,7 @@ function judged(root, runDir, verdict) {
     assert.strictEqual(ledger(root, ['gate', runDir, 'freeze', '--evidence', path.join(runDir, 'done.md')]).status, 0);
   }
   assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [focused]', '--source', 'hook', ...JUDGE_TASK]).status, 0);
-  const res = ledger(root, ['verdict', runDir, verdict, '--inputs', path.join(runDir, 'done.approved.md')]);
+  const res = ledger(root, ['verdict', runDir, verdict, '--inputs', path.join(runDir, 'done.approved.md'), ...findingsFor(verdict)]);
   assert.strictEqual(res.status, 0, res.stderr);
   const seq = chain.last(path.join(root, runDir), 'verdict').payload.dispatchSeq;
   assert.strictEqual(ledger(root, ['outcome', runDir, String(seq), 'ok', verdict]).status, 0);

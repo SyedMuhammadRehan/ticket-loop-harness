@@ -37,6 +37,7 @@ function closedRun(env) {
   ok(['check', runDir, 'C1', 'PASS', '--by', 'command', '--cwd', root]);
   ok(['check', runDir, 'C2', 'PASS', '--by', 'command', '--cwd', root]);
   sealSuite(root, runDir);
+  ok(['decision', runDir, 'none']);
   ok(['gate', runDir, 'verify', '--evidence', brief]);
   assert.strictEqual(judge(root, runDir, 'APPROVE').status, 0);
   ok(['gate', runDir, 'qa', '--evidence', brief]);

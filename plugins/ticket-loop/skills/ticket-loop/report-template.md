@@ -97,8 +97,11 @@ Rounds: {one line per verdict: seq, scope (FOCUSED | FULL | DELTA since <sha>), 
 Changed outside every declared slice scope: {none | not declared | the files, with the
 criterion that justified each or the judge's finding}
 
-Findings:
-- [{COMMENT|BLOCK}] {file:line or AC#} — {finding, verbatim from the judge}
+Findings (the sealed `findings` in `ledger.js status`, from the last verdict):
+- [{COMMENT|BLOCK}] {anchor} — {finding, verbatim} ({origin: introduced | criterion | contract})
+
+Pre-existing (in code this change did not touch; not fixed by this run):
+- {anchor} — {finding, verbatim} | none
 
 ## Assumptions
 
@@ -111,6 +114,13 @@ Echoed verbatim from assumptions.md (do not paraphrase):
 {From approach.md: the chosen option and why the alternative lost. "n/a — trivial ticket" if
 Stage 5 was skipped. Include any `## Revisions` entries — a re-plan is a design change and
 belongs in the record.}
+
+## Decisions the build made
+
+Echoed verbatim from decisions.md — what the contract left open and how it was settled. Read
+these before merging; a summary that says everything went well does not show them.
+
+- {C<n>: choice | why: reason} | none
 
 ## Known gaps / follow-ups
 

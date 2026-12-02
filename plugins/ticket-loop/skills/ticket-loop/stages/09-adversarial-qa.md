@@ -21,5 +21,6 @@
 3. The judge seals its own verdict. `ledger.js status` must show it; without a sealed verdict
    the QA pass did not happen. Then `node <SKILL_DIR>/scripts/ledger.js gate <runDir> qa`, and
    `node <SKILL_DIR>/scripts/ledger.js require <runDir> qa` must pass.
-4. BLOCK → Stage 10 as QA_BLOCK with the findings verbatim. APPROVE WITH COMMENTS → findings
-   into the report, Stage 11. APPROVE → Stage 11.
+4. The sealed findings are `findings` in `ledger.js status`, each with its `origin`. BLOCK →
+   Stage 10 as QA_BLOCK with the BLOCK findings verbatim; pre-existing ones go to the report, not
+   the implementer. APPROVE WITH COMMENTS → findings into the report, Stage 11. APPROVE → Stage 11.

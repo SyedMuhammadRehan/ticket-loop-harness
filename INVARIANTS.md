@@ -455,3 +455,28 @@ uphold" and must stay there rather than migrating into this table:
 | 312 | A person can allow one more judge past the BLOCK cap, and the cap returns after it | `dispatch_guard.js` → `budgetRefusal` | `dispatch_guard.test.js` :: `a person can allow one more judge past the cap, and a later BLOCK caps it again` | A real run ended INCOMPLETE with every BLOCK finding fixed, because nothing let the person ask for the fixes to be judged |
 | 313 | The profile's own check commands may name a folder above a risk area | `guard_policy.js` → `isProfileCheck` | `guard_false_alarms.test.js` :: `the profile's check commands may name a folder above a risk area; a fix flag or a redirect may not` | `dart analyze lib/` piped into grep was refused mid-run as a write to lib/ui/auth |
 | 314 | The hook hands the profile's check commands to the guard while a run is active | `freeze_guard.js` → `main` | `freeze_guard.test.js` :: `the hook lets the profile's analyzer name a folder above a risk area mid-run` | The policy rule does nothing unless the hook supplies the commands |
+
+## Findings bound to the change
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 315 | A judge's findings are sealed with its verdict, each with where it points and whether the change introduced it | `findings.js` → `judgeFindings` | `findings.test.js` :: `a BLOCK on a line the change touched is sealed with its origin` | The findings lived only in the judge's last message, so nothing on the record said what a BLOCK was for |
+| 316 | A BLOCK on code the change did not touch is refused | `findings.js` → `originOf` | `findings.test.js` :: `a BLOCK on code the change never touched is refused, naming the lines that did change` | A review that blocks on old bugs finds one more each round and never converges |
+| 317 | A BLOCK on a criterion or the run's contract needs no changed line | `findings.js` → `inRunDir` | `findings.test.js` :: `a BLOCK on a criterion or on the run contract needs no changed line` | A missing test or a weakened contract has no line in the diff |
+| 318 | A verdict and its findings agree | `findings.js` → `judgeFindings` | `findings.test.js` :: `the verdict and its findings have to agree` | A BLOCK with nothing to fix, or an APPROVE over a BLOCK finding, sends the loop the wrong way |
+| 319 | A code-anchored BLOCK is refused when the change cannot be diffed | `findings.js` → `judgeFindings` | `findings.test.js` :: `a code-anchored BLOCK is refused when the run has no worktree to compare` | Without the diff an old bug and a new one look the same |
+| 320 | The verdict command takes and seals the findings | `verdict_close.js` → `cmdVerdict` | `findings.test.js` :: `a BLOCK on a line the change touched is sealed with its origin` | The rule does nothing unless the seal carries it |
+| 321 | A finding is read from the last verdict in `ledger.js status` | `budget.js` → `counters` | `findings.test.js` :: `a BLOCK on a line the change touched is sealed with its origin` | The report and the fix round take the findings from the record, not from the judge's message |
+
+## Decisions the build made
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 322 | A decision is one line naming a criterion or `none`, the choice and the reason | `decisions.js` → `parseDecision` | `decisions.test.js` :: `a decision is one line naming what it is about, the choice, and why` | A choice with no reason or no subject cannot be judged |
+| 323 | Each decision is appended and sealed; a hand-edited file is refused and reported | `decisions.js` → `cmdDecision` | `decisions.test.js` :: `the decision command appends, seals each line, and refuses a hand-edited file` | A choice dropped from the list after the fact would leave no mark |
+| 324 | A decisions file no decision record sealed is reported | `decisions.js` → `decisionProblems` | `decisions.test.js` :: `a decisions file written around the ledger is refused and reported` | A list written by hand is the orchestrator's word, not the record |
+| 325 | The verify gate is refused until a decision is recorded | `ledger.js` → `cmdGate` | `decisions.test.js` :: `the verify gate is refused until a decision is recorded` | A summary that says all went well hides the defaults, scope cuts and readings the build chose |
+| 326 | A verdict must seal the decisions it judged, and a decision appended after it is not tampering | `verdict_close.js` → `cmdVerdict` | `decisions.test.js` :: `a verdict must seal the decisions it judged, and a later decision is not tampering` | A judge that never read the decisions cannot have approved them |
+| 327 | A decision after the judge passed the run is refused, and one recorded around that is reported | `decisions.js` → `unjudged` | `decisions.test.js` :: `a decision after the judge passed the run is refused, and one recorded around that is reported` | A choice added after the approval is one no judge read, and the sealed revision would otherwise account for it silently |
+| 328 | A BLOCK on a changed file needs a line, and a path through the run dir that lands in code is code | `findings.js` → `judgeFindings` | `findings.test.js` :: `a BLOCK naming a changed file but no line, or reaching untouched code through the run dir, is refused` | A file-level anchor or a path trick would carry an old bug through as introduced or as contract |
+| 329 | The diff is read right for spaces in a path, a pure deletion, and added or removed lines that look like headers | `findings.js` → `changedLines` | `findings.test.js` :: `the diff is read right for spaces in a path, a pure deletion, and an added line starting "++"` | A misread diff refuses a legitimate BLOCK as pre-existing |

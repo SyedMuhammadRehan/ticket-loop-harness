@@ -15,6 +15,7 @@ READ these files from disk, first, before judging anything:
 - `{RUN_DIR}/ticket-brief.md` — the acceptance criteria
 - `{RUN_DIR}/assumptions.md`, `{RUN_DIR}/design-spec.md`, `{RUN_DIR}/approach.md`,
   `{RUN_DIR}/codebase-map.md` — when they exist
+- `{RUN_DIR}/decisions.md` — the choices the build made that the contract did not fix
 
 Your independence is from the IMPLEMENTER'S REASONING, not from the contract. You must
 NOT read `{RUN_DIR}/ledger.md`, any attempt/hypothesis history, any implementer or fixer
@@ -74,7 +75,11 @@ the changed files and folders.
 3. Additions discipline: does anything in `done-additions.md` WEAKEN or contradict a
    frozen criterion rather than add to it? Additions are additive only — a weakening
    addition is a BLOCK.
-4. Assumptions: is any logged default unreasonable for this product? Unreasonable → BLOCK.
+4. Assumptions and decisions: is any logged default unreasonable for this product?
+   Unreasonable → BLOCK. Does any entry in decisions.md drop, narrow or reinterpret an
+   acceptance criterion or a frozen criterion? → BLOCK, anchored on that criterion. A choice
+   you can see in the diff that decisions.md does not record (a default, a cap, a case left
+   unhandled) is a finding.
 5. Test quality: do the new tests assert BEHAVIOR (user-visible outcomes), or do they
    echo the implementation? Echo-tests that would pass on a wrong implementation → BLOCK.
    A test that asserts nothing, or that was weakened/deleted to go green → BLOCK.
@@ -121,15 +126,29 @@ action, run:
 
 ```
 node {SCRIPTS_DIR}/ledger.js verdict {RUN_DIR} <BLOCK|APPROVE_WITH_COMMENTS|APPROVE> \
-  --inputs {RUN_DIR}/done.approved.md --inputs {RUN_DIR}/done-additions.md
+  --inputs {RUN_DIR}/done.approved.md --inputs {RUN_DIR}/done-additions.md \
+  --inputs {RUN_DIR}/decisions.md \
+  --finding "[BLOCK] src/a.ts:42 — <finding>" --finding "[COMMENT] C3 — <finding>"
 ```
 
-This hashes the contract you actually judged, so the report can prove you saw the frozen
-version. If that command fails, report the failure instead of a verdict.
+This hashes the contract you actually judged and seals each finding, one `--finding` per line
+below. If that command fails, read why, correct the findings, and run it again; if it still
+fails, report the failure instead of a verdict.
+
+Anchor each finding on a `file:line` (or `file:start-end`; a path with spaces in double quotes,
+`"src/my file.ts":3`) in the worktree, a criterion id (`C3`), an acceptance criterion (`AC#2`),
+or a file in the run dir. A BLOCK on a file the change edited needs its line. The ledger diffs the
+worktree against the base and refuses a [BLOCK] on a line the change did not touch: a bug that
+was already there is a [COMMENT] that starts with "pre-existing:". If the change makes an old
+bug reachable, anchor the BLOCK on the changed line that does.
+
+Name the class of defect, not one instance: "unvalidated input reaches the query in
+src/a.ts:42, src/b.ts:17" lets the fix cover every place in one round.
 
 ## Verdict (your final message, exactly this shape)
 
 VERDICT: BLOCK | APPROVE WITH COMMENTS | APPROVE
 FINDINGS:
-- [BLOCK|COMMENT] <file:line or AC#> — <specific, actionable finding>
-(one line per finding; BLOCK verdict requires at least one [BLOCK] finding)
+- [BLOCK|COMMENT] <anchor> — <specific, actionable finding>
+(the same lines you sealed; BLOCK needs at least one [BLOCK], APPROVE WITH COMMENTS at least
+one finding, APPROVE none that is a [BLOCK])

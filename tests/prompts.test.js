@@ -95,6 +95,15 @@ test('the judge reads the sealed checks itself and does not re-run the ones prov
   assert.match(judge, /"atHead": false/, 'a stale or unproven check is still a finding');
 });
 
+// The ledger refuses a verdict whose findings are missing or point at untouched code, so a judge
+// told the old command shape would be refused on every round.
+test('the judge is told to seal its findings and that old bugs are comments', () => {
+  const judge = fs.readFileSync(path.join(PROMPTS, 'qa_agent.md'), 'utf8');
+  assert.match(judge, /--finding "\[BLOCK\]/);
+  assert.match(judge, /pre-existing:/);
+  assert.match(judge, /class of defect/);
+});
+
 // A placeholder nobody fills reaches the subagent as the literal text "{FOO}", which reads
 // as an instruction it cannot satisfy.
 test('no template references a fill the skill does not document', () => {

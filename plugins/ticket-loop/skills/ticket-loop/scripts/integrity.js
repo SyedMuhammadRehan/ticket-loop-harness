@@ -8,6 +8,7 @@ const regression = require('./regression.js');
 const { shippedTree, budgetPath, closedPath, sealedFile, caps, readConfig, samePath, clearancesPath, closedRunControlPlane, frozenCriteria } = require('./run_core.js');
 const { modelProblems, openDispatches, describeOpen } = require('./dispatches.js');
 const { counters } = require('./budget.js');
+const { decisionProblems } = require('./decisions.js');
 
 const PASSING_VERDICTS = ['APPROVE', 'APPROVE_WITH_COMMENTS'];
 // Criteria whose command is a test that can be seen failing before the change.
@@ -177,6 +178,7 @@ function integrityReport(runDir) {
       problems.push('a "qa" stage receipt exists but no verdict was ever sealed — the QA pass did not happen');
     }
     problems.push(...judgePromptProblems(runDir));
+    problems.push(...decisionProblems(runDir));
     for (const o of openDispatches(runDir)) problems.push(describeOpen(o));
     problems.push(...modelProblems(runDir));
     const verdictsBySeq = new Map();
@@ -201,7 +203,7 @@ function integrityReport(runDir) {
 
     // Every sealed evidence file must still hash to what its receipt recorded, unless a later
     // `revise` or `addition` receipt names exactly the content now on disk.
-    const reviseRecords = v.records.filter((r) => r.kind === 'revise' || r.kind === 'addition');
+    const reviseRecords = v.records.filter((r) => r.kind === 'revise' || r.kind === 'addition' || r.kind === 'decision');
     const counted = new Set();
     for (const r of v.records) {
       for (const e of (r.payload && (r.payload.evidence || r.payload.inputs)) || []) {

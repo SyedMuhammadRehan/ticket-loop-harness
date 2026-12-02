@@ -84,6 +84,7 @@ test('next walks a run from preflight to closed, naming each stage file in turn'
     assert.match(unrun.why, /the whole suite has not been run at the tip/);
     ok(root, ['suite', runDir, '--cwd', root]);
     assert.strictEqual(next(root, runDir).stage, 8, 'all passing and the whole suite clean, the verify gate still to record');
+    ok(root, ['decision', runDir, 'none']);
     ok(root, ['gate', runDir, 'verify']);
     assert.strictEqual(next(root, runDir).stage, 9);
 

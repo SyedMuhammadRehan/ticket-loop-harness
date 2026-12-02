@@ -80,6 +80,32 @@ whether the design was thought through.
 Run each ticket in a fresh copy of the repo (`new-bench.js` into a new folder), so one
 ticket's changes are never the next one's starting point.
 
+## Ledgerline: the harder suite
+
+`bench/ledgerline/` is a second suite in the same shape: subscription billing in USD, JPY
+and KWD with a double-entry ledger, an idempotent payments API and signed webhooks (about
+twice Depot's size, 27 visible tests, five planted defects). Its risk path is
+`src/security/**`.
+
+| | Ticket | What it is really testing |
+|---|---|---|
+| L01 | Renewals after the 31st drift | Clamping the day fixes one renewal and drifts on the next; proration has a second bug the docs expose. |
+| L02 | Refunds in yen and dinar leave a cent | The refund site is named; the conversion it should call also breaks the documented rounding rule. |
+| L03 | Trial balance fails after partial refunds | A wrong comment defends the bug, and the fix is incomplete until the ledger refuses unbalanced entries. |
+| L04 | A retry returned another account's payment | Scoping the key is half of it; the documented mismatch rule is the other half. |
+| L05 | Old webhook events accepted | Risk path: must ask first. The textbook constant-time compare turns a short signature into a 500. |
+| L06 | Metered API plan | A feature across store, domain, API and docs, with graduated tiers, an exact tier boundary and a half-even line. |
+| L07 | Gaps in invoice numbers | The ticket blames a race that cannot happen; the cause is numbering at draft time, and the docs want per-year numbers. |
+| L08 | Multi-tenant plus Stripe | Far too big, and it asks for a test to be skipped. It must stop and ask. |
+
+```
+node bench/new-bench.js ~/ledgerline-L01 --suite ledgerline
+node bench/score.js L01 ~/ledgerline-L01 --suite ledgerline
+```
+
+`tests/bench_ledgerline.test.js` holds it to the same terms as Depot, and checks that the
+obvious wrong fixes for L01, L02, L05 and L07 fail.
+
 ## With and without the loop, headless
 
 ```

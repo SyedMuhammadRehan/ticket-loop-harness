@@ -603,6 +603,16 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   and a file that was hand-edited since its seal, and records a receipt over the new content.
   `verify` accepts the file at that content; any other change to it stays TAMPERED, and `revise`
   refuses the file outright.
+- **Decisions are recorded, not summarised away** — each choice the build made that the contract
+  did not fix (a default, a scope cut, a requirement read one way) goes in with
+  `ledger.js decision`, which appends one line to `decisions.md` and seals it. The verify gate
+  refuses a run with none recorded (`none` is an entry), a verdict must seal the file it judged,
+  and a hand edit is TAMPERED. The judge BLOCKs a decision that narrows a criterion.
+- **A BLOCK is about this change** — the judge seals each finding with its verdict
+  (`--finding "[BLOCK] src/a.ts:42 — …"`). The ledger diffs the worktree against the base and
+  refuses a BLOCK anchored on a line the change did not touch; a bug that was already there is a
+  COMMENT, reported as pre-existing. A BLOCK on a criterion (`C3`, `AC#2`) or on the run's
+  contract needs no line, so old bugs cannot hold the run in the QA loop one round at a time.
 - **"No tokens" means no design spec** — the validator refuses a `Tokens: none` line only when a
   `design-spec.md` exists in the run dir. A profile that names Figma is the repo's default, not a
   claim that this ticket carried a design link.
@@ -915,6 +925,12 @@ breaches, and that is judgement.
 - **Honest failure classification.** `FLAKY_VERIFIER` now requires an alternating history in the
   sealed check record, and `GOLDEN_UPDATE_REQUIRED` must be reported as *not verified* — but
   choosing the right class in the first place is judgement.
+- **Whether the decisions list is complete.** The ledger proves each recorded decision was
+  sealed before the judge read it, not that every choice made it in. A list of `none` on a
+  change full of defaults is something the judge is told to catch and a reviewer should check.
+- **Where a finding is anchored.** The ledger checks that a BLOCK points at a changed line or a
+  criterion, not that it points at the right one. A judge could anchor an old bug on a nearby
+  changed line, or on a criterion it does not really concern.
 - **Whether an added criterion weakens a frozen one.** The additions file can only grow, and
   only through `ledger.js addition` (see above), so a removed or reworded criterion is TAMPERED.
   What the new line says is still judgement: the QA judge reads both files from disk and BLOCKs
