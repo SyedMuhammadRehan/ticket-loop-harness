@@ -272,7 +272,6 @@ const TOOL_SCRIPTS = new Set([
   'load_config.js', 'worktree_deps.js', 'memory.js', 'doctor.js', 'outline.js', 'importers.js', 'canary.js', 'dashboard.js', 'verify_bundle.js',
 ]);
 const RUN_IN = 'run_in.js';
-const HARNESS_SCRIPT = new RegExp(String.raw`\b(${[...RUN_SCRIPTS, ...TOOL_SCRIPTS, RUN_IN].map((f) => f.replace('.js', '')).join('|')})\.js\b`);
 // Records only the harness's own processes write: a phone answer and a subagent's return.
 const HARNESS_ONLY_SUBCOMMANDS = new Set(['approval', 'returned']);
 // `$` ( ) and backtick are refused because $(...) / `...` execute inside an otherwise
@@ -499,14 +498,10 @@ function stripQuotes(cmd) {
 
 // A metacharacter inside quotes is literal text, not an operator. Used only to decide whether
 // a command is a bare sanctioned invocation; the reference scan still reads through quotes, so
-// a quoted protected path stays visible to it.
+// a quoted protected path stays visible to it. Bash and PowerShell expand $ and backticks inside
+// double quotes, so there they stay metacharacters.
 function maskQuoted(s) {
-  const str = String(s);
-  // The executable ("C:\Program Files\nodejs\node.exe") and the harness script's own path
-  // are what the sanctioned check has to recognise — mask arguments, not those.
-  return str.replace(/"[^"]*"|'[^']*'/g, (m, off) =>
-    /^\s*$/.test(str.slice(0, off)) || HARNESS_SCRIPT.test(m.toLowerCase()) ? m : '""'
-  );
+  return String(s).replace(/"[^"]*"|'[^']*'/g, (m) => (m[0] === '"' && /[$`]/.test(m) ? '$' : '""'));
 }
 
 function segments(cmd) {

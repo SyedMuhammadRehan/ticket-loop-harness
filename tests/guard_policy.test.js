@@ -46,6 +46,31 @@ test('$(...) and backticks cannot ride the sanctioned-writer exemption', () => {
   }
 });
 
+// Bash and PowerShell both expand $(...) and backticks inside double quotes, so quoting the
+// substitution must not hide it.
+test('$(...) and backticks inside double quotes cannot ride the sanctioned-writer exemption', () => {
+  for (const cmd of [
+    `node scripts/ledger.js skip ${RUN} survey "$(rm -rf ${RUN})"`,
+    'node scripts/ledger.js skip ' + RUN + ' survey "`rm -rf ' + RUN + '`"',
+    `node scripts/ledger.js verdict ${RUN} BLOCK --finding "[BLOCK] C1 — $(rm ${RUN}/done.md)"`,
+  ]) {
+    assert.ok(denied(cmd), `should deny: ${cmd}`);
+  }
+});
+
+// A judge's finding or a skip reason is prose: it names files (a project may have its own
+// ledger.js) and uses ; ( ) & | % freely. Inside quotes none of those is an operator.
+test('punctuation inside a quoted argument does not refuse a sanctioned call', () => {
+  for (const cmd of [
+    `node scripts/ledger.js skip ${RUN} survey "trivial: two files (src/ledger.js, src/refunds.js); area read at intake"`,
+    `node scripts/ledger.js verdict ${RUN} APPROVE_WITH_COMMENTS --inputs ${RUN}/done.approved.md --finding "[COMMENT] src/refunds.js:15 — money.sum is used in ledger.js; use it & drop the loop | 15% shorter"`,
+    `node scripts/ledger.js skip ${RUN} design 'no UI; costs $0 & needs nothing'`,
+    `"C:\\Program Files (x86)\\nodejs\\node.exe" "C:\\Users\\me (work)\\scripts\\ledger.js" status ${RUN}`,
+  ]) {
+    assert.ok(!denied(cmd), `should allow: ${cmd}`);
+  }
+});
+
 test('the sanctioned exemption still rejects chaining and newlines', () => {
   for (const cmd of [
     `node scripts/ledger.js status ${RUN} && echo p > ${RUN}/done.md`,
