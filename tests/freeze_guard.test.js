@@ -136,6 +136,21 @@ test('the denial message points at the sanctioned route', () => {
   }
 });
 
+// A judge's refused probe reached the run's papercuts as "the exact commands were not returned".
+test('the denial quotes the refused command on one line, cut short when long', () => {
+  const root = repoWithRun();
+  try {
+    const res = runHook({ command: `rm -rf ${RUN}\n# then more` }, root);
+    assert.strictEqual(res.status, 2);
+    assert.ok(res.stderr.includes(`Refused: rm -rf ${RUN} # then more`), res.stderr);
+    const long = runHook({ command: `rm -rf ${RUN} ${'x'.repeat(500)}` }, root);
+    const quoted = /Refused: (.*)/.exec(long.stderr)[1];
+    assert.ok(quoted.length <= 301 && quoted.endsWith('…'), quoted);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('malformed stdin exits 0 (never wedges the whole session)', () => {
   assert.strictEqual(runScript(SCRIPT, [], { input: 'not json' }).status, 0);
   assert.strictEqual(runScript(SCRIPT, [], { input: '' }).status, 0);

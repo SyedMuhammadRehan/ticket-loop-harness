@@ -928,6 +928,9 @@ breaches, and that is judgement.
 - **Whether the decisions list is complete.** The ledger proves each recorded decision was
   sealed before the judge read it, not that every choice made it in. A list of `none` on a
   change full of defaults is something the judge is told to catch and a reviewer should check.
+- **Who answered.** `ledger.js decision --by-person "<who>"` records a person's answer after the
+  judge has passed the run. The name is the orchestrator's word; nothing checks that the person
+  said it. Read those lines in the report as you would a note someone took for you.
 - **Where a finding is anchored.** The ledger checks that a BLOCK points at a changed line or a
   criterion, not that it points at the right one. A judge could anchor an old bug on a nearby
   changed line, or on a criterion it does not really concern.

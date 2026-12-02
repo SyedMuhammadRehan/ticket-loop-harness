@@ -24,3 +24,5 @@
 4. The sealed findings are `findings` in `ledger.js status`, each with its `origin`. BLOCK →
    Stage 10 as QA_BLOCK with the BLOCK findings verbatim; pre-existing ones go to the report, not
    the implementer. APPROVE WITH COMMENTS → findings into the report, Stage 11. APPROVE → Stage 11.
+   A comment that asks the person to confirm something: ask, then record the answer with
+   `ledger.js decision <runDir> "C<n>: <what they chose> | why: <their reason>" --by-person "<who>"`.

@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.57.3 — 2026-12-02
+
+- A person's answer after the judge passed the run is recorded with `ledger.js decision --by-person`, and a refused command is quoted in the refusal.
+
 ## 0.57.2 — 2026-12-02
 
 - A finding anchored on a run-dir file by its bare name is read as the contract, and tests are named by behaviour with no ticket or criterion id.
