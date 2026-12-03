@@ -557,6 +557,7 @@ function main() {
   const evidence = takeFlag(argv, '--evidence');
   const inputs = takeFlag(argv, '--inputs');
   const findingArgs = takeFlag(argv, '--finding');
+  const byPerson = takeFlag(argv, '--by-person')[0];
   const revisionReason = takeFlag(argv, '--reason')[0];
   const tokens = takeFlag(argv, '--tokens')[0];
   const qaRounds = takeFlag(argv, '--qa-rounds')[0];
@@ -628,7 +629,7 @@ function main() {
         '       ledger.js returned <runDir> [--agent <id>] [--type <agentType>] [--message-chars <n>] [--session <id>]\n' +
         '       ledger.js slice <runDir> <id> --files <glob>[,<glob>]...\n' +
         '       ledger.js addition <runDir> "- [ ] C<n> (kind): <criterion> | run: <command>"\n' +
-        '       ledger.js decision <runDir> "C<n>|AC#<n>: <what was chosen> | why: <reason>" | decision <runDir> none'
+        '       ledger.js decision <runDir> "C<n>|AC#<n>: <what was chosen> | why: <reason>" [--by-person "<who answered>"] | decision <runDir> none'
     );
     process.exit(1);
   }
@@ -685,7 +686,7 @@ function main() {
     case 'slice':
       return cmdSlice(runDir, rest[0], sliceFiles);
     case 'decision':
-      return cmdDecision(runDir, rest.join(' '));
+      return cmdDecision(runDir, rest.join(' '), byPerson);
     case 'addition':
       return cmdAddition(runDir, rest.join(' '));
     case 'verify':

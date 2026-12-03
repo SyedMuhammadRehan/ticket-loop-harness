@@ -100,6 +100,27 @@ test('a decision after the judge passed the run is refused, and one recorded aro
   }
 });
 
+// L06: the person answered a judge's open comment after the passing verdict, and the ledger
+// refused to record it.
+test("a person's answer after the passing verdict is recorded as theirs, and is not an unjudged decision", () => {
+  const { root, runDir } = frozen();
+  try {
+    assert.strictEqual(ledger(root, ['decision', runDir, 'none']).status, 0);
+    assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]).status, 0);
+    const inputs = ['done.approved.md', 'done-additions.md', 'decisions.md'].flatMap((f) => ['--inputs', path.join(runDir, f)]);
+    assert.strictEqual(ledger(root, ['verdict', runDir, 'APPROVE_WITH_COMMENTS', ...inputs, ...findingsFor('APPROVE_WITH_COMMENTS')]).status, 0);
+    assert.notStrictEqual(ledger(root, ['decision', runDir, 'C1: keep the 0 line | why: it shows the period', '--by-person', '']).status, 0);
+    const res = ledger(root, ['decision', runDir, 'C1: keep the 0 line | why: it shows the period', '--by-person', 'Rehan']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.match(fs.readFileSync(file(runDir), 'utf8'), /- C1: keep the 0 line \| why: it shows the period \(by Rehan\)\n$/);
+    assert.strictEqual(chain.last(runDir, 'decision').payload.person, 'Rehan');
+    const problems = JSON.parse(ledger(root, ['verify', runDir]).stdout).problems;
+    assert.deepStrictEqual(problems.filter((p) => /no judge read it|TAMPERED/.test(p)), []);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('a verdict must seal the decisions it judged, and a later decision is not tampering', () => {
   const { root, runDir } = frozen();
   try {

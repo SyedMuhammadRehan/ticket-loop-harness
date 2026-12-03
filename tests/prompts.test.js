@@ -104,6 +104,15 @@ test('the judge is told to seal its findings and that old bugs are comments', ()
   assert.match(judge, /class of defect/);
 });
 
+// Two Ledgerline runs out of three put "C1:" in test names and the judge flagged it each time.
+// Guidance, not a gate: the judge still has to catch a run that ignores it.
+test('the implementer and inline slices name tests by behaviour, with no ticket or criterion id', () => {
+  const implementer = fs.readFileSync(path.join(PROMPTS, 'implementer.md'), 'utf8');
+  assert.match(implementer, /no ticket id, criterion id/);
+  const stage = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', 'skills', 'ticket-loop', 'stages', '07-implement.md'), 'utf8');
+  assert.match(stage, /naming tests by behaviour/);
+});
+
 // A placeholder nobody fills reaches the subagent as the literal text "{FOO}", which reads
 // as an instruction it cannot satisfy.
 test('no template references a fill the skill does not document', () => {

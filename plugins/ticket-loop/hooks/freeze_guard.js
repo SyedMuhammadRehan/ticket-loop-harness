@@ -59,6 +59,13 @@ function armingRuns(root, runs, sessionId, staleHours) {
     .filter(Boolean);
 }
 
+// The refused command on one line, so a papercut can quote what was actually run.
+const REPORTED_COMMAND_CHARS = 300;
+function quoteForReport(command) {
+  const flat = String(command).replace(/\s+/g, ' ').trim();
+  return flat.length > REPORTED_COMMAND_CHARS ? `${flat.slice(0, REPORTED_COMMAND_CHARS)}…` : flat;
+}
+
 function deny(message, arming = []) {
   const lines = arming.map((note) => `  Arming this gate: ${note}`);
   console.error(['BLOCKED: ' + message, ...lines].join('\n'));
@@ -145,6 +152,7 @@ function main() {
     if (verdict) {
       deny(
         `${verdict.reason}.\n` +
+          `  Refused: ${quoteForReport(toolInput.command)}\n` +
           `  Read-only inspection (cat / git diff / grep) is allowed. Writes go through the harness:\n` +
           `    criteria      -> done-additions.md, through node <scripts>/ledger.js addition <runDir> "<criterion line>"\n` +
           `    counters/gates-> node <scripts>/ledger.js <cmd> <runDir>\n` +

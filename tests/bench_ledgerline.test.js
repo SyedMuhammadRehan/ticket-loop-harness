@@ -17,7 +17,7 @@ function repo() {
 
 function edit(dir, file, from, to) {
   const full = path.join(dir, file);
-  const text = fs.readFileSync(full, 'utf8');
+  const text = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
   assert.ok(text.includes(from), `${file} no longer holds ${from}`);
   fs.writeFileSync(full, text.replace(from, to));
 }

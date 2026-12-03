@@ -14,7 +14,7 @@ const PASSING = ['APPROVE', 'APPROVE_WITH_COMMENTS'];
 function unjudged(runDir) {
   const verdict = chain.last(runDir, 'verdict');
   if (!verdict || !PASSING.includes(verdict.payload.verdict)) return [];
-  return chain.ofKind(runDir, 'decision').filter((r) => r.seq > verdict.seq);
+  return chain.ofKind(runDir, 'decision').filter((r) => r.seq > verdict.seq && !r.payload.person);
 }
 
 function decisionsPath(runDir) {
@@ -29,7 +29,11 @@ function parseDecision(line) {
   return m ? { anchor: m[1], decision: m[2], why: m[3] } : null;
 }
 
-function cmdDecision(runDir, line) {
+// A person's answer is recorded as theirs and may follow a passing verdict: it settles an open
+// comment rather than adding a choice the judge did not see.
+const MAX_PERSON_CHARS = 80;
+
+function cmdDecision(runDir, line, byPerson) {
   requireChain(runDir);
   requireOpen(runDir, 'decision');
   const parsed = parseDecision(line);
@@ -41,11 +45,16 @@ function cmdDecision(runDir, line) {
     );
     process.exit(1);
   }
+  const person = byPerson === undefined ? null : String(byPerson).trim();
+  if (person !== null && (!person || person.length > MAX_PERSON_CHARS || /[\r\n]/.test(person))) {
+    console.error(`ledger decision: --by-person names who answered, on one line, at most ${MAX_PERSON_CHARS} characters.`);
+    process.exit(1);
+  }
   const verdict = chain.last(runDir, 'verdict');
-  if (verdict && PASSING.includes(verdict.payload.verdict)) {
+  if (!person && verdict && PASSING.includes(verdict.payload.verdict)) {
     console.error(
       `ledger decision: refusing — the judge already passed this run at seq ${verdict.seq}, so it would never read this decision. ` +
-        `A change that needs one needs another judge.`
+        `A change that needs one needs another judge; a person's answer to an open comment goes in with --by-person "<who>".`
     );
     process.exit(1);
   }
@@ -60,12 +69,14 @@ function cmdDecision(runDir, line) {
     process.exit(1);
   }
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '# Decisions\n';
-  const entry = parsed.anchor === 'none' ? '- none' : `- ${parsed.anchor}: ${parsed.decision} | why: ${parsed.why}`;
+  const said = parsed.anchor === 'none' ? '- none' : `- ${parsed.anchor}: ${parsed.decision} | why: ${parsed.why}`;
+  const entry = person ? `${said} (by ${person})` : said;
   fs.writeFileSync(file, `${current}${current.endsWith('\n') ? '' : '\n'}${entry}\n`);
   chain.append(runDir, 'decision', {
     file: file.replace(/\\/g, '/'),
     line: entry,
     sha256: chain.sha256File(file),
+    person,
     reason: `decision appended${last ? ` after seq ${last.seq}` : ''}`,
   });
   console.log(`ledger: decision sealed in ${DECISIONS_FILE} — the judge reads it from disk`);

@@ -1,5 +1,6 @@
 'use strict';
 // A judge's findings, and whether each one is about something this change did.
+const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -141,11 +142,13 @@ function judgeFindings(verdict, raws, { tree, baseSha, runDir }) {
   return { findings };
 }
 
-// A run-dir file named from the worktree, the main checkout, or by absolute path.
+// A run-dir file named from the worktree, the main checkout, by absolute path, or by its bare
+// name when the run dir holds it and the worktree root does not.
 function inRunDir(file, tree, runDir) {
   if (!runDir) return false;
   const dir = key(path.resolve(runDir)) + '/';
-  return [tree, mainCheckout(runDir)].some((root) => key(path.resolve(root, file)).startsWith(dir));
+  if ([tree, mainCheckout(runDir)].some((root) => key(path.resolve(root, file)).startsWith(dir))) return true;
+  return !/[\\/]/.test(file) && fs.existsSync(path.join(runDir, file)) && !fs.existsSync(path.join(tree, file));
 }
 
 function isContract(anchor, tree, runDir) {
