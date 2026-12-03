@@ -13,7 +13,8 @@ A pass by command is held against the tip of `ticket/<TICKET>`: it counts only w
 tracked files are the ones the command ran on. Commit first, then check. After any later commit
 that changes a file (a QA fix, a cleanup), run every command criterion again, not only the ones
 the change touched; `ledger.js verify` marks a pass the tip has moved past `"atHead": false`,
-and the run does not pass while one is.
+and the run does not pass while one is. With `commits: false` there is no commit: the "tip" is
+the worktree's files, new ones included, so check after the last edit, and again after any later one.
 
 1–2. Commit, then `node <SKILL_DIR>/scripts/ledger.js suite <runDir> --cwd <wt>`: the ledger runs
    the whole `{verify.test}` and `{verify.analyze}` and compares them with the Stage 0 baseline.
@@ -33,7 +34,7 @@ and the run does not pass while one is.
    `browser_snapshot`, and `browser_take_screenshot` at 1440px and 768px →
    `screenshots/runtime_<check>_<width>.png`. A launch that fails three times marks every
    runtime criterion SKIPPED (app launch failure); the run continues.
-5. All green → `git -C <wt> commit` as `verify green` →
+5. All green → `git -C <wt> commit` as `verify green` (not with `commits: false`) →
    `node <SKILL_DIR>/scripts/ledger.js gate <runDir> verify` → Stage 9. The gate refuses a run
    with no `ledger.js decision` recorded (Stage 7).
    Any FAIL → Stage 10.

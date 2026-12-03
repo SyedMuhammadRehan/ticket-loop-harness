@@ -490,3 +490,13 @@ uphold" and must stay there rather than migrating into this table:
 | 332 | A run-dir file named without its folder is the contract | `findings.js` → `inRunDir` | `findings.test.js` :: `a run-dir file named without its folder is the contract, a repo file of no such name is not` | A judge anchored a finding on "assumptions.md"; as a BLOCK it would have been refused as pre-existing code |
 | 333 | A person's answer after the passing verdict is recorded as theirs and is not reported as unjudged | `decisions.js` → `cmdDecision` | `decisions.test.js` :: `a person's answer after the passing verdict is recorded as theirs, and is not an unjudged decision` | A person confirmed a judge's open comment after the approval and the ledger refused to record it |
 | 334 | A command refusal quotes the refused command on one line | `freeze_guard.js` → `quoteForReport` | `freeze_guard.test.js` :: `the denial quotes the refused command on one line, cut short when long` | A judge's refused probe reached the papercuts with no command to reproduce it from |
+
+## When the person commits
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 335 | With `commits: false` a check on uncommitted work counts, new files included, and the run can pass | `run_core.js` → `shippedTree` | `no_commit.test.js` :: `with commits off, checks on uncommitted work count, new files included, and the run passes` | A team that forbids the agent to commit got INCOMPLETE on every run, however green |
+| 336 | With `commits: false` a file changed or added after the checks makes them stale | `criterion_runner.js` → `contentOf` | `no_commit.test.js` :: `with commits off, a file changed or added after the checks makes them stale` | Without counting new files, an untracked file written after the checks would ship unchecked |
+| 337 | With commits on, uncommitted work still does not count | `run_core.js` → `commitsOff` | `no_commit.test.js` :: `with commits on, the default, uncommitted work still does not count` | The default must stay bound to what a merge of the branch would ship |
+| 338 | `ledger.js patch` writes the whole change against the base without staging anything | `checks.js` → `cmdPatch` | `no_commit.test.js` :: `ledger patch writes the whole change against the base, new and deleted files included, without staging` | The person who commits needs the exact change the checks saw |
+| 339 | `commits` must be true or false | `load_config.js` → `resolve` | `no_commit.test.js` :: `commits must be true or false, and anything else falls back to committing with a warning` | A typo must not switch off commit binding |

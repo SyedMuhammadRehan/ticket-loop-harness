@@ -2,9 +2,10 @@
 // The red, check, baseline and suite commands.
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const regression = require('./regression.js');
-const { requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriterion, frozenKindOf } = require('./run_core.js');
+const { caps, runWorktree, commitsOff, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
 const { RED_KINDS } = require('./integrity.js');
 
@@ -164,7 +165,7 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
     process.exit(1);
   }
   const ran =
-    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: contentOf(opts.cwd) } : null;
+    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: contentOf(opts.cwd, { untracked: commitsOff(runDir) }) } : null;
   chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}) });
   const history = chain.ofKind(runDir, 'check').filter((r) => r.payload.id === criterion.id).map((r) => r.payload.result);
   console.log(
@@ -249,7 +250,7 @@ function cmdSuite(runDir, opts = {}) {
   const baseline = chain.last(runDir, 'baseline');
   const base = baseline ? baseline.payload : null;
   const roots = rootsOf(opts.cwd, base && base.cwd);
-  const content = contentOf(opts.cwd);
+  const content = contentOf(opts.cwd, { untracked: commitsOff(runDir) });
   const tree = treeOf(opts.cwd);
   const test = run(commands.test);
   const analyze = run(commands.analyze);
@@ -282,7 +283,33 @@ function cmdSuite(runDir, opts = {}) {
   if (!clean) process.exit(2);
 }
 
+// The whole change, base to the worktree's files with new ones included, as a patch the person
+// applies and commits. Built from a scratch index, so nothing in the worktree is staged.
+function cmdPatch(runDir, out) {
+  requireChain(runDir);
+  const refuse = (why) => {
+    console.error(`ledger patch: ${why}`);
+    process.exit(1);
+  };
+  if (!out) refuse('name the file to write with --out <file>');
+  const wt = runWorktree(runDir);
+  if (!wt) refuse(`no worktree has ticket/${path.basename(path.resolve(runDir))} checked out`);
+  const base = caps(runDir).baseSha;
+  if (!base) refuse('the run has no base commit');
+  const tree = contentOf(wt, { untracked: true });
+  if (!tree) refuse(`could not read the files in ${wt}`);
+  const diff = spawnSync('git', ['-C', wt, 'diff', '--binary', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, tree], {
+    maxBuffer: 512 * 1024 * 1024,
+    timeout: 120000,
+  });
+  if (diff.status !== 0) refuse(`git diff failed: ${String(diff.stderr || '').trim()}`);
+  fs.writeFileSync(out, diff.stdout);
+  const files = (gitLines(wt, ['diff', '--name-only', base, tree]) || []).length;
+  console.log(`ledger: patch of ${files} file(s), base ${base.slice(0, 12)} to the worktree, written to ${out}`);
+}
+
 module.exports = {
+  cmdPatch,
   CHECK_RESULTS,
   DEFAULT_CHECK_TIMEOUT_MS,
   NON_COMMAND_RUNNERS,

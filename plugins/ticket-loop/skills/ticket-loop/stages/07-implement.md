@@ -48,3 +48,5 @@ re-run a slice that does it. After each green slice:
 `git -C <wt> add -A -- . ':(exclude)test/golden' && git -C <wt> commit -m "wip(<TICKET>): <slice> green"`
 with `attribution.commitTrailer` as a second `-m` when it is a string, and no attribution of
 any kind when null. Commits happen only in the worktree; never push or touch main (publishing is Stage 11).
+**`commits: false` in the profile:** the person commits; the loop never runs `git commit` or
+`git add`. Leave each green slice as files in the worktree; every check is held against them.
