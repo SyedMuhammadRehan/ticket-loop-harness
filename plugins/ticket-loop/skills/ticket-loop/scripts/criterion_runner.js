@@ -105,7 +105,9 @@ function treeOf(cwd) {
 // index is not staged. The scratch index takes only the real index's file list and hashes each
 // file afresh: a copied index carries its stat cache under a new file time, and git then takes a
 // same-size edit made in that instant for unchanged.
-function contentOf(cwd) {
+// With { untracked: true } new files not yet added count too, as a commit of everything would
+// carry them; that is the tree when nobody commits.
+function contentOf(cwd, { untracked = false } = {}) {
   const scratch = path.join(os.tmpdir(), `tl-index-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
   const env = { ...process.env, GIT_INDEX_FILE: scratch };
   const git = (args, opts = {}) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 120000, env, ...opts });
@@ -113,7 +115,9 @@ function contentOf(cwd) {
     const tracked = git(['ls-files', '-z'], { env: process.env });
     if (tracked.status !== 0) return null;
     if (git(['read-tree', 'HEAD']).status !== 0) return null;
-    if (tracked.stdout && git(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: tracked.stdout }).status !== 0) return null;
+    if (untracked) {
+      if (git(['add', '-A', '--', '.']).status !== 0) return null;
+    } else if (tracked.stdout && git(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: tracked.stdout }).status !== 0) return null;
     const tree = git(['write-tree']);
     return tree.status === 0 ? tree.stdout.trim() : null;
   } catch {

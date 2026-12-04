@@ -55,7 +55,7 @@ const { runCriterion } = require('./criterion_runner.js');
 const { cmdInit } = require('./init_run.js');
 const { VERDICTS, cmdVerdict, cmdClose, cmdArchive } = require('./verdict_close.js');
 const { cmdDecision } = require('./decisions.js');
-const { cmdRed, cmdCheck, cmdBaseline, cmdSuite } = require('./checks.js');
+const { cmdRed, cmdCheck, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const {
   PASSING_VERDICTS,
@@ -620,6 +620,7 @@ function main() {
         '       ledger.js verdict <runDir> <verdict> [--inputs <file>]... [--finding "[BLOCK|COMMENT] <file:line|C<n>> — <text>"]...\n' +
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
+        '       ledger.js patch <runDir> --out <file>  (the change, base to the worktree, for a person to apply and commit)\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
         '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
         '       ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>" [--approval <seq>]\n' +
@@ -693,6 +694,8 @@ function main() {
       return cmdVerify(runDir);
     case 'export':
       return cmdExport(runDir, outFile, worktree);
+    case 'patch':
+      return cmdPatch(runDir, outFile);
     default:
       console.error(`ledger.js: unknown command "${cmd}"`);
       process.exit(1);

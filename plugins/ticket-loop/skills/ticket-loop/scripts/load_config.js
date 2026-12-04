@@ -68,6 +68,9 @@ const DEFAULTS = {
   staleRunHours: 24,
   // Context a session may already carry when a run starts; 0 = no check.
   maxStartContext: 200000,
+  // false: the person commits by hand. The loop never commits, and checks are held against the
+  // worktree's files, new ones included, instead of the ticket branch's tip.
+  commits: true,
 };
 
 const VALID_DESIGN_SOURCES = ['none', 'figma', 'openapi'];
@@ -254,6 +257,10 @@ function resolve(start = process.cwd()) {
   if (ceiling !== null && (!Number.isInteger(ceiling) || ceiling < 1)) {
     warnings.push(`invalid dispatchPolicy.maxRunTokens "${ceiling}" — must be a whole number above zero or null; forcing null (no ceiling)`);
     cfg.dispatchPolicy.maxRunTokens = null;
+  }
+  if (typeof cfg.commits !== 'boolean') {
+    warnings.push(`invalid commits "${cfg.commits}" — must be true or false; forcing true (the loop commits in its worktree)`);
+    cfg.commits = true;
   }
   const acts = Array.isArray(cfg.publish.allowed) ? cfg.publish.allowed : [];
   const unknown = acts.filter((a) => !['push', 'pr', 'ticket'].includes(a));

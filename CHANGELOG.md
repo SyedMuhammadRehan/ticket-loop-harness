@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.58.0 — 2026-12-03
+
+- With `commits: false` in the profile the loop never commits: checks are held against the worktree's files, new ones included, and `ledger.js patch` writes the change for the person to apply.
+
 ## 0.57.3 — 2026-12-02
 
 - A person's answer after the judge passed the run is recorded with `ledger.js decision --by-person`, and a refused command is quoted in the refusal.

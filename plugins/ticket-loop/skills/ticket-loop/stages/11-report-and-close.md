@@ -16,6 +16,9 @@
    then `ledger.js close <runDir>`, LAST (abandoned: `ledger.js archive`). With a key, `ledger.js export
    <runDir> --out <wt>/.agents/attestations/<TICKET>.bundle.json`; commit it alone: `chore(<TICKET>): attest`. Then,
    for each act consented to, in order push, pr, ticket: `node <SKILL_DIR>/scripts/publish.js <runDir> --worktree <wt> --act <act>`.
+   With `commits: false` nothing is published and nothing is committed: `ledger.js patch <runDir>
+   --out <runDir>/<TICKET>.patch` writes the whole change, new and deleted files included, for the
+   person to apply with `git apply` and commit.
 4. Final message, also sent with `notify.js send "<status, branch, what waits on you>"`: status (COMPLETE, or INCOMPLETE and why), report path, branch name, the
    integrity line from `ledger.js verify`, what `publish.js` did or refused (when nothing was pushed, or a push failed,
    `node <SKILL_DIR>/scripts/handoff.js <runDir> --worktree <wt> --out <runDir>/pr-body.md` prints the commands

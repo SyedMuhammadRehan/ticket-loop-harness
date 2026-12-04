@@ -603,6 +603,12 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   and a file that was hand-edited since its seal, and records a receipt over the new content.
   `verify` accepts the file at that content; any other change to it stays TAMPERED, and `revise`
   refuses the file outright.
+- **When the person commits, not the loop** — with `"commits": false` in the profile the loop
+  never runs `git commit`. Every check is held against the worktree's files, new ones included,
+  so the run can pass with nothing committed, and an edit after a check makes it stale exactly as
+  a later commit would. `ledger.js patch <runDir> --out <file>` writes the whole change against the
+  base for the person to `git apply` and commit; nothing is staged in the worktree. `publish.js`
+  refuses uncommitted work, so nothing is pushed.
 - **Decisions are recorded, not summarised away** — each choice the build made that the contract
   did not fix (a default, a scope cut, a requirement read one way) goes in with
   `ledger.js decision`, which appends one line to `decisions.md` and seals it. The verify gate
