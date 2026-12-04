@@ -68,6 +68,9 @@ const DEFAULTS = {
   staleRunHours: 24,
   // Context a session may already carry when a run starts; 0 = no check.
   maxStartContext: 200000,
+  // Context the run's main session may reach before it must hand the run to a new session with
+  // `ledger.js pause`; 0 = no check.
+  maxRunContext: 250000,
   // false: the person commits by hand. The loop never commits, and checks are held against the
   // worktree's files, new ones included, instead of the ticket branch's tip.
   commits: true,
@@ -257,6 +260,10 @@ function resolve(start = process.cwd()) {
   if (ceiling !== null && (!Number.isInteger(ceiling) || ceiling < 1)) {
     warnings.push(`invalid dispatchPolicy.maxRunTokens "${ceiling}" — must be a whole number above zero or null; forcing null (no ceiling)`);
     cfg.dispatchPolicy.maxRunTokens = null;
+  }
+  if (!Number.isInteger(cfg.maxRunContext) || cfg.maxRunContext < 0) {
+    warnings.push(`invalid maxRunContext "${cfg.maxRunContext}" — must be an integer >= 0; forcing ${DEFAULTS.maxRunContext}`);
+    cfg.maxRunContext = DEFAULTS.maxRunContext;
   }
   if (typeof cfg.commits !== 'boolean') {
     warnings.push(`invalid commits "${cfg.commits}" — must be true or false; forcing true (the loop commits in its worktree)`);

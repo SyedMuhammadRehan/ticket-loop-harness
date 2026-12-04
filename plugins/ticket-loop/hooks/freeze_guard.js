@@ -18,7 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const policy = require('./guard_policy.js');
 const lib = require('./hook_lib.js');
-const { startVerdict } = require('./start_context.js');
+const { startVerdict, runContextVerdict } = require('./start_context.js');
 
 const LEDGER_TIMEOUT_MS = 15000;
 
@@ -123,6 +123,13 @@ function main() {
   const riskArmed = runActive && (config.riskPaths || []).length > 0;
   const worktrees = runActive && (riskArmed || typeof toolInput.command === 'string') ? worktreesOf(root) : [];
   const cleared = riskArmed ? clearances(runs, worktrees) : [];
+
+  if (runActive) {
+    const full = runContextVerdict(input, config, runs);
+    const handingOff =
+      typeof toolInput.command === 'string' && policy.isSanctioned(toolInput.command, { runActive, harnessDirs: harnessDirs(), cwd: input.cwd || process.cwd(), realpath });
+    if (full && !handingOff) deny(full);
+  }
 
   if (target) {
     const verdict = policy.pathVerdict(target, { runActive });

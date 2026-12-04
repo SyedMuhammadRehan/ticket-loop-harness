@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.59.0 — 2026-12-04
+
+- Past `maxRunContext` (default 250,000 tokens) a run's main session may not edit, run commands or dispatch until it hands off with `ledger.js pause`, which writes `resume.md` for the next session.
+
 ## 0.58.1 — 2026-12-04
 
 - A criterion whose command is the profile's whole suite or analyzer takes the suite run on the same files instead of running it again.

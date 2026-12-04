@@ -95,7 +95,7 @@ test('a missing ledger during an active run refuses the dispatch', () => {
     // under test never happens.
     const isolated = path.join(root, 'isolated-hooks');
     fs.mkdirSync(isolated, { recursive: true });
-    for (const f of ['dispatch_guard.js', 'hook_lib.js']) {
+    for (const f of ['dispatch_guard.js', 'hook_lib.js', 'start_context.js']) {
       fs.copyFileSync(path.join(HOOKS_DIR, f), path.join(isolated, f));
     }
     const emptyPluginRoot = path.join(root, 'no-scripts-here');
