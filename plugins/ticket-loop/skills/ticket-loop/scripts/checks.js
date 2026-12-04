@@ -45,6 +45,20 @@ function checkoutProblem(runDir, cwd) {
   return null;
 }
 
+const sameCommand = (a, b) => Boolean(a && b) && String(a).trim().replace(/\s+/g, ' ') === String(b).trim().replace(/\s+/g, ' ');
+
+// A criterion whose command is the profile's whole suite or analyzer is decided by the last
+// `suite` record, when that ran the same command on exactly these files.
+function suiteRunFor(runDir, command, cwd) {
+  const verify = readConfig(runDir).verify || {};
+  const part = sameCommand(command, verify.test) ? 'test' : sameCommand(command, verify.analyze) ? 'analyze' : null;
+  const suite = part && chain.last(runDir, 'suite');
+  const ran = suite && suite.payload[part];
+  if (!ran || !sameCommand(ran.command, command)) return null;
+  if (suite.payload.content !== contentOf(cwd, { untracked: commitsOff(runDir) })) return null;
+  return { ...ran, reusedSuiteSeq: suite.seq };
+}
+
 // Runs the criterion for `--by command` and refuses a claimed result its exit code contradicts.
 function commandResult(runDir, criterion, claimed, opts) {
   const refuse = (why) => {
@@ -66,7 +80,7 @@ function commandResult(runDir, criterion, claimed, opts) {
     timeoutMs = Number(opts.timeoutMs);
   }
   requireTrusted(runDir, 'check');
-  const ran = runCriterion(criterion.run, opts.cwd, timeoutMs);
+  const ran = suiteRunFor(runDir, criterion.run, opts.cwd) || runCriterion(criterion.run, opts.cwd, timeoutMs);
   if ((claimed === 'PASS') !== (ran.exitCode === 0)) {
     refuse(
       `"${ran.command}" ${ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`}, which is not a ${claimed}.\n` +
@@ -169,7 +183,9 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
   chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}) });
   const history = chain.ofKind(runDir, 'check').filter((r) => r.payload.id === criterion.id).map((r) => r.payload.result);
   console.log(
-    `ledger: check ${criterion.id} ${normalized}${ran ? ` ("${ran.command}" exited ${ran.exitCode} in ${ran.ms} ms)` : ''} — history: ${history.join(' → ')}`
+    `ledger: check ${criterion.id} ${normalized}${
+      ran ? ` ("${ran.command}" exited ${ran.exitCode}${ran.reusedSuiteSeq ? `, taken from the whole-suite run at seq ${ran.reusedSuiteSeq} on these files` : ` in ${ran.ms} ms`})` : ''
+    } — history: ${history.join(' → ')}`
   );
 }
 

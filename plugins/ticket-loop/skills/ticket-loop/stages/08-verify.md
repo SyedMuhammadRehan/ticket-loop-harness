@@ -16,6 +16,10 @@ the change touched; `ledger.js verify` marks a pass the tip has moved past `"atH
 and the run does not pass while one is. With `commits: false` there is no commit: the "tip" is
 the worktree's files, new ones included, so check after the last edit, and again after any later one.
 
+Run `suite` (steps 1–2) before checking a criterion whose `run:` is the profile's `verify.test`
+or `verify.analyze`: `check --by command` then takes that suite run when it saw the same files,
+and runs nothing a second time. On a large suite that halves the time and the memory.
+
 1–2. Commit, then `node <SKILL_DIR>/scripts/ledger.js suite <runDir> --cwd <wt>`: the ledger runs
    the whole `{verify.test}` and `{verify.analyze}` and compares them with the Stage 0 baseline.
    `clean` on both is the only pass. `regression` (green on the base, red now) and `new-issues`
