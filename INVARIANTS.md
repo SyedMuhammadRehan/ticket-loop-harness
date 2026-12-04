@@ -500,3 +500,11 @@ uphold" and must stay there rather than migrating into this table:
 | 337 | With commits on, uncommitted work still does not count | `run_core.js` → `commitsOff` | `no_commit.test.js` :: `with commits on, the default, uncommitted work still does not count` | The default must stay bound to what a merge of the branch would ship |
 | 338 | `ledger.js patch` writes the whole change against the base without staging anything | `checks.js` → `cmdPatch` | `no_commit.test.js` :: `ledger patch writes the whole change against the base, new and deleted files included, without staging` | The person who commits needs the exact change the checks saw |
 | 339 | `commits` must be true or false | `load_config.js` → `resolve` | `no_commit.test.js` :: `commits must be true or false, and anything else falls back to committing with a warning` | A typo must not switch off commit binding |
+
+## One run of the whole suite
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 340 | A criterion that is the profile's suite or analyzer takes the suite run on the same files and runs nothing again | `checks.js` → `suiteRunFor` | `suite_reuse.test.js` :: `a criterion that is the whole suite takes the suite run on the same files, and runs nothing again` | A Flutter run ran its whole suite twice, and the machine stopped it twice for memory |
+| 341 | After a change to the files, such a criterion runs its own command | `checks.js` → `suiteRunFor` | `suite_reuse.test.js` :: `after a change to the files, the criterion runs its command itself` | A pass from older files would vouch for the new ones |
+| 342 | A red suite run decides the criterion as a failure | `checks.js` → `commandResult` | `suite_reuse.test.js` :: `a red suite run decides the criterion as a failure, so a claimed pass is refused` | Reuse must not turn a red suite into a pass |

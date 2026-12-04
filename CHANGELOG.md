@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.58.1 — 2026-12-04
+
+- A criterion whose command is the profile's whole suite or analyzer takes the suite run on the same files instead of running it again.
+
 ## 0.58.0 — 2026-12-03
 
 - With `commits: false` in the profile the loop never commits: checks are held against the worktree's files, new ones included, and `ledger.js patch` writes the change for the person to apply.
