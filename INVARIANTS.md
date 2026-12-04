@@ -508,3 +508,14 @@ uphold" and must stay there rather than migrating into this table:
 | 340 | A criterion that is the profile's suite or analyzer takes the suite run on the same files and runs nothing again | `checks.js` → `suiteRunFor` | `suite_reuse.test.js` :: `a criterion that is the whole suite takes the suite run on the same files, and runs nothing again` | A Flutter run ran its whole suite twice, and the machine stopped it twice for memory |
 | 341 | After a change to the files, such a criterion runs its own command | `checks.js` → `suiteRunFor` | `suite_reuse.test.js` :: `after a change to the files, the criterion runs its command itself` | A pass from older files would vouch for the new ones |
 | 342 | A red suite run decides the criterion as a failure | `checks.js` → `commandResult` | `suite_reuse.test.js` :: `a red suite run decides the criterion as a failure, so a claimed pass is refused` | Reuse must not turn a red suite into a pass |
+
+## A long session hands off
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 343 | Past maxRunContext the run's main session may not edit or run commands | `freeze_guard.js` → `main` | `run_context.test.js` :: `past maxRunContext the main session may not edit, run commands or dispatch, and is told to pause` | CON-1454 ran 251 calls at 365,000 tokens each in one session, 92 million in all |
+| 344 | Past maxRunContext the run's main session may not dispatch, and the refused dispatch is not counted | `dispatch_guard.js` → `main` | `run_context.test.js` :: `past maxRunContext the main session may not edit, run commands or dispatch, and is told to pause` | A dispatch from a full session sends its brief from the most expensive context |
+| 345 | The limit is read from the main session's last call, never a subagent's, and an unreadable log refuses nothing | `start_context.js` → `runContextVerdict` | `run_context.test.js` :: `under the limit, in a subagent, with no run, or with the check off, nothing is refused` | A subagent's context is its own, and a cost check must not wedge a session |
+| 346 | Past the limit, harness calls still run, so the run can be handed off | `freeze_guard.js` → `main` | `run_context.test.js` :: `past the limit, the harness commands that hand the run off still run` | A refusal that also refused the hand-off would strand the run |
+| 347 | `ledger.js pause` writes where the run stands, its decisions, the last findings and the note, and seals the file | `ledger.js` → `cmdPause` | `run_context.test.js` :: `ledger pause writes where the run stands and what is in flight, and seals it` | The next session starts from this file instead of the old history |
+| 348 | maxRunContext must be a whole number of zero or more | `load_config.js` → `resolve` | `run_context.test.js` :: `maxRunContext must be a whole number of zero or more` | A typo must not switch the limit off |

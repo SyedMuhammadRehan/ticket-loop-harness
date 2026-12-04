@@ -7,6 +7,7 @@
 // This is a cost check, not a safety gate: an unreadable log, an unknown size or a malformed
 // payload lets the run start.
 const fs = require('fs');
+const path = require('path');
 
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
@@ -73,4 +74,26 @@ function startVerdict(command, transcriptPath, config) {
   );
 }
 
-module.exports = { startVerdict, currentContext, DEFAULT_LIMIT };
+const DEFAULT_RUN_LIMIT = 250000;
+
+// The refusal for a main-session call once the open run's session is past maxRunContext, or null.
+// A subagent's call is never refused here: its context is its own.
+function runContextVerdict(input, config, runDirs) {
+  if (!input || input.agent_id || input.agentId) return null;
+  const v = config && config.maxRunContext;
+  const limit = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_RUN_LIMIT;
+  if (limit === 0) return null;
+  const context = currentContext(input.transcript_path);
+  if (context === null || context <= limit) return null;
+  const runDir = (runDirs || [])[0] || '<runDir>';
+  const ticket = path.basename(runDir);
+  return (
+    `this session carries ${context.toLocaleString('en-US')} tokens, over the ${limit.toLocaleString('en-US')} a run's ` +
+    `session may reach (maxRunContext in the profile); every further call re-sends all of it.\n` +
+    `  Hand the run off: node <scripts>/ledger.js pause ${runDir} --note "<what is in flight and what comes next>"\n` +
+    `  Then tell the person to start a new session and run /ticket-loop ${ticket} there, choosing RESUME.\n` +
+    `  The new session reads ${path.join(runDir, 'resume.md')} first; the run's state is in its files, so nothing is lost.`
+  );
+}
+
+module.exports = { startVerdict, runContextVerdict, currentContext, DEFAULT_LIMIT, DEFAULT_RUN_LIMIT };

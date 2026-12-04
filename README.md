@@ -603,6 +603,12 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   and a file that was hand-edited since its seal, and records a receipt over the new content.
   `verify` accepts the file at that content; any other change to it stays TAMPERED, and `revise`
   refuses the file outright.
+- **A long session hands off** — every call re-sends the session's whole history, so a run's cost
+  grows with the square of its length. Once the main session's context passes `maxRunContext`
+  (default 250,000 tokens) the hooks refuse its edits, commands and dispatches; only harness calls
+  run. `ledger.js pause <runDir> --note "…"` writes `resume.md` (where the run stands, decisions,
+  the last findings, what was in flight) and a new session resumes the run from it. Subagents are
+  never refused: their context is their own.
 - **When the person commits, not the loop** — with `"commits": false` in the profile the loop
   never runs `git commit`. Every check is held against the worktree's files, new ones included,
   so the run can pass with nothing committed, and an edit after a check makes it stale exactly as
@@ -934,6 +940,10 @@ breaches, and that is judgement.
 - **Whether the decisions list is complete.** The ledger proves each recorded decision was
   sealed before the judge read it, not that every choice made it in. A list of `none` on a
   change full of defaults is something the judge is told to catch and a reviewer should check.
+- **What the hand-off note says.** `ledger.js pause` writes the run's state from its records,
+  but "what was in flight" is the orchestrator's own note. A vague note costs the new session a
+  re-read, not a wrong result: every check still runs against the files. Reads stay allowed past
+  the limit, so a session can keep reading; it cannot change anything.
 - **Who answered.** `ledger.js decision --by-person "<who>"` records a person's answer after the
   judge has passed the run. The name is the orchestrator's word; nothing checks that the person
   said it. Read those lines in the report as you would a note someone took for you.

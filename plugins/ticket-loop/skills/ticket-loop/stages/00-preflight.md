@@ -34,7 +34,7 @@ validator refuses one that drops any. The judge reviews the follow-up's diff fro
    criteria are SKIPPED with that reason.
 4. Worktree (skip under `--dry-run`). If `git worktree list` shows `<wt>` or
    `git branch --list ticket/<TICKET>` is non-empty, ASK once: RESUME (keep everything, skip
-   `init`; `ledger.js next` says where the run stands) or CLEAN RESTART (`git worktree remove <wt>`,
+   `init`; read `<runDir>/resume.md` if any, then `ledger.js next`) or CLEAN RESTART (`git worktree remove <wt>`,
    `node <SKILL_DIR>/scripts/ledger.js archive <runDir>`, `git branch -D ticket/<TICKET>`,
    then `init --restart` in step 5). Never auto-delete; if `worktree remove` refuses, show
    the dirty files and let the human decide. Then `git worktree add <wt> -b ticket/<TICKET> <baseRef>`

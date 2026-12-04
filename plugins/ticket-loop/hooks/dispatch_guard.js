@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const lib = require('./hook_lib.js');
+const { runContextVerdict } = require('./start_context.js');
 
 const { activeRuns, findLedger } = lib;
 const LEDGER_TIMEOUT_MS = 15000;
@@ -268,6 +269,11 @@ async function main() {
     process.exit(2);
   }
   const { config } = lib.loadConfig(root);
+  const full = runContextVerdict(input, config, [runDir]);
+  if (full) {
+    console.error(`BLOCKED: ${full}\n  This dispatch was not counted.`);
+    process.exit(2);
+  }
   const { status, error: statusError } = lib.runStatus(ledger, runDir, root, LEDGER_TIMEOUT_MS);
   // The QA cap is read from the status alone; `ledger dispatch` still counts every other agent.
   if (!status && isJudge(toolInput)) {

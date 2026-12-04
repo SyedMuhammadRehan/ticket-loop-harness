@@ -495,6 +495,50 @@ function cmdNext(runDir, asJson) {
   process.stdout.write(asJson ? JSON.stringify(state, null, 2) + '\n' : next.render(state));
 }
 
+// Hands an open run to a new session: where it stands, what the build decided, what the last judge
+// found, and what was in flight, in one file the next session reads first.
+function cmdPause(runDir, note) {
+  requireChain(runDir);
+  requireOpen(runDir, 'pause');
+  const said = String(note || '').trim();
+  if (!said) {
+    console.error('ledger pause: say what is in flight and what comes next, with --note "<text>"; the next session starts from it.');
+    process.exit(1);
+  }
+  const next = require('./next.js');
+  const state = next.nextStep(runDir, { isClosed, counters, completeness, readConfig });
+  const ticket = path.basename(path.resolve(runDir));
+  const decisionsFile = path.join(runDir, 'decisions.md');
+  const verdict = chain.last(runDir, 'verdict');
+  const findings = ((verdict && verdict.payload.findings) || []).map((f) => `- [${f.severity}] ${f.anchor} — ${f.text} (${f.origin})`);
+  const text = [
+    `# Resume ${ticket}`,
+    '',
+    `Paused ${new Date().toISOString()}. Start a new session, run /ticket-loop ${ticket}, choose RESUME, and read this first.`,
+    '',
+    '## In flight',
+    '',
+    said,
+    '',
+    '## Where the run stands',
+    '',
+    next.render(state).trimEnd(),
+    '',
+    '## Decisions so far',
+    '',
+    fs.existsSync(decisionsFile) ? fs.readFileSync(decisionsFile, 'utf8').replace(/^# Decisions\s*/, '').trimEnd() || '- none' : '- none recorded yet',
+    '',
+    `## Last verdict${verdict ? ` (${verdict.payload.verdict}, seq ${verdict.seq})` : ''}`,
+    '',
+    findings.length ? findings.join('\n') : '- none',
+    '',
+  ].join('\n');
+  const file = path.join(runDir, 'resume.md');
+  fs.writeFileSync(file, text);
+  const rec = chain.append(runDir, 'pause', { file: file.replace(/\\/g, '/'), sha256: chain.sha256File(file), note: said });
+  console.log(`ledger: run paused at seq ${rec.seq}; ${file} written. Tell the person: start a new session and run /ticket-loop ${ticket}, choosing RESUME.`);
+}
+
 function cmdSlice(runDir, id, globs) {
   requireChain(runDir);
   requireOpen(runDir, 'slice');
@@ -558,6 +602,7 @@ function main() {
   const inputs = takeFlag(argv, '--inputs');
   const findingArgs = takeFlag(argv, '--finding');
   const byPerson = takeFlag(argv, '--by-person')[0];
+  const pauseNote = takeFlag(argv, '--note')[0];
   const revisionReason = takeFlag(argv, '--reason')[0];
   const tokens = takeFlag(argv, '--tokens')[0];
   const qaRounds = takeFlag(argv, '--qa-rounds')[0];
@@ -620,6 +665,7 @@ function main() {
         '       ledger.js verdict <runDir> <verdict> [--inputs <file>]... [--finding "[BLOCK|COMMENT] <file:line|C<n>> — <text>"]...\n' +
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
+        '       ledger.js pause <runDir> --note "<what is in flight>"  (hand the run to a new session; writes resume.md)\n' +
         '       ledger.js patch <runDir> --out <file>  (the change, base to the worktree, for a person to apply and commit)\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
         '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
@@ -694,6 +740,8 @@ function main() {
       return cmdVerify(runDir);
     case 'export':
       return cmdExport(runDir, outFile, worktree);
+    case 'pause':
+      return cmdPause(runDir, pauseNote);
     case 'patch':
       return cmdPatch(runDir, outFile);
     default:
