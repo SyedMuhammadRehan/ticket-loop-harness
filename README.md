@@ -605,10 +605,15 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   refuses the file outright.
 - **A long session hands off** — every call re-sends the session's whole history, so a run's cost
   grows with the square of its length. Once the main session's context passes `maxRunContext`
-  (default 250,000 tokens) the hooks refuse its edits, commands and dispatches; only harness calls
-  run. `ledger.js pause <runDir> --note "…"` writes `resume.md` (where the run stands, decisions,
-  the last findings, what was in flight) and a new session resumes the run from it. Subagents are
-  never refused: their context is their own.
+  (default 250,000 tokens) the hooks refuse its edits, commands and dispatches and tell Claude to
+  ask the person which they want; only harness calls run. To hand off, `ledger.js pause <runDir>
+  --note "…"` writes `resume.md` (where the run stands, decisions, the last findings, what was in
+  flight) and a new session resumes the run from it. To keep going, `ledger.js keep-context
+  <runDir> --reason "<their answer>"` seals the answer and raises this run's limit by 100,000
+  tokens; past that the person is asked again. The session is told once at 80% of the limit.
+  Subagents are never refused: their context is their own. Claude Code's read-only `web-fetch`
+  and `Explore` agents still dispatch past the limit, unless the project or user defines an
+  agent under that name.
 - **When the person commits, not the loop** — with `"commits": false` in the profile the loop
   never runs `git commit`. Every check is held against the worktree's files, new ones included,
   so the run can pass with nothing committed, and an edit after a check makes it stale exactly as
@@ -944,6 +949,11 @@ breaches, and that is judgement.
   but "what was in flight" is the orchestrator's own note. A vague note costs the new session a
   re-read, not a wrong result: every check still runs against the files. Reads stay allowed past
   the limit, so a session can keep reading; it cannot change anything.
+- **Who chose to keep the context.** `ledger.js keep-context --reason` records what the
+  orchestrator says the person answered; nothing checks that the person said it. It is a cost
+  check, so the worst case is a dearer run, never an unchecked one. The helper exemption reads
+  agent definitions in the project's and the user's `.claude/agents`; an agent passed on the
+  command line or by an SDK under the name `web-fetch` or `Explore` is not seen.
 - **Who answered.** `ledger.js decision --by-person "<who>"` records a person's answer after the
   judge has passed the run. The name is the orchestrator's word; nothing checks that the person
   said it. Read those lines in the report as you would a note someone took for you.

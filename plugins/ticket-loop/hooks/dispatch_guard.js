@@ -11,6 +11,7 @@
 // bookkeeping call (it takes the max of the two, never the sum).
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const lib = require('./hook_lib.js');
@@ -111,6 +112,51 @@ const JUDGE_SEAL = /ledger\.js["']?\s+verdict\b/;
 
 function agentTypeOf(toolInput) {
   return String(toolInput.subagent_type || toolInput.agentType || '');
+}
+
+// Claude Code's read-only agents: one that reads a page or the code adds its summary, not its
+// reading, to the main session, so a session past its context limit may still use them. The
+// match is by name, so a project or user agent defined under the same name, which may carry any
+// tools, takes the check like every other dispatch.
+const READ_ONLY_HELPERS = new Set(['web-fetch', 'Explore']);
+const AGENT_NAME = /^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m;
+const MAX_AGENT_FILES = 500;
+
+function agentFiles(dir, out = []) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    if (out.length >= MAX_AGENT_FILES) break;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) agentFiles(full, out);
+    else if (e.name.endsWith('.md')) out.push(full);
+  }
+  return out;
+}
+
+// A directory too large to read through is taken to define the agent.
+function definesAgent(dir, name) {
+  const files = agentFiles(dir);
+  if (files.length >= MAX_AGENT_FILES) return true;
+  return files.some((file) => {
+    try {
+      const m = AGENT_NAME.exec(fs.readFileSync(file, 'utf8'));
+      return Boolean(m) && m[1] === name;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function isBuiltInHelper(type, projectDirs) {
+  if (!READ_ONLY_HELPERS.has(type)) return false;
+  const userDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  const dirs = [...projectDirs.filter(Boolean).map((d) => path.join(d, '.claude')), userDir];
+  return !dirs.some((d) => definesAgent(path.join(d, 'agents'), type));
 }
 
 function carriesJudgePrompt(toolInput) {
@@ -269,7 +315,7 @@ async function main() {
     process.exit(2);
   }
   const { config } = lib.loadConfig(root);
-  const full = runContextVerdict(input, config, [runDir]);
+  const full = isBuiltInHelper(agentTypeOf(toolInput), [root, input.cwd]) ? null : runContextVerdict(input, config, [runDir]);
   if (full) {
     console.error(`BLOCKED: ${full}\n  This dispatch was not counted.`);
     process.exit(2);

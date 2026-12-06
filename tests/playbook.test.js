@@ -42,8 +42,8 @@ test('each stage file is one whole-numbered stage, in the order a run executes t
 
 test('every ledger.js subcommand the playbook names exists', () => {
   const ledger = fs.readFileSync(path.join(SCRIPTS_DIR, 'ledger.js'), 'utf8');
-  const implemented = new Set([...ledger.matchAll(/case '([a-z]+)':/g)].map((m) => m[1]));
-  const named = new Set([...playbook().matchAll(/ledger\.js ([a-z]+)\b/g)].map((m) => m[1]));
+  const implemented = new Set([...ledger.matchAll(/case '([a-z][a-z-]*)':/g)].map((m) => m[1]));
+  const named = new Set([...playbook().matchAll(/ledger\.js ([a-z][a-z-]*[a-z])\b/g)].map((m) => m[1]));
   assert.ok(named.size >= 10, `only ${named.size} ledger subcommands named; the playbook lost its receipts`);
   for (const cmd of named) {
     assert.ok(implemented.has(cmd), `the playbook runs "ledger.js ${cmd}", which ledger.js does not implement`);

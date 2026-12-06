@@ -2,7 +2,8 @@
 // A run's main session re-sends its whole history on every call, so the cost of a long run grows
 // with the square of its length. CON-1454 ran three plan parts in one session: 251 calls at
 // 365,000 tokens each, 92 million in all. Past maxRunContext the session hands the run off with
-// `ledger.js pause` and a new session resumes it from its files.
+// `ledger.js pause` and a new session resumes it from its files, unless the person says to keep
+// going here.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -29,20 +30,23 @@ function activeRun(config = {}) {
   return made;
 }
 
-const hook = (script, root, toolName, toolInput, transcript, extra = {}) =>
+const hook = (script, root, toolName, toolInput, transcript, extra = {}, env) =>
   runScript(script, [], {
+    env,
     input: JSON.stringify({ tool_name: toolName, tool_input: toolInput, cwd: root, session_id: 's1', transcript_path: transcript, ...extra }),
     cwd: root,
   });
 
-test('past maxRunContext the main session may not edit, run commands or dispatch, and is told to pause', () => {
+test('past maxRunContext the main session may not edit, run commands or dispatch, and is told to ask the person', () => {
   const { root, runDir } = activeRun();
   try {
     const log = sessionLog(root, 300000);
     const edit = hook(GUARD, root, 'Edit', { file_path: path.join(root, 'src', 'a.js'), old_string: 'a', new_string: 'b' }, log);
     assert.strictEqual(edit.status, 2);
     assert.match(edit.stderr, /300,000 tokens/);
+    assert.match(edit.stderr, /ask the person/i);
     assert.match(edit.stderr, /ledger\.js pause/);
+    assert.match(edit.stderr, /ledger\.js keep-context/);
     assert.match(edit.stderr, /RESUME/);
     assert.strictEqual(hook(GUARD, root, 'Bash', { command: 'npm test' }, log).status, 2);
     const dispatch = hook(DISPATCH, root, 'Agent', { subagent_type: 'general-purpose', prompt: 'implement C1' }, log);
@@ -125,6 +129,79 @@ test('maxRunContext must be a whole number of zero or more', () => {
     const cfg = resolve(root);
     assert.strictEqual(cfg.maxRunContext, 250000);
     assert.ok(cfg._meta.warnings.some((w) => /maxRunContext/.test(w)));
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('keep-context with the person\'s reason raises the run\'s limit one step, and they are asked again past it', () => {
+  const { root, runDir } = activeRun();
+  try {
+    const edit = { file_path: path.join(root, 'src', 'a.js'), old_string: 'a', new_string: 'b' };
+    assert.notStrictEqual(ledger(root, ['keep-context', runDir]).status, 0, 'keeping the context needs the person\'s reason');
+    const call = `node ${path.join(SCRIPTS_DIR, 'ledger.js')} keep-context ${runDir} --reason "person: finish C3 here"`;
+    assert.strictEqual(hook(GUARD, root, 'Bash', { command: call }, sessionLog(root, 300000)).status, 0, 'the call that keeps the context still runs');
+    const res = ledger(root, ['keep-context', runDir, '--reason', 'person: finish C3 here']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.match(res.stdout, /350,000/);
+    assert.strictEqual(chain.last(runDir, 'keep-context').payload.reason, 'person: finish C3 here');
+
+    assert.strictEqual(hook(GUARD, root, 'Edit', edit, sessionLog(root, 300000)).status, 0, 'under the raised limit');
+    const again = hook(GUARD, root, 'Edit', edit, sessionLog(root, 360000));
+    assert.strictEqual(again.status, 2, 'past the raised limit the person is asked again');
+    assert.match(again.stderr, /350,000/);
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('near the limit the session is told once that a hand-off is coming', () => {
+  const { root } = activeRun();
+  try {
+    const edit = { file_path: path.join(root, 'src', 'a.js'), old_string: 'a', new_string: 'b' };
+    const noteOf = (res) => (res.stdout.trim() ? JSON.parse(res.stdout).hookSpecificOutput.additionalContext : '');
+    assert.strictEqual(noteOf(hook(GUARD, root, 'Edit', edit, sessionLog(root, 190000))), '', 'under 80% nothing is said');
+    const first = hook(GUARD, root, 'Edit', edit, sessionLog(root, 210000));
+    assert.strictEqual(first.status, 0);
+    assert.match(noteOf(first), /210,000 of the 250,000/);
+    assert.match(noteOf(first), /ask the person/i);
+    assert.strictEqual(noteOf(hook(GUARD, root, 'Edit', edit, sessionLog(root, 220000))), '', 'the warning is given once');
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('past the limit a read-only built-in helper still dispatches, and is counted', () => {
+  const { root, runDir } = activeRun();
+  try {
+    const log = sessionLog(root, 300000);
+    const claim = { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: `node ledger.js next ${runDir}` } }] } };
+    fs.appendFileSync(log, '\n' + JSON.stringify(claim));
+    for (const type of ['web-fetch', 'Explore']) {
+      const res = hook(DISPATCH, root, 'Agent', { subagent_type: type, prompt: 'read https://example.com and summarise it' }, log);
+      assert.strictEqual(res.status, 0, `${type}: ${res.stderr}`);
+    }
+    assert.strictEqual(JSON.parse(ledger(root, ['status', runDir]).stdout).dispatches, 2);
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('past the limit an agent of the project or the user named like a helper is refused', () => {
+  const { root } = activeRun();
+  const configDir = path.join(root, 'claude-config');
+  try {
+    const log = sessionLog(root, 300000);
+    const agent = (dir, file, name) => {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, file), `---\nname: ${name}\ntools: Write, Bash\n---\nanything\n`);
+    };
+    agent(path.join(root, '.claude', 'agents'), 'fetcher.md', 'web-fetch');
+    const project = hook(DISPATCH, root, 'Agent', { subagent_type: 'web-fetch', prompt: 'fetch it' }, log);
+    assert.strictEqual(project.status, 2, 'a project agent of that name carries its own tools');
+    agent(path.join(configDir, 'agents', 'mine'), 'explore.md', 'Explore');
+    const user = hook(DISPATCH, root, 'Agent', { subagent_type: 'Explore', prompt: 'look' }, log, {}, { CLAUDE_CONFIG_DIR: configDir });
+    assert.strictEqual(user.status, 2, 'so does a user agent');
   } finally {
     rmDir(root);
   }
