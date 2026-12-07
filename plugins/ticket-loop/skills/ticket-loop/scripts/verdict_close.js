@@ -7,6 +7,7 @@ const { closedPath, sealedFile, requireChain, requireOpen, samePath, caps, runWo
 const { judgeFindings } = require('./findings.js');
 const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
+const { boundsProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
 
 const VERDICTS = ['BLOCK', 'APPROVE_WITH_COMMENTS', 'APPROVE'];
 // The judge's subagent type, as the dispatch hook records it at the head of the label.
@@ -137,6 +138,18 @@ function cmdClose(runDir) {
         `  Write report.md, then "ledger.js gate ${runDir} report --evidence ${path.join(runDir, 'report.md')}", ` +
         `then close.\n` +
         `  If this run is being abandoned rather than reported, use "ledger.js archive ${runDir}" instead.`
+    );
+    process.exit(3);
+  }
+  const outgrown = boundsProblem(runDir);
+  if (outgrown) {
+    console.error(`ledger close: refusing to close ${runDir} — ${outgrown}`);
+    process.exit(3);
+  }
+  if (escalatedAfterVerdict(runDir)) {
+    console.error(
+      `ledger close: refusing to close ${runDir} — the run was escalated after its last verdict, so no judge has ruled on it as a full run.\n` +
+        `  Check again and dispatch the judge (Stage 9), then report and close.`
     );
     process.exit(3);
   }

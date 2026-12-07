@@ -74,6 +74,8 @@ const DEFAULTS = {
   // false: the person commits by hand. The loop never commits, and checks are held against the
   // worktree's files, new ones included, instead of the ticket branch's tip.
   commits: true,
+  // What a run on the quick path may change before it must be escalated; false = no quick path.
+  quick: { maxFiles: 6, maxLines: 200 },
 };
 
 const VALID_DESIGN_SOURCES = ['none', 'figma', 'openapi'];
@@ -264,6 +266,14 @@ function resolve(start = process.cwd()) {
   if (!Number.isInteger(cfg.maxRunContext) || cfg.maxRunContext < 0) {
     warnings.push(`invalid maxRunContext "${cfg.maxRunContext}" — must be an integer >= 0; forcing ${DEFAULTS.maxRunContext}`);
     cfg.maxRunContext = DEFAULTS.maxRunContext;
+  }
+  if (cfg.quick !== false) {
+    if (!cfg.quick || typeof cfg.quick !== 'object' || Array.isArray(cfg.quick)) cfg.quick = { ...DEFAULTS.quick };
+    for (const key of ['maxFiles', 'maxLines']) {
+      if (Number.isInteger(cfg.quick[key]) && cfg.quick[key] >= 1) continue;
+      warnings.push(`invalid quick.${key} "${cfg.quick[key]}" — must be a whole number of one or more; forcing ${DEFAULTS.quick[key]}`);
+      cfg.quick[key] = DEFAULTS.quick[key];
+    }
   }
   if (typeof cfg.commits !== 'boolean') {
     warnings.push(`invalid commits "${cfg.commits}" — must be true or false; forcing true (the loop commits in its worktree)`);
