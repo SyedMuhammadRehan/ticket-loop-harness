@@ -6,8 +6,19 @@
 //
 // This is a cost check, not a safety gate: an unreadable log, an unknown size or a malformed
 // payload lets the run start.
+const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+// A hand-copied hook set without the scripts has no keep-context records: the base limit holds.
+let runContext = null;
+try {
+  runContext = require(path.join(__dirname, '..', 'skills', 'ticket-loop', 'scripts', 'run_context.js'));
+} catch {
+  runContext = null;
+}
+const DEFAULT_RUN_LIMIT = runContext ? runContext.DEFAULT_RUN_LIMIT : 250000;
+const STEP = runContext ? runContext.RUN_CONTEXT_STEP : 0;
 
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
@@ -74,26 +85,61 @@ function startVerdict(command, transcriptPath, config) {
   );
 }
 
-const DEFAULT_RUN_LIMIT = 250000;
+const WARN_AT = 0.8;
 
-// The refusal for a main-session call once the open run's session is past maxRunContext, or null.
-// A subagent's call is never refused here: its context is its own.
-function runContextVerdict(input, config, runDirs) {
-  if (!input || input.agent_id || input.agentId) return null;
-  const v = config && config.maxRunContext;
-  const limit = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_RUN_LIMIT;
-  if (limit === 0) return null;
-  const context = currentContext(input.transcript_path);
-  if (context === null || context <= limit) return null;
-  const runDir = (runDirs || [])[0] || '<runDir>';
+function runLimitOf(config, runDir) {
+  return runContext ? runContext.runLimit(config, runDir) : DEFAULT_RUN_LIMIT;
+}
+
+function choice(runDir) {
   const ticket = path.basename(runDir);
   return (
-    `this session carries ${context.toLocaleString('en-US')} tokens, over the ${limit.toLocaleString('en-US')} a run's ` +
-    `session may reach (maxRunContext in the profile); every further call re-sends all of it.\n` +
-    `  Hand the run off: node <scripts>/ledger.js pause ${runDir} --note "<what is in flight and what comes next>"\n` +
-    `  Then tell the person to start a new session and run /ticket-loop ${ticket} there, choosing RESUME.\n` +
-    `  The new session reads ${path.join(runDir, 'resume.md')} first; the run's state is in its files, so nothing is lost.`
+    `  Ask the person which they want, and wait for the answer; do not choose for them:\n` +
+    `    hand off (cheaper): node <scripts>/ledger.js pause ${runDir} --note "<what is in flight and what comes next>"\n` +
+    `      then they start a new session and run /ticket-loop ${ticket} there, choosing RESUME; it reads ${path.join(runDir, 'resume.md')} first.\n` +
+    `    keep going here: node <scripts>/ledger.js keep-context ${runDir} --reason "<what the person said>"\n` +
+    `      which raises this run's limit by ${STEP.toLocaleString('en-US')} tokens; past that they are asked again.\n` +
+    `  "maxRunContext": 0 in the profile, set by the person, turns the check off.`
   );
 }
 
-module.exports = { startVerdict, runContextVerdict, currentContext, DEFAULT_LIMIT, DEFAULT_RUN_LIMIT };
+// The refusal for a main-session call once the open run's session is past its limit, or null.
+// A subagent's call is never refused here: its context is its own.
+function runContextVerdict(input, config, runDirs) {
+  if (!input || input.agent_id || input.agentId) return null;
+  const runDir = (runDirs || [])[0] || '<runDir>';
+  const limit = runLimitOf(config, runDir);
+  if (limit === 0) return null;
+  const context = currentContext(input.transcript_path);
+  if (context === null || context <= limit) return null;
+  return (
+    `this session carries ${context.toLocaleString('en-US')} tokens, over the ${limit.toLocaleString('en-US')} this run's ` +
+    `session may reach (maxRunContext in the profile); every further call re-sends all of it.\n` +
+    choice(runDir)
+  );
+}
+
+// The note for a main session nearing its limit, given once per session, run and limit; a marker
+// that cannot be written suppresses the note rather than repeat it on every call.
+function runContextWarning(input, config, runDirs) {
+  if (!input || input.agent_id || input.agentId) return null;
+  const runDir = (runDirs || [])[0];
+  if (!runDir) return null;
+  const limit = runLimitOf(config, runDir);
+  if (limit === 0) return null;
+  const context = currentContext(input.transcript_path);
+  if (context === null || context < limit * WARN_AT || context > limit) return null;
+  const key = crypto.createHash('sha256').update([input.session_id, path.resolve(runDir), limit].join('\0')).digest('hex').slice(0, 24);
+  try {
+    fs.writeFileSync(path.join(os.tmpdir(), `ticket-loop-context-${key}`), '', { flag: 'wx' });
+  } catch {
+    return null;
+  }
+  return (
+    `ticket-loop: this session carries ${context.toLocaleString('en-US')} of the ${limit.toLocaleString('en-US')} tokens this run's session may reach; ` +
+    `past it the hooks stop the session. At the next natural break, ask the person: hand off to a new session ` +
+    `(ledger.js pause, then /ticket-loop ${path.basename(runDir)} and RESUME), or keep going here (ledger.js keep-context).`
+  );
+}
+
+module.exports = { startVerdict, runContextVerdict, runContextWarning, currentContext, DEFAULT_LIMIT, DEFAULT_RUN_LIMIT };

@@ -57,6 +57,7 @@ const { VERDICTS, cmdVerdict, cmdClose, cmdArchive } = require('./verdict_close.
 const { cmdDecision } = require('./decisions.js');
 const { cmdRed, cmdCheck, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
+const { cmdKeepContext } = require('./run_context.js');
 const {
   PASSING_VERDICTS,
   STAGE_PROOF,
@@ -666,6 +667,7 @@ function main() {
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
         '       ledger.js pause <runDir> --note "<what is in flight>"  (hand the run to a new session; writes resume.md)\n' +
+        '       ledger.js keep-context <runDir> --reason "<what the person said>"  (the person chose to keep this session past its limit)\n' +
         '       ledger.js patch <runDir> --out <file>  (the change, base to the worktree, for a person to apply and commit)\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
         '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
@@ -742,6 +744,8 @@ function main() {
       return cmdExport(runDir, outFile, worktree);
     case 'pause':
       return cmdPause(runDir, pauseNote);
+    case 'keep-context':
+      return cmdKeepContext(runDir, revisionReason);
     case 'patch':
       return cmdPatch(runDir, outFile);
     default:

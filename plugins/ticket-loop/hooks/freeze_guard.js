@@ -18,7 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const policy = require('./guard_policy.js');
 const lib = require('./hook_lib.js');
-const { startVerdict, runContextVerdict } = require('./start_context.js');
+const { startVerdict, runContextVerdict, runContextWarning } = require('./start_context.js');
 
 const LEDGER_TIMEOUT_MS = 15000;
 
@@ -175,6 +175,8 @@ function main() {
     if (tooFull) deny(tooFull);
   }
 
+  const nearLimit = runActive ? runContextWarning(input, config, runs) : null;
+  if (nearLimit) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: nearLimit } }) + '\n');
   process.exit(0);
 }
 
