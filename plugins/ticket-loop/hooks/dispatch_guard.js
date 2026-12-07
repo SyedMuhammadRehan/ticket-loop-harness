@@ -196,9 +196,12 @@ function sessionTouchedRun(transcriptPath, runDir) {
     return null;
   }
   const ticket = path.basename(path.resolve(runDir)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const call = new RegExp(`ledger\\.js[^\\n]*?ticket-runs[\\\\/]+${ticket}(?![A-Za-z0-9_.-])`, 'i');
+  const call = new RegExp(
+    `(?:ledger|quick)\\.js[^\\n]*?ticket-runs[\\\\/]+${ticket}(?![A-Za-z0-9_.-])|quick\\.js["']?\\s+begin\\s+["']?${ticket}(?![A-Za-z0-9_.-])`,
+    'i'
+  );
   return text.split('\n').some((line) => {
-    if (!line.includes('ledger.js') || !line.includes('"tool_use"')) return false;
+    if (!(line.includes('ledger.js') || line.includes('quick.js')) || !line.includes('"tool_use"')) return false;
     let entry;
     try {
       entry = JSON.parse(line);
