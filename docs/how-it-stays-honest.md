@@ -94,7 +94,10 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   worktree's tracked files as the command saw them. `ledger.js verify` compares it with the tip
   of `ticket/<TICKET>` and marks a pass the tip has moved past `"atHead": false`; a run with one
   does not pass, so `publish.js` and the signed bundle refuse it. A squash or an empty commit
-  keeps the pass, because the files are the same. Passes by a person or by observation, and
+  keeps the pass, because the files are the same. One file is left out of both sides of the
+  comparison: the run's own `.agents/attestations/<TICKET>.bundle.json`, which is committed
+  after the run closes and would otherwise undo every pass it attests; a change to that file
+  is therefore not seen here, and the merge check verifies its signature instead. Passes by a person or by observation, and
   untracked files, are outside this — see "Yours to uphold".
 - **What each dispatch was handed is recorded** — the filled prompt is visible only to
   `dispatch_guard`, which measures it and seals the size with the dispatch receipt, so

@@ -106,8 +106,8 @@ function treeOf(cwd) {
 // file afresh: a copied index carries its stat cache under a new file time, and git then takes a
 // same-size edit made in that instant for unchanged.
 // With { untracked: true } new files not yet added count too, as a commit of everything would
-// carry them; that is the tree when nobody commits.
-function contentOf(cwd, { untracked = false } = {}) {
+// carry them; that is the tree when nobody commits. Paths in `without` are left out of the tree.
+function contentOf(cwd, { untracked = false, without = [] } = {}) {
   const scratch = path.join(os.tmpdir(), `tl-index-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
   const env = { ...process.env, GIT_INDEX_FILE: scratch };
   const git = (args, opts = {}) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 120000, env, ...opts });
@@ -118,6 +118,7 @@ function contentOf(cwd, { untracked = false } = {}) {
     if (untracked) {
       if (git(['add', '-A', '--', '.']).status !== 0) return null;
     } else if (tracked.stdout && git(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: tracked.stdout }).status !== 0) return null;
+    if (without.length && git(['update-index', '--force-remove', '--', ...without]).status !== 0) return null;
     const tree = git(['write-tree']);
     return tree.status === 0 ? tree.stdout.trim() : null;
   } catch {
@@ -127,7 +128,22 @@ function contentOf(cwd, { untracked = false } = {}) {
   }
 }
 
+// The tree of a commit with the paths in `without` left out; null when git cannot answer.
+function treeWithout(cwd, rev, without) {
+  const scratch = path.join(os.tmpdir(), `tl-index-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
+  const git = (args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_INDEX_FILE: scratch } });
+  try {
+    if (git(['read-tree', rev]).status !== 0) return null;
+    if (without.length && git(['update-index', '--force-remove', '--', ...without]).status !== 0) return null;
+    const tree = git(['write-tree']);
+    return tree.status === 0 ? tree.stdout.trim() : null;
+  } finally {
+    for (const f of [scratch, `${scratch}.lock`]) fs.rmSync(f, { force: true });
+  }
+}
+
 module.exports = {
+  treeWithout,
   runCriterion,
   runCapturing,
   treeOf,

@@ -5,7 +5,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const regression = require('./regression.js');
-const { caps, runWorktree, commitsOff, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriterion, frozenKindOf } = require('./run_core.js');
+const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
 const { RED_KINDS } = require('./integrity.js');
 
@@ -55,7 +55,7 @@ function suiteRunFor(runDir, command, cwd) {
   const suite = part && chain.last(runDir, 'suite');
   const ran = suite && suite.payload[part];
   if (!ran || !sameCommand(ran.command, command)) return null;
-  if (suite.payload.content !== contentOf(cwd, { untracked: commitsOff(runDir) })) return null;
+  if (suite.payload.content !== runContent(runDir, cwd)) return null;
   return { ...ran, reusedSuiteSeq: suite.seq };
 }
 
@@ -179,7 +179,7 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
     process.exit(1);
   }
   const ran =
-    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: contentOf(opts.cwd, { untracked: commitsOff(runDir) }) } : null;
+    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd) } : null;
   chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}) });
   const history = chain.ofKind(runDir, 'check').filter((r) => r.payload.id === criterion.id).map((r) => r.payload.result);
   console.log(
@@ -266,7 +266,7 @@ function cmdSuite(runDir, opts = {}) {
   const baseline = chain.last(runDir, 'baseline');
   const base = baseline ? baseline.payload : null;
   const roots = rootsOf(opts.cwd, base && base.cwd);
-  const content = contentOf(opts.cwd, { untracked: commitsOff(runDir) });
+  const content = runContent(runDir, opts.cwd);
   const tree = treeOf(opts.cwd);
   const test = run(commands.test);
   const analyze = run(commands.analyze);

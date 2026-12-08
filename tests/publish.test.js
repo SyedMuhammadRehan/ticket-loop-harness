@@ -203,3 +203,47 @@ test('a PR before the push is refused, and a repo that does not allow an act can
   const twice = narrow.ledger(['consent', runDir2, '--push', 'no', '--pr', 'no', '--ticket', 'no', 'asked again']);
   assert.strictEqual(twice.status, 1, 'publish answers are given once, at the start');
 });
+
+test("a run's own attestation committed to its branch leaves the run passed and publishable, and any other file there does not", (t) => {
+  const s = finishedRun(t);
+  const keys = mkTmpDir('tl-pub-key');
+  t.after(() => rmDir(keys));
+  const signing = { TICKET_LOOP_SIGNING_KEY: path.join(keys, 'ed25519.pem') };
+  const ledger = (args) => runScript(LEDGER, args, { cwd: s.root, env: signing });
+  const completeness = () => JSON.parse(ledger(['verify', s.runDir]).stdout).completeness;
+  assert.strictEqual(ledger(['keygen']).status, 0);
+
+  const attestations = path.join(s.wt, '.agents', 'attestations');
+  fs.mkdirSync(attestations, { recursive: true });
+  const exported = ledger(['export', s.runDir, '--out', path.join(attestations, 'T-1.bundle.json'), '--worktree', s.wt]);
+  assert.strictEqual(exported.status, 0, exported.stderr);
+  git(s.wt, 'add', '--', '.agents/attestations/T-1.bundle.json');
+  git(s.wt, 'commit', '-qm', 'chore(T-1): attest');
+
+  const attested = completeness();
+  assert.strictEqual(attested.passed, true, JSON.stringify(attested));
+  assert.deepStrictEqual(attested.criteria.map((c) => c.atHead), [true, true]);
+  const pushed = publish(s, 'push', [], signing);
+  assert.strictEqual(pushed.status, 0, pushed.stdout + pushed.stderr);
+
+  fs.writeFileSync(path.join(attestations, 'T-2.bundle.json'), '{}\n');
+  git(s.wt, 'add', '--', '.agents/attestations/T-2.bundle.json');
+  git(s.wt, 'commit', '-qm', 'another file beside it');
+  const moved = completeness();
+  assert.strictEqual(moved.passed, false, 'only the run\'s own bundle is left out of the comparison');
+  assert.deepStrictEqual(moved.criteria.map((c) => c.atHead), [false, false]);
+});
+
+test("a suite run with the run's own attestation already on the branch is held against the same tree as the checks before it", (t) => {
+  const s = finishedRun(t, { leaveOpen: true });
+  const completeness = () => JSON.parse(s.ledger(['verify', s.runDir]).stdout).completeness;
+  fs.mkdirSync(path.join(s.wt, '.agents', 'attestations'), { recursive: true });
+  fs.writeFileSync(path.join(s.wt, '.agents', 'attestations', 'T-1.bundle.json'), '{"from":"an earlier pass"}\n');
+  git(s.wt, 'add', '--', '.agents/attestations/T-1.bundle.json');
+  git(s.wt, 'commit', '-qm', 'chore(T-1): attest');
+  assert.strictEqual(s.ledger(['suite', s.runDir, '--cwd', s.wt]).status, 0);
+  const done = completeness();
+  assert.deepStrictEqual([done.wholeSuite.test, done.wholeSuite.analyze], ['clean', 'clean']);
+  assert.deepStrictEqual(done.criteria.map((c) => c.atHead), [true, true]);
+  assert.strictEqual(done.passed, true);
+});
