@@ -23,7 +23,6 @@ function gitText(worktree, args) {
   return res.status === 0 ? res.stdout : `(git ${args.join(' ')} failed: ${String(res.stderr || (res.error && res.error.message) || '').trim()})\n`;
 }
 
-// Each command with its output, or past the budget the stat and the commands for the judge to run.
 function diffBlock(worktree, commands, statArgs, budget) {
   const command = (args) => `git -C ${shown(worktree)} ${args.join(' ')}`;
   const parts = commands.map((args) => ({ args, out: gitText(worktree, args) }));

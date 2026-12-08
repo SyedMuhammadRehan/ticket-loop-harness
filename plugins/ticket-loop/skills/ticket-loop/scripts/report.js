@@ -30,7 +30,6 @@ function whyIncomplete(done, verdict) {
   return `the verdict is ${verdict}, and ledger.js verify does not call the run passed`;
 }
 
-// Everything the run did not verify, one line each.
 function knownGaps({ done, criteria, skips }) {
   const gaps = [];
   const facts = new Map(criteria.map((c) => [c.id, c]));

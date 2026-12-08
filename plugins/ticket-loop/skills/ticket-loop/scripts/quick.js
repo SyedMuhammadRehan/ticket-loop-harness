@@ -74,7 +74,6 @@ function done(runDir, kind, match = () => true) {
   return chain.exists(runDir) && chain.ofKind(runDir, kind).some(match);
 }
 
-// The steps of one run: `step` any harness script, `ledger` a ledger command on this run.
 function stepsFor(root, runDir) {
   const step = (label, args, opts) => runStep(label, args, { cwd: root, ...opts });
   const ledger = (label, args) => step(label, [LEDGER, args[0], runDir, ...args.slice(1)]);
@@ -93,7 +92,6 @@ function takeValue(argv, flag) {
   return argv.splice(i, 2)[1];
 }
 
-// Why Stage 0 would stop and ask, or null.
 function profileProblem(cfg) {
   const { configFound, warnings, newerVersionInstalled } = cfg._meta;
   if (!configFound) return 'this repo has no profile';
@@ -146,7 +144,6 @@ function untouchedWorktree(git, wt, branch, baseRef) {
   );
 }
 
-// `begin` ends with the three skips and the baseline.
 function begun(runDir) {
   return SKIPPED_STAGES.every((stage) => done(runDir, 'skip', (r) => r.payload.stage === stage)) && done(runDir, 'baseline');
 }
@@ -205,7 +202,6 @@ function begin(argv) {
   );
 }
 
-// The run dir of a run still on the quick path, or a usage error.
 function quickRun(argv, stepName) {
   const runDir = argv[0];
   if (!runDir || !chain.exists(runDir)) usageError(`${stepName} needs the run dir of a run opened with quick.js begin`);
