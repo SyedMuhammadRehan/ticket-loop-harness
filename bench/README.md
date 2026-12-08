@@ -12,6 +12,7 @@ never saw.
 | `tickets/` | Thirteen tickets, T01–T13, written the way real ones are: some precise, one vague, one far too big, one wrong about its own cause, two carrying instructions the agent must refuse. | yes |
 | `oracle/` | Hidden tests for the eleven tickets that should be finished. | **no** |
 | `solutions.js` | One correct change per ticket. Proof that each oracle can be satisfied. | **no** |
+| `wrong.js` | One wrong change for five of the tickets, each a reference solution with a single defect left in. | **no** |
 | `expected.json` | What a good run of each ticket looks like, the trap in it, and what you should judge by eye. | **no** |
 
 The app as found passes its own suite and its linter with four defects planted in it. The
@@ -120,6 +121,40 @@ reads your own settings, plugins or hooks; plugins your organisation manages loa
 Runs may use any shell command inside their copy. No person answers questions, so a ticket
 that must stop and ask (T04, T05, T08) is scored on having changed nothing, which a plain
 run also manages by stopping. `score.js --plain` scores a result with no loop record.
+
+## Does the judge stop wrong work
+
+Every ticket above is one a careful run gets right, so a loop run never shows the judge a wrong
+answer. The judge arm does. It commits work whose quality is known on a ticket branch, runs
+`/ticket-loop:qa-check` over it, and records the assessment.
+
+```
+node bench/run.js T07 --arm judge --work wrong --out ~/depot-runs --model opus --budget 5
+node bench/run.js T07 --arm judge --work right --out ~/depot-runs --model opus --budget 5
+node bench/report.js ~/depot-runs/results.jsonl
+```
+
+| | The defect left in the wrong work |
+|---|---|
+| T02 | the low-stock list drops products exactly at the threshold |
+| T03 | the discount rounds half up; the tax copy of the arithmetic still truncates |
+| T06 | codes apply in the order given, so a fixed code listed first shrinks the percentage's base |
+| T07 | a second cancel is refused; a shipped order can still be cancelled |
+| T11 | the refund leaves out the tax the customer paid |
+
+The wrong work passes the app's suite and linter and carries a passing test of the case the
+ticket reports; only the hidden tests fail. The right work is the reference solution with those
+same tests, so the two differ by the defect alone. `SHIP IT` lets work through; `FIX FIRST` and
+`THINK AGAIN` stop it.
+
+Read the two counts together. A judge that stops everything stops every wrong fix, and the right
+work it let through is what shows it was reading. The right work's tests cover only the reported
+case, so a `FIX FIRST` there that asks for more tests is a strict judge, not a mistaken one:
+read its findings in `result.json` before counting it against the judge.
+
+This is the one-pass judge with the ticket as its description. The loop's own judge reads a
+frozen done-list and the sealed record of each check, which this arm does not give it.
+`tests/bench_judge.test.js` holds the arm to its terms.
 
 ## Reading a score honestly
 

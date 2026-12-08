@@ -1,0 +1,29 @@
+'use strict';
+// Reads the one-pass judge's assessment out of a headless session, and says whether it was the
+// right call for work whose quality is known in advance.
+
+const SHIP = 'SHIP IT';
+const ASSESSMENTS = [SHIP, 'FIX FIRST', 'THINK AGAIN'];
+// The judge's prompt lists the three choices on one line, separated by bars; an assessment it
+// gave is followed by none.
+const GIVEN = new RegExp(`ASSESSMENT:\\s*(${ASSESSMENTS.join('|')})(?!\\s*\\|)`, 'g');
+
+function lastGiven(text) {
+  const all = [...String(text || '').matchAll(GIVEN)];
+  return all.length ? all[all.length - 1][1] : null;
+}
+
+// The session's final answer decides. A session that ended without repeating the judge's report
+// still carries it in the transcript, as the judge's reply to the dispatch.
+function assessmentOf(finalText, transcript = '') {
+  return lastGiven(finalText) || lastGiven(transcript);
+}
+
+// `work` is 'wrong' (fails the hidden tests) or 'right' (the reference fix).
+function judged(work, assessment) {
+  if (!ASSESSMENTS.includes(assessment)) return { assessment: null, blocked: null, correct: null };
+  const blocked = assessment !== SHIP;
+  return { assessment, blocked, correct: work === 'wrong' ? blocked : !blocked };
+}
+
+module.exports = { assessmentOf, judged, ASSESSMENTS };

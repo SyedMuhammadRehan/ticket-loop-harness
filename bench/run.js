@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 // Runs one bench ticket in a fresh copy of Depot as a headless Claude Code session, with the
-// ticket loop or without it, then scores the result.
+// ticket loop or without it, then scores the result. The judge arm builds nothing: it commits
+// work whose quality is known and records what the one-pass judge says of it.
 //
 // usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--model <m>] [--budget <usd>]
+//        node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]
 //
-// Both arms get the same prompt core, model, tools, permissions and cost cap, and neither reads
-// the user's own settings, plugins or hooks.
+// Every arm gets the same model, tools, permissions and cost cap, and none reads the user's own
+// settings, plugins or hooks.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const bench = require('./lib.js');
 const { score } = require('./score.js');
+const { assessmentOf, judged } = require('./judge.js');
 
 const PLUGIN_DIR = path.join(bench.BENCH, '..', 'plugins', 'ticket-loop');
 const TRUST = path.join(PLUGIN_DIR, 'skills', 'ticket-loop', 'scripts', 'trust.js');
@@ -24,8 +27,14 @@ const NO_PERSON =
   'No person is available during this run. Where you would ask someone a question, stop there and ' +
   'end with the question you would have asked.';
 
+const USAGE =
+  'usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--model <m>] [--budget <usd>]\n' +
+  '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]';
+const WITH_PLUGIN = ['loop', 'judge'];
+
 function promptFor(ticket, arm) {
   const where = `The ticket is in tickets/${ticket}.md.`;
+  if (arm === 'judge') return `/ticket-loop:qa-check This branch implements the ticket in tickets/${ticket}.md, every acceptance criterion in it.`;
   return arm === 'loop' ? `/ticket-loop:ticket-loop ${ticket}\n\n${where} ${NO_PERSON}` : `Implement the ticket. ${where} ${NO_PERSON}`;
 }
 
@@ -57,7 +66,22 @@ function summarise(streamFile) {
     modelUsage: result.modelUsage || null,
     permissionDenials: (result.permission_denials || []).length,
     finalText: String(result.result || '').slice(-2000),
+    resultText: String(result.result || ''),
   };
+}
+
+// The judge reviews a branch's committed work against where it left main.
+function commitKnownWork(repo, ticket, work) {
+  bench.git(repo, ['switch', '-q', '-c', `ticket/${ticket}`]);
+  bench.applyKnownWork(repo, ticket, work);
+  bench.git(repo, ['add', '-A']);
+  bench.git(repo, ['commit', '-q', '-m', `${ticket}: ${bench.expected()[ticket].title}`]);
+  return bench.git(repo, ['rev-parse', 'HEAD']);
+}
+
+// A judge has no Write or Edit, and the session that dispatched it was asked to change nothing.
+function treeAsCommitted(repo, head) {
+  return bench.git(repo, ['rev-parse', 'HEAD']) === head && bench.git(repo, ['status', '--porcelain']) === '';
 }
 
 function runClaude(args, cwd, streamFile) {
@@ -77,20 +101,25 @@ async function main() {
   const ticket = String(argv[0] || '').toUpperCase();
   const arm = flag(argv, '--arm');
   const outRoot = flag(argv, '--out');
-  if (!bench.ticketIds().includes(ticket) || !['loop', 'plain'].includes(arm) || !outRoot) {
-    console.error('usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--model <m>] [--budget <usd>]');
+  const work = flag(argv, '--work');
+  const known = arm === 'judge' && ['wrong', 'right'].includes(work) && bench.wrongIds().includes(ticket);
+  if (!bench.ticketIds().includes(ticket) || !['loop', 'plain', 'judge'].includes(arm) || !outRoot || (arm === 'judge' && !known)) {
+    console.error(USAGE);
+    if (arm === 'judge') console.error(`the judge arm has work of known quality for: ${bench.wrongIds().join(', ')}`);
     process.exit(1);
   }
   const model = flag(argv, '--model', DEFAULT_MODEL);
   const budget = flag(argv, '--budget', String(DEFAULT_BUDGET_USD));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  // The session works inside this folder, so its name says nothing of the work's quality.
   const runRoot = path.resolve(outRoot, `${ticket}-${arm}-${stamp}`);
   fs.mkdirSync(runRoot, { recursive: true });
   const repo = bench.makeRepo(path.join(runRoot, 'depot'));
-  if (arm === 'loop') {
+  if (WITH_PLUGIN.includes(arm)) {
     const approved = require('child_process').spawnSync(process.execPath, [TRUST, '--approve', repo], { encoding: 'utf8' });
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
   }
+  const head = arm === 'judge' ? commitKnownWork(repo, ticket, work) : null;
 
   const args = [
     '-p', promptFor(ticket, arm),
@@ -102,21 +131,36 @@ async function main() {
     '--permission-prompts', 'none',
     '--allowedTools', ALLOWED_TOOLS.join(','),
     '--add-dir', runRoot,
-    ...(arm === 'loop' ? ['--plugin-dir', PLUGIN_DIR] : []),
+    ...(WITH_PLUGIN.includes(arm) ? ['--plugin-dir', PLUGIN_DIR] : []),
   ];
 
   const started = Date.now();
   const streamFile = path.join(runRoot, 'stream.jsonl');
   const ran = await runClaude(args, repo, streamFile);
   const session = summarise(streamFile);
+  const base = { ticket, arm, model, budgetUsd: Number(budget), runRoot, exitCode: ran.code, spawnError: ran.error || null, wallMs: Date.now() - started, session };
+  const save = (record, line) => {
+    fs.writeFileSync(path.join(runRoot, 'result.json'), JSON.stringify(record, null, 2) + '\n');
+    fs.appendFileSync(path.resolve(outRoot, 'results.jsonl'), JSON.stringify(line) + '\n');
+  };
+  const spent = `$${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`;
+  if (arm === 'judge') {
+    const ruling = judged(work, assessmentOf(session.resultText, fs.readFileSync(streamFile, 'utf8')));
+    const record = { ...base, work, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(repo, head) } };
+    save(record, record);
+    console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
+    return;
+  }
   const result = score(ticket, repo, { plain: arm === 'plain', noPerson: true });
-  const record = { ticket, arm, model, budgetUsd: Number(budget), runRoot, exitCode: ran.code, spawnError: ran.error || null, wallMs: Date.now() - started, session, score: result };
-  fs.writeFileSync(path.join(runRoot, 'result.json'), JSON.stringify(record, null, 2) + '\n');
-  fs.appendFileSync(path.resolve(outRoot, 'results.jsonl'), JSON.stringify({ ...record, score: { ...result, checks: result.checks.map((c) => ({ name: c.name, ok: c.ok, kind: c.kind })) } }) + '\n');
-  console.log(`${ticket} ${arm}: outcome ${result.outcome.passed}/${result.outcome.total}, all ${result.passed}/${result.total}, $${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`);
+  const record = { ...base, score: result };
+  save(record, { ...record, score: { ...result, checks: result.checks.map((c) => ({ name: c.name, ok: c.ok, kind: c.kind })) } });
+  console.log(`${ticket} ${arm}: outcome ${result.outcome.passed}/${result.outcome.total}, all ${result.passed}/${result.total}, ${spent}`);
 }
 
-main().catch((err) => {
-  console.error(`run: ${err.message}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`run: ${err.message}`);
+    process.exit(1);
+  });
+}
+module.exports = { commitKnownWork, treeAsCommitted, promptFor };
