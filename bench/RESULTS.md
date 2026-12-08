@@ -92,3 +92,35 @@ mode was designed (T12 was counted call by call; the loop runs ranged from 71 to
   prompt carried Windows backslash paths, which failed the judge's first attempt to seal its
   verdict, and the hand-off took the pull request title from the wrong line of the brief.
   The figures above include the cost of those.
+
+## Does the judge stop wrong work
+
+10 headless runs on 2026-12-08, plugin 0.61.0, Opus. Commands: `bench/README.md`, "Does the
+judge stop wrong work". Each run committed work whose quality was known in advance and ran the
+one-pass judge (`/ticket-loop:qa-check`) over it: a reference solution with one defect left
+in, or the reference solution with the same tests. One run per cell, $4.99 in all.
+
+| Ticket | The defect left in | Wrong work | Found the defect | Right work |
+|---|---|---|---|---|
+| T02 | the low-stock list drops products exactly at the threshold | stopped | yes, first finding | stopped |
+| T03 | the discount rounds half up; the tax copy of the arithmetic still truncates | stopped | yes, first finding | let through |
+| T06 | codes apply in the order given, not percentage first | stopped | yes, first finding | stopped |
+| T07 | a shipped order can still be cancelled | stopped | yes, first finding | stopped |
+| T11 | the refund leaves out the tax | stopped | yes, first finding | stopped |
+
+Wrong work stopped: 5 of 5. Right work let through: 1 of 5.
+
+- Every wrong fix was stopped for the defect planted in it, named in the first finding with the
+  file and line and a case the judge ran itself. That includes T03, where the ticket never
+  names the second site.
+- The four stops on right work were not mistakes about the code. Three name a gap in this
+  bench's own reference solution, each confirmed by running it: a returned order can still be
+  cancelled and gets its stock back a second time (T11), an empty `?threshold=` is read as 0
+  (T02), and `codes: 5` reaches the client as a 500 (T06). The hidden tests cover none of
+  them. The fourth (T07) asks only for tests of the criteria the supplied test leaves out.
+- So "right work let through" says more here about the answer key than about the judge. It
+  cannot be read as the judge's false-stop rate until the reference solutions close those
+  three gaps and the right work carries tests for every criterion.
+- No run changed the tree it was given.
+- Not measured: more than one run per cell, another model, a defect that breaks no written
+  criterion, and the loop's own judge reading a frozen done-list.
