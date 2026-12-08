@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { mkTmpDir, runScript, SCRIPTS_DIR } = require('./helpers.js');
+const { mkTmpDir, runScript, ledger, draftOf, SCRIPTS_DIR } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 const QUICK = path.join(SCRIPTS_DIR, 'quick.js');
@@ -14,6 +14,8 @@ const BRANCH = `ticket/${TICKET}`;
 const WHY = 'round the tax line to two places, one function in one module';
 const PASSES = 'node -e "process.exit(0)"';
 const STEP_TIMEOUT_MS = 120000;
+const BRIEF = '# QK-1\n1. The tax line is rounded to two places.\n## Risk scan\n- none\n';
+const FIX = 'module.exports = (n) => Math.round(n * 100) / 100;\n';
 
 function git(cwd, args) {
   const res = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
@@ -58,4 +60,33 @@ function setupRepo({ profile = profileOf(), files = {} } = {}) {
   return { parent, root, runDir, wt, quick, begin, kinds, gates, branchExists, base: git(root, ['rev-parse', 'HEAD']) };
 }
 
-module.exports = { QUICK, TICKET, BRANCH, WHY, PASSES, git, profileOf, setupRepo };
+// A run begun and waiting for its contract.
+function begun({ profile, draft = draftOf(), beginArgs = [] } = {}) {
+  const env = setupRepo({ profile });
+  const res = env.begin([TICKET, '--why', WHY, ...beginArgs]);
+  assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+  fs.writeFileSync(path.join(env.runDir, 'ticket-brief.md'), BRIEF);
+  fs.writeFileSync(path.join(env.runDir, 'done.draft.md'), draft);
+  const contract = (args = ['--files', 'src/**']) => env.quick('contract', [env.runDir, ...args]);
+  const check = (args = ['--decision', 'none']) => env.quick('check', [env.runDir, ...args]);
+  const finish = (args = ['--tokens', '900', '--ms', '2100', '--summary', 'The tax line is rounded to two places.'], opts) => env.quick('finish', [env.runDir, ...args], opts);
+  const edit = (text = FIX, rel = 'src/tax.js') => fs.writeFileSync(path.join(env.wt, rel), text);
+  const count = (kind, match = () => true) => chain.ofKind(env.runDir, kind).filter(match).length;
+  return { ...env, contract, check, finish, edit, count };
+}
+
+// A run with its contract frozen and the change made, waiting for its check. `red` names a
+// criterion whose command is run, and must fail, before the change.
+function built({ red, ...opts } = {}) {
+  const env = begun(opts);
+  const res = env.contract();
+  assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+  if (red) {
+    const failed = ledger(env.root, ['red', env.runDir, red, '--cwd', env.wt]);
+    assert.strictEqual(failed.status, 0, failed.stdout + failed.stderr);
+  }
+  env.edit();
+  return env;
+}
+
+module.exports = { QUICK, TICKET, BRANCH, WHY, PASSES, BRIEF, FIX, git, profileOf, setupRepo, begun, built };

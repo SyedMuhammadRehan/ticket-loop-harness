@@ -10,7 +10,9 @@ const chain = require('./chain.js');
 const { resolve: resolveProfile } = require('./load_config.js');
 const { TICKET_NAME } = require('./init_run.js');
 const { PUBLISH_ACTS } = require('./approvals.js');
-const { isQuick } = require('./quick_bounds.js');
+const { isQuick, boundsProblem } = require('./quick_bounds.js');
+const { PASSING_VERDICTS } = require('./integrity.js');
+const attest = require('./attest.js');
 const { dispatchPairs, agentTypeOf } = require('./dispatches.js');
 const { contentOf } = require('./criterion_runner.js');
 const { fillJudgePrompt } = require('./judge_prompt.js');
@@ -21,7 +23,7 @@ const USAGE =
   '                [--push yes|no --pr yes|no --ticket yes|no --who "<who answered>"] [--keep-context "<their reason>"]\n' +
   '       quick.js contract <runDir> --files <glob>[,<glob>]\n' +
   '       quick.js check <runDir> --decision "<line>"... [--tokens <n> --ms <n>]\n' +
-  '       quick.js finish <runDir> --tokens <n> --ms <n> --summary "<text>"\n' +
+  '       quick.js finish <runDir> --summary "<what changed>" [--tokens <n> --ms <n>]\n' +
   '       quick.js escalate <runDir> "<why the ticket is not small>"\n';
 
 const SKILL_DIR = path.join(__dirname, '..');
@@ -234,14 +236,18 @@ function judgeOwedAnOutcome(runDir) {
   return owed.length ? owed[owed.length - 1].seqs[0] : null;
 }
 
+function commit(step, runDir, wt, message) {
+  const trailer = (readConfig(runDir).attribution || {}).commitTrailer;
+  step('commit', ['-C', wt, 'commit', '-q', '-m', message, ...(typeof trailer === 'string' ? ['-m', trailer] : [])], { program: 'git' });
+}
+
 function commitWork(step, runDir, wt) {
   if (commitsOff(runDir)) return;
   const dirty = tryStep(['-C', wt, 'status', '--porcelain'], { program: 'git' });
   if (dirty.status !== 0) stopAt('git status', dirty);
   if (!dirty.stdout.trim()) return;
-  const trailer = (readConfig(runDir).attribution || {}).commitTrailer;
   step('stage the change', ['-C', wt, 'add', '-A', '--', '.', ':(exclude)test/golden'], { program: 'git' });
-  step('commit', ['-C', wt, 'commit', '-q', '-m', `wip(${path.basename(path.resolve(runDir))}): quick`, ...(typeof trailer === 'string' ? ['-m', trailer] : [])], { program: 'git' });
+  commit(step, runDir, wt, `wip(${path.basename(path.resolve(runDir))}): quick`);
 }
 
 // `ledger.js check` records a PASS only when the frozen command passes, so a failure is recorded as one.
@@ -290,6 +296,75 @@ function check(argv) {
   process.stdout.write(`dispatch the judge with exactly this, then quick.js finish:\nsubagent_type: ${JUDGE_AGENT}\ndescription: ${scope.label}\nprompt:\n${prompt}`);
 }
 
+// What a closed run leaves for the person: the patch when they commit, else the signed bundle
+// committed alone when this machine has a key, then how to open the pull request.
+function handOver(step, ledger, runDir, wt) {
+  const ticket = path.basename(path.resolve(runDir));
+  if (commitsOff(runDir)) {
+    const patch = path.join(runDir, `${ticket}.patch`);
+    if (!fs.existsSync(patch)) ledger('patch', ['patch', '--out', patch]);
+    process.stdout.write(`the loop committed nothing; apply the change with: git apply ${patch}\n`);
+    return;
+  }
+  const bundleRel = `.agents/attestations/${ticket}.bundle.json`;
+  if (!attest.loadSigner().error && !fs.existsSync(path.join(wt, bundleRel))) {
+    fs.mkdirSync(path.dirname(path.join(wt, bundleRel)), { recursive: true });
+    ledger('export', ['export', '--out', path.join(wt, bundleRel), '--worktree', wt]);
+    step('stage the attestation', ['-C', wt, 'add', '--', bundleRel], { program: 'git' });
+    commit(step, runDir, wt, `chore(${ticket}): attest`);
+  }
+  const handoff = tryStep([path.join(__dirname, 'handoff.js'), runDir, '--worktree', wt, '--out', path.join(runDir, 'pr-body.md')], { cwd: repoRootOf(runDir) });
+  process.stdout.write(handoff.status === 0 ? handoff.stdout : `no hand-off commands: ${String(handoff.stderr || '').trim()}\n`);
+  const consent = chain.first(runDir, 'consent');
+  const acts = PUBLISH_ACTS.filter((act) => consent && consent.payload.acts[act]);
+  if (acts.length) process.stdout.write('the person said yes to these, in this order:\n');
+  for (const act of acts) process.stdout.write(`  node ${path.join(__dirname, 'publish.js')} ${runDir} --worktree ${wt} --act ${act}\n`);
+}
+
+function finish(argv) {
+  const tokens = takeValue(argv, '--tokens');
+  const ms = takeValue(argv, '--ms');
+  const summary = (takeValue(argv, '--summary') || '').trim();
+  const runDir = quickRun(argv, 'finish');
+  if (!summary) usageError('finish needs --summary "<two lines on what changed>"');
+  const verdict = chain.last(runDir, 'verdict');
+  if (!verdict || !PASSING_VERDICTS.includes(verdict.payload.verdict)) {
+    const blocks = ((verdict && verdict.payload.findings) || []).map((f) => `  - [${f.severity}] ${f.anchor} — ${f.text}`);
+    process.stderr.write(
+      verdict
+        ? `quick: finish needs a passing verdict, and the last one (seq ${verdict.seq}) is ${verdict.payload.verdict}:\n${blocks.join('\n')}\n` +
+            `  Fix what blocks, then quick.js check ${runDir} --decision "<line>" --tokens <n> --ms <n> and dispatch the judge again.\n`
+        : `quick: finish needs a passing verdict, and the run has no verdict: dispatch the judge quick.js check printed.\n`
+    );
+    process.exit(1);
+  }
+  const outgrown = boundsProblem(runDir);
+  if (outgrown) {
+    process.stderr.write(`quick: ${outgrown}\n`);
+    process.exit(1);
+  }
+  const wt = runWorktree(runDir);
+  if (!wt) usageError(`no worktree has ticket/${path.basename(path.resolve(runDir))} checked out`);
+  const owed = judgeOwedAnOutcome(runDir);
+  if (owed !== null && (!tokens || !ms)) usageError(`the judge dispatched at seq ${owed} has no recorded outcome: pass --tokens <n> --ms <n> from its result`);
+
+  const { step, ledger } = stepsFor(repoRootOf(runDir), runDir);
+  const gated = (stage) => done(runDir, 'gate', (r) => r.payload.stage === stage);
+  const report = path.join(runDir, 'report.md');
+  if (owed !== null) ledger('judge outcome', ['outcome', String(owed), 'ok', '--tokens', tokens, '--ms', ms]);
+  if (!gated('qa')) {
+    ledger('gate qa', ['gate', 'qa']);
+    ledger('require qa', ['require', 'qa']);
+  }
+  if (!gated('report')) {
+    step('report', [path.join(__dirname, 'report.js'), runDir, '--worktree', wt, '--summary', summary]);
+    ledger('gate report', ['gate', 'report', '--evidence', report]);
+  }
+  if (!done(runDir, 'close')) ledger('close', ['close']);
+  handOver(step, ledger, runDir, wt);
+  process.stdout.write(`report: ${report}\n`);
+}
+
 function escalate(argv) {
   const runDir = quickRun(argv, 'escalate');
   stepsFor(repoRootOf(runDir), runDir).ledger('escalate', ['escalate', argv.slice(1).join(' ')]);
@@ -305,6 +380,8 @@ function main() {
       return contract(argv);
     case 'check':
       return check(argv);
+    case 'finish':
+      return finish(argv);
     case 'escalate':
       return escalate(argv);
     default:

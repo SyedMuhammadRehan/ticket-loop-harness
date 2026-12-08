@@ -6,36 +6,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { rmDir, judge, draftOf, PASSES, FAILS, SCRIPTS_DIR, HOOKS_DIR } = require('./helpers.js');
-const { TICKET, git, profileOf, setupRepo } = require('./quick_helpers.js');
+const { TICKET, FIX, git, profileOf, begun, built } = require('./quick_helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { unfilledPlaceholders } = require(path.join(HOOKS_DIR, 'dispatch_guard.js'));
 
-const BRIEF = '# QK-1\n1. The tax line is rounded to two places.\n## Risk scan\n- none\n';
-const FIX = 'module.exports = (n) => Math.round(n * 100) / 100;\n';
 const PLACEHOLDER = /\{[A-Z][A-Z0-9_]{2,}\}/;
-
-// A run begun and waiting for its contract.
-function begun({ profile, draft = draftOf() } = {}) {
-  const env = setupRepo({ profile });
-  const res = env.begin();
-  assert.strictEqual(res.status, 0, res.stdout + res.stderr);
-  fs.writeFileSync(path.join(env.runDir, 'ticket-brief.md'), BRIEF);
-  fs.writeFileSync(path.join(env.runDir, 'done.draft.md'), draft);
-  const contract = (args = ['--files', 'src/**']) => env.quick('contract', [env.runDir, ...args]);
-  const check = (args = ['--decision', 'none']) => env.quick('check', [env.runDir, ...args]);
-  const edit = (text = FIX, rel = 'src/tax.js') => fs.writeFileSync(path.join(env.wt, rel), text);
-  const count = (kind, match = () => true) => chain.ofKind(env.runDir, kind).filter(match).length;
-  return { ...env, contract, check, edit, count };
-}
-
-// A run with its contract frozen and the change made, waiting for its check.
-function built(opts) {
-  const env = begun(opts);
-  const res = env.contract();
-  assert.strictEqual(res.status, 0, res.stdout + res.stderr);
-  env.edit();
-  return env;
-}
 
 function promptOf(stdout) {
   const at = stdout.indexOf('\nprompt:\n');
