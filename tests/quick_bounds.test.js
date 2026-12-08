@@ -244,3 +244,16 @@ test('quick.maxFiles and quick.maxLines must be whole numbers of one or more', (
     rmDir(off);
   }
 });
+
+test('a risk path or lockfile whose name git would quote is still seen', () => {
+  const env = setup({ config: { riskPaths: ['src/auth/**'] } });
+  try {
+    env.write('src/auth/cl\u00e9 x.js', 'module.exports = 60;\n');
+    const gate = env.verifyGate();
+    assert.strictEqual(gate.status, 1, gate.stdout + gate.stderr);
+    assert.match(gate.stderr, /src\/auth\/cl\u00e9/);
+    assert.match(gate.stderr, /risk/);
+  } finally {
+    rmDir(env.root);
+  }
+});

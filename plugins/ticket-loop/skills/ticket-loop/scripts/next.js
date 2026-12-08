@@ -76,7 +76,8 @@ function decide(state) {
 }
 
 // Which of quick.md's steps a quick run is at, from the stage a full run would be at.
-function quickStepOf(stage, verdict) {
+function quickStepOf(stage, verdict, begun) {
+  if (!begun) return 'begin';
   if (stage <= 6) return 'contract';
   if (stage === 7) return 'build';
   if (stage === 9) return verdict && verdict !== BLOCK ? 'finish' : 'judge';
@@ -120,7 +121,10 @@ function nextStep(runDir, ledger, opts = {}) {
     verdict: c.verdict,
     verdictAfterLastCheck: !!lastVerdict && (!lastCheck || lastVerdict.seq > lastCheck.seq),
   });
-  const quickStep = isQuick(runDir) ? quickStepOf(decided.stage, c.verdict) : null;
+  const skipped = chain.ofKind(runDir, 'skip').map((r) => r.payload.stage);
+  // `quick.js begin` ends with the three skips and the baseline; without them it did not finish.
+  const begun = Object.keys(SKIPPABLE).every((s) => c.gates.includes(s) || skipped.includes(s)) && chain.ofKind(runDir, 'baseline').length > 0;
+  const quickStep = isQuick(runDir) ? quickStepOf(decided.stage, c.verdict, begun) : null;
   if (quickStep) decided.read = [QUICK_FILE];
   // Work from Stage 7 on happens in the ticket worktree; a dry run stops before making one.
   const worktree = worktreeOf(runDir, ledger);

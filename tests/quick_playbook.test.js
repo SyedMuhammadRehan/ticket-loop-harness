@@ -97,3 +97,21 @@ test('quick.md fits in 60 lines and every quick.js subcommand it names exists', 
   assert.deepStrictEqual([...cited].sort(), ['begin', 'check', 'contract', 'escalate', 'finish']);
   for (const step of cited) assert.ok(implemented.has(step), `quick.md runs "quick.js ${step}", which quick.js does not implement`);
 });
+
+test('a quick run whose begin did not finish is sent back to begin', () => {
+  const { setupRepo, BRANCH, WHY, git } = require('./quick_helpers.js');
+  const env = setupRepo();
+  try {
+    git(env.root, ['worktree', 'add', '-q', env.wt, '-b', BRANCH, 'main']);
+    for (const args of [['init', env.runDir, env.base], ['quick', env.runDir, WHY], ['skip', env.runDir, 'survey', `quick: ${WHY}`]]) {
+      assert.strictEqual(ledger(env.root, args).status, 0);
+    }
+    const state = next(env.root, env.runDir);
+    assert.strictEqual(state.quickStep, 'begin');
+    assert.deepStrictEqual(named(state.read), ['quick.md']);
+    assert.strictEqual(env.begin().status, 0);
+    assert.strictEqual(next(env.root, env.runDir).quickStep, 'contract');
+  } finally {
+    rmDir(env.parent);
+  }
+});

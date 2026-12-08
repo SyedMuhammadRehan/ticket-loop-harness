@@ -9,6 +9,8 @@ const { completeness } = require('./integrity.js');
 const { readConfig } = require('./run_core.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'prompts', 'qa_agent.md');
+// The dispatch hook refuses a prompt holding what it reads as an unfilled placeholder, and a diff can hold one.
+const { unfilledPlaceholders } = require(path.join(__dirname, '..', '..', '..', 'hooks', 'dispatch_guard.js'));
 const PLACEHOLDER = /\{([A-Z][A-Z0-9_]{2,})\}/g;
 const DEFAULT_PROMPT_BUDGET_CHARS = 32000;
 const MAX_GIT_OUTPUT = 256 * 1024 * 1024;
@@ -25,9 +27,11 @@ function diffBlock(worktree, commands, statArgs, budget) {
   const status = parts.find((p) => p.args[0] === 'status');
   const dirty = status && status.out.trim() ? '\nThe status is not empty: there is work outside any commit.' : '';
   const full = parts.map((p) => `\`${shown(p.args)}\`:\n${p.out.trim() ? p.out : '(nothing)\n'}`).join('\n');
-  if (full.length <= budget) return `${dirty}\n\n${full}`;
+  const refused = unfilledPlaceholders({ prompt: full }).length > 0;
+  if (full.length <= budget && !refused) return `${dirty}\n\n${full}`;
+  const why = refused ? 'holds text in braces that a dispatch may not carry' : `is ${full.length} characters, more than this prompt carries`;
   return (
-    `${dirty}\n\nThe diff is ${full.length} characters, more than this prompt carries. What changed:\n` +
+    `${dirty}\n\nThe diff ${why}. What changed:\n` +
     `${gitText(worktree, statArgs)}\nRead it yourself:\n${commands.map((args) => `  ${shown(args)}`).join('\n')}\n`
   );
 }

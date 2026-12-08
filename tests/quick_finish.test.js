@@ -233,3 +233,65 @@ test('finish run again on a closed run records nothing more', () => {
     rmDir(env.parent);
   }
 });
+
+test('finish refuses a change checked after the verdict until a judge rules on it', () => {
+  const env = judged({ verdict: 'APPROVE_WITH_COMMENTS' });
+  try {
+    env.edit(`${FIX}// the name says cents\n`);
+    const checked = env.check(['--decision', 'C1: renamed for the comment | why: the judge asked', '--tokens', '900', '--ms', '2100']);
+    assert.strictEqual(checked.status, 0, checked.stdout + checked.stderr);
+    assert.match(checked.stdout, /\nprompt:\n/, 'the change still goes to a judge');
+    assert.match(checked.stderr, /not recorded/);
+    assert.strictEqual(env.count('decision'), 1, 'the ledger takes no decision after a passing verdict');
+
+    const before = env.kinds();
+    const early = env.finish();
+    assert.strictEqual(early.status, 1, early.stdout + early.stderr);
+    assert.match(early.stderr, /after the verdict/);
+    assert.deepStrictEqual(env.kinds(), before);
+    assert.strictEqual(fs.existsSync(env.report()), false);
+
+    assert.strictEqual(judge(env.root, env.runDir, 'APPROVE').status, 0);
+    const res = env.finish();
+    assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('finish refuses while a dispatch has no outcome, before anything is recorded', () => {
+  const { JUDGE_TASK } = require('./helpers.js');
+  const env = judged({ verdict: null });
+  try {
+    const lost = ledger(env.root, ['dispatch', env.runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]);
+    assert.strictEqual(lost.status, 0, lost.stderr);
+    assert.strictEqual(judge(env.root, env.runDir, 'APPROVE').status, 0);
+    const before = env.kinds();
+    const res = env.finish();
+    assert.strictEqual(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /no outcome/);
+    assert.match(res.stderr, /ledger\.js outcome/);
+    assert.deepStrictEqual(env.kinds(), before);
+    assert.strictEqual(fs.existsSync(env.report()), false);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('finish run again after the attestation commit is not held to the bounds of an open run', () => {
+  const env = judged();
+  const keys = mkTmpDir('tl-qkey');
+  try {
+    const signing = { TICKET_LOOP_SIGNING_KEY: path.join(keys, 'ed25519.pem') };
+    assert.strictEqual(runScript(path.join(SCRIPTS_DIR, 'ledger.js'), ['keygen'], { cwd: env.root, env: signing }).status, 0);
+    assert.strictEqual(env.finish(undefined, { env: signing }).status, 0);
+    const before = env.kinds();
+    const again = env.finish(undefined, { env: signing });
+    assert.strictEqual(again.status, 0, again.stdout + again.stderr);
+    assert.deepStrictEqual(env.kinds(), before);
+    assert.strictEqual(git(env.wt, ['log', '--format=%s', '-2']).split('\n').filter((s) => /attest/.test(s)).length, 1, 'one attestation commit');
+  } finally {
+    rmDir(env.parent);
+    rmDir(keys);
+  }
+});

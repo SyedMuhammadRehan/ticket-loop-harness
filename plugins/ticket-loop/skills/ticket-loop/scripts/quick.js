@@ -13,7 +13,7 @@ const { PUBLISH_ACTS } = require('./approvals.js');
 const { isQuick, boundsProblem } = require('./quick_bounds.js');
 const { PASSING_VERDICTS } = require('./integrity.js');
 const attest = require('./attest.js');
-const { dispatchPairs, agentTypeOf } = require('./dispatches.js');
+const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./dispatches.js');
 const { contentOf } = require('./criterion_runner.js');
 const { fillJudgePrompt } = require('./judge_prompt.js');
 const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, CRITERION_HEAD } = require('./run_core.js');
@@ -127,6 +127,28 @@ function installDependencies(step, cfg, wt) {
   }
 }
 
+// A worktree on the ticket branch at the base branch's tip with nothing in it: what `begin`
+// leaves when the session dies before `init`.
+function untouchedWorktree(git, wt, branch, baseRef) {
+  if (!fs.existsSync(wt)) return false;
+  const said = (args) => {
+    const res = git(args);
+    return res.status === 0 ? res.stdout.trim() : null;
+  };
+  const tip = said(['rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`]);
+  return (
+    Boolean(tip) &&
+    said(['-C', wt, 'rev-parse', '--abbrev-ref', 'HEAD']) === branch &&
+    said(['-C', wt, 'rev-parse', 'HEAD']) === tip &&
+    said(['-C', wt, 'status', '--porcelain', '--untracked-files=all']) === ''
+  );
+}
+
+// `begin` ends with the three skips and the baseline.
+function begun(runDir) {
+  return SKIPPED_STAGES.every((stage) => done(runDir, 'skip', (r) => r.payload.stage === stage)) && done(runDir, 'baseline');
+}
+
 function begin(argv) {
   const fullPath = FULL_PATH_FLAGS.find((flag) => argv.includes(flag));
   const why = (takeValue(argv, '--why') || '').trim();
@@ -150,15 +172,18 @@ function begin(argv) {
   const git = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
   const started = chain.exists(runDir);
   if (started && !fs.existsSync(wt)) notQuick(`the run exists and its worktree ${wt} does not`);
-  if (!started) {
+  const untouched = !started && untouchedWorktree(git, wt, branch, cfg.hooks.stopGate.baseRef);
+  if (!started && !untouched) {
     if (fs.existsSync(wt)) notQuick(`${wt} already exists`);
     if (git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).status === 0) notQuick(`the branch ${branch} already exists`);
+  }
+  if (!started) {
     if (fs.existsSync(path.join(runDir, 'budget.json'))) notQuick(`${runDir} holds an earlier run's files and no chain`);
   }
 
   const { step, ledger } = stepsFor(root, runDir);
   if (!started) {
-    step('worktree', ['-C', root, 'worktree', 'add', wt, '-b', branch, cfg.hooks.stopGate.baseRef], { program: 'git' });
+    if (!untouched) step('worktree', ['-C', root, 'worktree', 'add', wt, '-b', branch, cfg.hooks.stopGate.baseRef], { program: 'git' });
     installDependencies(step, cfg, wt);
     const baseSha = git(['-C', wt, 'rev-parse', 'HEAD']).stdout.trim();
     ledger('init', ['init', baseSha, ...(keepContext ? ['--keep-context', keepContext] : [])]);
@@ -200,6 +225,7 @@ function contract(argv) {
   const files = takeValue(argv, '--files');
   const runDir = quickRun(argv, 'contract');
   if (!files) usageError('contract needs --files: the files or globs the change may touch');
+  if (!begun(runDir)) usageError(`${runDir} was not opened to the end: run quick.js begin ${path.basename(path.resolve(runDir))} --why "<the sentence>" again, which finishes it`);
   const gated = (stage) => done(runDir, 'gate', (r) => r.payload.stage === stage);
   if (!gated('freeze')) {
     const asksAPerson = draftCriteria(runDir).find((line) => KINDS_NEEDING_A_PERSON.test(line));
@@ -247,6 +273,7 @@ function commitWork(step, runDir, wt) {
   if (dirty.status !== 0) stopAt('git status', dirty);
   if (!dirty.stdout.trim()) return;
   step('stage the change', ['-C', wt, 'add', '-A', '--', '.', ':(exclude)test/golden'], { program: 'git' });
+  if (tryStep(['-C', wt, 'diff', '--cached', '--quiet'], { program: 'git' }).status === 0) return;
   commit(step, runDir, wt, `wip(${path.basename(path.resolve(runDir))}): quick`);
 }
 
@@ -269,6 +296,11 @@ function alreadyVerified(runDir, wt) {
   return done(runDir, 'gate', (r) => r.payload.stage === 'verify' && r.seq > suite.seq);
 }
 
+function passingVerdict(runDir) {
+  const verdict = chain.last(runDir, 'verdict');
+  return verdict && PASSING_VERDICTS.includes(verdict.payload.verdict) ? verdict : null;
+}
+
 function check(argv) {
   const decisions = takeValues(argv, '--decision');
   const tokens = takeValue(argv, '--tokens');
@@ -287,7 +319,10 @@ function check(argv) {
   if (!alreadyVerified(runDir, wt)) {
     ledger('suite', ['suite', '--cwd', wt]);
     for (const { id } of frozenCriteria(runDir)) checkCriterion(root, runDir, wt, id);
-    for (const line of decisions) ledger('decision', ['decision', line]);
+    // `ledger.js decision` refuses once a judge has passed the run.
+    const passed = passingVerdict(runDir);
+    if (passed) process.stderr.write(`quick: a judge passed this run at seq ${passed.seq}, after which the ledger takes no decision: --decision was not recorded. The next judge reads the change itself.\n`);
+    else for (const line of decisions) ledger('decision', ['decision', line]);
     ledger('gate verify', ['gate', 'verify']);
   }
   const scope = JSON.parse(ledger('qascope', ['qascope', '--worktree', wt]));
@@ -338,9 +373,24 @@ function finish(argv) {
     );
     process.exit(1);
   }
-  const outgrown = boundsProblem(runDir);
+  const closed = done(runDir, 'close');
+  const recheck = [chain.last(runDir, 'suite'), chain.last(runDir, 'check')].filter((r) => r && r.seq > verdict.seq).pop();
+  if (recheck) {
+    process.stderr.write(`quick: the change was checked again at seq ${recheck.seq}, after the verdict at seq ${verdict.seq}, so no judge has ruled on it: dispatch the judge quick.js check printed, then finish.\n`);
+    process.exit(1);
+  }
+  // `close` refuses for each of these, by which time the qa gate and the report would be sealed.
+  const outgrown = closed ? null : boundsProblem(runDir);
   if (outgrown) {
     process.stderr.write(`quick: ${outgrown}\n`);
+    process.exit(1);
+  }
+  const open = closed ? [] : openDispatches(runDir);
+  if (open.length) {
+    process.stderr.write(
+      `quick: ${open.length} dispatch(es) have no outcome:\n${open.map((o) => `  - ${describeOpen(o)}`).join('\n')}\n` +
+        `  Record each with node ${LEDGER} outcome ${runDir} <seq> ok|died, then finish.\n`
+    );
     process.exit(1);
   }
   const wt = runWorktree(runDir);
@@ -360,7 +410,7 @@ function finish(argv) {
     step('report', [path.join(__dirname, 'report.js'), runDir, '--worktree', wt, '--summary', summary]);
     ledger('gate report', ['gate', 'report', '--evidence', report]);
   }
-  if (!done(runDir, 'close')) ledger('close', ['close']);
+  if (!closed) ledger('close', ['close']);
   handOver(step, ledger, runDir, wt);
   process.stdout.write(`report: ${report}\n`);
 }

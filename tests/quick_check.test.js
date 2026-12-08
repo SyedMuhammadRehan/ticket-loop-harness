@@ -251,3 +251,70 @@ test('escalate ends the quick path: the run is sealed as no longer quick and the
     rmDir(env.parent);
   }
 });
+
+test('after escalate the next judge reads the whole change, not the part since the last verdict', () => {
+  const { ledger } = require('./helpers.js');
+  const env = built();
+  try {
+    assert.strictEqual(env.check().status, 0);
+    assert.strictEqual(judge(env.root, env.runDir, 'BLOCK').status, 0);
+    env.edit(`${FIX}// half-cents round up\n`);
+    const scopeOf = () => JSON.parse(ledger(env.root, ['qascope', env.runDir, '--worktree', env.wt]).stdout);
+    assert.strictEqual(scopeOf().scope, 'DELTA', 'while quick, a fix inside the judged files is a delta');
+    assert.strictEqual(env.quick('escalate', [env.runDir, 'the fix needs a schema change']).status, 0);
+    const scope = scopeOf();
+    assert.strictEqual(scope.scope, 'FULL');
+    assert.match(scope.why.join(' '), /left the quick path/);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('a diff holding text the dispatch hook reads as an unfilled placeholder reaches the judge as commands', () => {
+  const env = built();
+  try {
+    env.edit(`${FIX}const url = \`\${API_URL}/tax\`; // Hello {USER_NAME}\n`);
+    const res = env.check();
+    assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+    const prompt = promptOf(res.stdout);
+    assert.deepStrictEqual(unfilledPlaceholders({ prompt, description: 'qa: contract [focused]' }), []);
+    assert.ok(!prompt.includes('{USER_NAME}'));
+    assert.ok(prompt.includes('src/tax.js') && prompt.includes(`diff ${env.base}..HEAD`), 'the judge is told what changed and how to read it');
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('check with nothing to commit but an excluded golden still prints the prompt', () => {
+  const env = built();
+  try {
+    assert.strictEqual(env.check().status, 0);
+    fs.mkdirSync(path.join(env.wt, 'test', 'golden'), { recursive: true });
+    env.edit('pixels\n', 'test/golden/a.txt');
+    const again = env.check();
+    assert.strictEqual(again.status, 0, again.stdout + again.stderr);
+    assert.match(again.stdout, /\nprompt:\n/);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('contract refuses a run whose begin did not finish', () => {
+  const { ledger } = require('./helpers.js');
+  const { setupRepo, BRANCH, WHY, BRIEF } = require('./quick_helpers.js');
+  const env = setupRepo();
+  try {
+    git(env.root, ['worktree', 'add', '-q', env.wt, '-b', BRANCH, 'main']);
+    for (const args of [['init', env.runDir, env.base], ['quick', env.runDir, WHY], ['skip', env.runDir, 'survey', `quick: ${WHY}`]]) {
+      assert.strictEqual(ledger(env.root, args).status, 0);
+    }
+    fs.writeFileSync(path.join(env.runDir, 'ticket-brief.md'), BRIEF);
+    fs.writeFileSync(path.join(env.runDir, 'done.draft.md'), draftOf());
+    const res = env.quick('contract', [env.runDir, '--files', 'src/**']);
+    assert.strictEqual(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /quick\.js begin/);
+    assert.deepStrictEqual(env.gates(), []);
+  } finally {
+    rmDir(env.parent);
+  }
+});

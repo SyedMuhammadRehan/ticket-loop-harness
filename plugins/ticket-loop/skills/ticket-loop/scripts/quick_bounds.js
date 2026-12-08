@@ -37,11 +37,12 @@ function changeOf(runDir) {
   if (!wt || !base) return null;
   const tree = contentOf(wt, { untracked: true });
   if (!tree) return null;
-  const res = spawnSync('git', ['-C', wt, 'diff', '--numstat', '--no-renames', base, tree], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+  // -z: git quotes a name with non-ASCII or special characters otherwise, and a quoted name matches no glob.
+  const res = spawnSync('git', ['-C', wt, 'diff', '--numstat', '-z', '--no-renames', base, tree], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
   if (res.status !== 0) return null;
   const files = [];
   let lines = 0;
-  for (const row of res.stdout.split('\n').filter(Boolean)) {
+  for (const row of res.stdout.split('\0').filter(Boolean)) {
     const [added, removed, ...name] = row.split('\t');
     files.push(name.join('\t').replace(/\\/g, '/'));
     lines += (Number(added) || 0) + (Number(removed) || 0);

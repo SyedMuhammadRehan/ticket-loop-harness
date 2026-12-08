@@ -194,3 +194,36 @@ test('begin installs dependencies when none can be reused, pubGet before codegen
     rmDir(env.parent);
   }
 });
+
+test('begin finishes a run whose worktree was made and nothing else', () => {
+  const env = setup();
+  try {
+    git(env.root, ['worktree', 'add', '-q', env.wt, '-b', BRANCH, 'main']);
+    const res = env.begin();
+    assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+    assert.deepStrictEqual(env.kinds(), ['init', 'quick', 'skip', 'skip', 'skip', 'baseline']);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('begin leaves a worktree that holds work, or sits off the base, to Stage 0', async (t) => {
+  const states = {
+    'untracked work': (env) => fs.writeFileSync(path.join(env.wt, 'notes.txt'), 'half done\n'),
+    'a commit past the base': (env) => git(env.wt, ['commit', '-q', '--allow-empty', '-m', 'earlier work']),
+  };
+  for (const [name, make] of Object.entries(states)) {
+    await t.test(name, () => {
+      const env = setup();
+      try {
+        git(env.root, ['worktree', 'add', '-q', env.wt, '-b', BRANCH, 'main']);
+        make(env);
+        const res = env.begin();
+        assert.strictEqual(res.status, NOT_QUICK, res.stdout + res.stderr);
+        assert.strictEqual(chain.exists(env.runDir), false);
+      } finally {
+        rmDir(env.parent);
+      }
+    });
+  }
+});
