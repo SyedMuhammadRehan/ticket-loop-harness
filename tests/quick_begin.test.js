@@ -6,56 +6,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { mkTmpDir, rmDir, runScript, ledger, SCRIPTS_DIR, REPO_ROOT } = require('./helpers.js');
+const { mkTmpDir, rmDir, ledger, SCRIPTS_DIR, REPO_ROOT } = require('./helpers.js');
+const { TICKET, BRANCH, WHY, PASSES, git, profileOf, setupRepo } = require('./quick_helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
-const QUICK = path.join(SCRIPTS_DIR, 'quick.js');
-const TICKET = 'QK-1';
-const BRANCH = `ticket/${TICKET}`;
-const WHY = 'round the tax line to two places, one function in one module';
-const PASSES = 'node -e "process.exit(0)"';
 const NOT_QUICK = 3;
-const STEP_TIMEOUT_MS = 120000;
-
-function git(cwd, args) {
-  const res = spawnSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
-  assert.strictEqual(res.status, 0, `git ${args.join(' ')}: ${res.stderr}`);
-  return res.stdout.trim();
-}
-
-function profileOf(over = {}) {
-  return {
-    verify: { test: PASSES, analyze: PASSES },
-    hooks: { stopGate: { extensions: ['.js'], mode: 'full', baseRef: 'main' } },
-    ...over,
-  };
-}
-
-// The repo sits one level inside its temp dir, so the worktree beside it is this fixture's alone.
-function setup({ profile = profileOf(), files = {} } = {}) {
-  const parent = mkTmpDir('tl-qbegin');
-  const root = path.join(parent, 'repo');
-  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
-  git(root, ['init', '-q']);
-  git(root, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
-  if (profile !== null) {
-    fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify(profile));
-  }
-  fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\ndeps-*.txt\n');
-  fs.writeFileSync(path.join(root, 'src', 'tax.js'), 'module.exports = (n) => n;\n');
-  for (const [rel, text] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), text);
-  git(root, ['add', '-A']);
-  git(root, ['commit', '-qm', 'base']);
-  const runDir = path.join(root, '.agents', 'ticket-runs', TICKET);
-  const wt = path.join(parent, `ticket-${TICKET}`);
-  const begin = (args = [TICKET, '--why', WHY], opts = {}) =>
-    runScript(opts.script || QUICK, ['begin', ...args], { cwd: root, timeoutMs: STEP_TIMEOUT_MS, ...opts });
-  const kinds = () => chain.records(runDir).map((r) => r.kind);
-  const branchExists = () => git(root, ['branch', '--list', BRANCH]) !== '';
-  return { parent, root, runDir, wt, begin, kinds, branchExists, base: git(root, ['rev-parse', 'HEAD']) };
-}
+const setup = setupRepo;
 
 function assertUntouched(env, { worktree = false, branch = false } = {}) {
   assert.strictEqual(chain.exists(env.runDir), false, 'no chain');
