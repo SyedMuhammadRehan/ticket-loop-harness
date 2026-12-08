@@ -8,7 +8,7 @@ const chain = require('./chain.js');
 const policy = require('./policy.js');
 const { withoutBom } = require('./load_config.js');
 const trust = require('./trust.js');
-const { contentOf } = require('./criterion_runner.js');
+const { contentOf, treeWithout } = require('./criterion_runner.js');
 
 const MAX_DISPATCHES = 25;
 const MAX_REPLANS = 2;
@@ -341,17 +341,28 @@ function commitsOff(runDir) {
   return readConfig(runDir).commits === false;
 }
 
+// A run's signed bundle is committed to its branch after the run closes. Every tree a result is
+// held against leaves that one file out, or the commit that attests a run would undo its passes.
+function ownBundle(runDir) {
+  return `.agents/attestations/${path.basename(path.resolve(runDir))}.bundle.json`;
+}
+
+// The files a check ran on, as the tree a commit of them would have.
+function runContent(runDir, cwd) {
+  return contentOf(cwd, { untracked: commitsOff(runDir), without: [ownBundle(runDir)] });
+}
+
 // The tree at the tip of the run's branch: what a push or a merge of it would ship. When the
 // loop does not commit, what ships is the worktree's files, new ones included.
 function shippedTree(runDir) {
   const branch = `ticket/${path.basename(path.resolve(runDir))}`;
   if (commitsOff(runDir)) {
     const wt = runWorktree(runDir);
-    const tree = wt ? contentOf(wt, { untracked: true }) : null;
+    const tree = wt ? contentOf(wt, { untracked: true, without: [ownBundle(runDir)] }) : null;
     return tree ? { branch, tree, uncommitted: true } : null;
   }
-  const out = gitLines(repoRootOf(runDir), ['rev-parse', '--verify', '--quiet', `${branch}^{tree}`]);
-  return out && out[0] ? { branch, tree: out[0].trim() } : null;
+  const tree = treeWithout(repoRootOf(runDir), `refs/heads/${branch}`, [ownBundle(runDir)]);
+  return tree ? { branch, tree } : null;
 }
 
 
@@ -367,6 +378,7 @@ module.exports = {
   requireTrusted,
   shippedTree,
   commitsOff,
+  runContent,
   CHECK_METHODS,
   budgetPath,
   closedPath,

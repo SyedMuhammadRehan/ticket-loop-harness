@@ -14,9 +14,8 @@ const { isQuick, boundsProblem } = require('./quick_bounds.js');
 const { PASSING_VERDICTS } = require('./integrity.js');
 const attest = require('./attest.js');
 const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./dispatches.js');
-const { contentOf } = require('./criterion_runner.js');
 const { fillJudgePrompt } = require('./judge_prompt.js');
-const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, CRITERION_HEAD } = require('./run_core.js');
+const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, runContent, CRITERION_HEAD } = require('./run_core.js');
 
 const USAGE =
   'usage: quick.js begin <TICKET> --why "<the change, and why it is small>"\n' +
@@ -289,7 +288,7 @@ function checkCriterion(root, runDir, wt, id) {
 // The files as they were when the whole suite last ran, with a verify gate recorded since.
 function alreadyVerified(runDir, wt) {
   const suite = chain.last(runDir, 'suite');
-  const content = contentOf(wt, { untracked: commitsOff(runDir) });
+  const content = runContent(runDir, wt);
   if (!suite || !content || suite.payload.content !== content) return false;
   return done(runDir, 'gate', (r) => r.payload.stage === 'verify' && r.seq > suite.seq);
 }
