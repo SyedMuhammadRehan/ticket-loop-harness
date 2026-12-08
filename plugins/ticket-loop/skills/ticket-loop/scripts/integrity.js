@@ -9,6 +9,7 @@ const { shippedTree, budgetPath, closedPath, sealedFile, caps, readConfig, sameP
 const { modelProblems, openDispatches, describeOpen } = require('./dispatches.js');
 const { counters } = require('./budget.js');
 const { decisionProblems } = require('./decisions.js');
+const { quickState } = require('./quick_bounds.js');
 
 const PASSING_VERDICTS = ['APPROVE', 'APPROVE_WITH_COMMENTS'];
 // Criteria whose command is a test that can be seen failing before the change.
@@ -296,7 +297,7 @@ function completeness(runDir) {
     criteria.length > 0 &&
     criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false) &&
     (!requireTestFirst || criteria.every((c) => c.testFirst !== 'missing'));
-  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, head, passed };
+  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, head, ...quickState(runDir), passed };
 }
 
 function cmdVerify(runDir) {

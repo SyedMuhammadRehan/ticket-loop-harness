@@ -24,9 +24,13 @@ const MAX_STAGE_LINES = 60;
 const MAX_DESCRIPTION_CHARS = 500;
 
 const router = () => fs.readFileSync(SKILL, 'utf8');
-const stageFiles = () => fs.readdirSync(STAGES).filter((f) => f.endsWith('.md')).sort();
+const NUMBERED = /^[0-9][0-9]-/;
+const stageFiles = () => fs.readdirSync(STAGES).filter((f) => f.endsWith('.md') && NUMBERED.test(f)).sort();
+// The quick path is the whole procedure for a small ticket, in one file beside the stages.
+const QUICK = 'quick.md';
+const playbookFiles = () => [...stageFiles(), QUICK];
 const stageText = (file) => fs.readFileSync(path.join(STAGES, file), 'utf8');
-const playbook = () => [router(), ...stageFiles().map(stageText)].join('\n');
+const playbook = () => [router(), ...playbookFiles().map(stageText)].join('\n');
 const stageNumbers = () => stageFiles().map((f) => (/^# Stage (\S+)/m.exec(stageText(f)) || [])[1]);
 
 test('each stage file is one whole-numbered stage, in the order a run executes them', () => {
@@ -60,7 +64,7 @@ test('stage numbers cited anywhere point at stages that exist', () => {
   const stages = new Set(stageNumbers());
   const citing = [
     SKILL,
-    ...stageFiles().map((f) => path.join(STAGES, f)),
+    ...playbookFiles().map((f) => path.join(STAGES, f)),
     path.join(PLUGIN, 'agents', 'ticket-loop-qa.md'),
     path.join(PLUGIN, 'skills', 'qa-check', 'SKILL.md'),
     path.join(PLUGIN, 'skills', 'ticket-loop', 'report-template.md'),
@@ -85,8 +89,13 @@ test('the router carries the loop near its top and fits inside what a compaction
   assert.ok(!/^## Stage \d/m.test(body), 'no stage procedure lives in the router');
 });
 
+test('every file in stages/ is a numbered stage or the quick path', () => {
+  const others = fs.readdirSync(STAGES).filter((f) => !NUMBERED.test(f) && f !== QUICK);
+  assert.deepStrictEqual(others, [], 'a file here that the playbook tests do not read is unchecked procedure');
+});
+
 test('no stage file outgrows one sitting', () => {
-  for (const file of stageFiles()) {
+  for (const file of playbookFiles()) {
     const lines = stageText(file).split('\n').length;
     assert.ok(lines <= MAX_STAGE_LINES, `${file} is ${lines} lines; the budget is ${MAX_STAGE_LINES}. Move rationale to README.md`);
   }

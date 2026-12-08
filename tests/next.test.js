@@ -38,7 +38,7 @@ test('next walks a run from preflight to closed, naming each stage file in turn'
   try {
     const before = next(root, runDir);
     assert.strictEqual(before.stage, 0);
-    assert.deepStrictEqual(files(before), ['00-preflight.md']);
+    assert.deepStrictEqual(files(before), ['quick.md', '00-preflight.md']);
     for (const f of before.read) assert.ok(fs.existsSync(f), `${f} is a real file`);
 
     ok(root, ['init', runDir, 'base123']);

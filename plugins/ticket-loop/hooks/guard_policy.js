@@ -264,7 +264,7 @@ const PROTECTED_REFS = [
 // script one of these by exact name.
 // Scripts that act on a run: they are handed its directory, and their own checks decide what
 // they do with it.
-const RUN_SCRIPTS = new Set(['freeze_done.js', 'validate_done.js', 'ledger.js', 'chain.js', 'survey.js', 'publish.js', 'notify.js', 'handoff.js']);
+const RUN_SCRIPTS = new Set(['freeze_done.js', 'validate_done.js', 'ledger.js', 'chain.js', 'survey.js', 'publish.js', 'notify.js', 'handoff.js', 'quick.js', 'report.js']);
 // Scripts the playbook runs that take no run dir. The installed plugin's own path is control
 // plane mid-run, so without this the guard refuses the harness its own tools. Two of them write
 // to a path they are given (memory.js, dashboard.js --out), so none may be handed a protected one.

@@ -1,0 +1,99 @@
+'use strict';
+// The QA judge's prompt, filled from the run's records: prompts/qa_agent.md with every
+// placeholder as stages/09-adversarial-qa.md says to fill it.
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const chain = require('./chain.js');
+const { completeness } = require('./integrity.js');
+const { readConfig } = require('./run_core.js');
+
+const TEMPLATE = path.join(__dirname, '..', 'prompts', 'qa_agent.md');
+// The dispatch hook refuses a prompt holding what it reads as an unfilled placeholder, and a diff can hold one.
+const { unfilledPlaceholders } = require(path.join(__dirname, '..', '..', '..', 'hooks', 'dispatch_guard.js'));
+const PLACEHOLDER = /\{([A-Z][A-Z0-9_]{2,})\}/g;
+const DEFAULT_PROMPT_BUDGET_CHARS = 32000;
+const MAX_GIT_OUTPUT = 256 * 1024 * 1024;
+
+// The judge pastes these paths into bash, where a backslash is an escape.
+const shown = (p) => path.resolve(p).replace(/\\/g, '/');
+
+function gitText(worktree, args) {
+  const res = spawnSync('git', ['-C', worktree, '-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: MAX_GIT_OUTPUT });
+  return res.status === 0 ? res.stdout : `(git ${args.join(' ')} failed: ${String(res.stderr || (res.error && res.error.message) || '').trim()})\n`;
+}
+
+function diffBlock(worktree, commands, statArgs, budget) {
+  const command = (args) => `git -C ${shown(worktree)} ${args.join(' ')}`;
+  const parts = commands.map((args) => ({ args, out: gitText(worktree, args) }));
+  const status = parts.find((p) => p.args[0] === 'status');
+  const dirty = status && status.out.trim() ? '\nThe status is not empty: there is work outside any commit.' : '';
+  const full = parts.map((p) => `\`${command(p.args)}\`:\n${p.out.trim() ? p.out : '(nothing)\n'}`).join('\n');
+  const refused = unfilledPlaceholders({ prompt: full }).length > 0;
+  if (full.length <= budget && !refused) return `${dirty}\n\n${full}`;
+  const why = refused ? 'holds text in braces that a dispatch may not carry' : `is ${full.length} characters, more than this prompt carries`;
+  return (
+    `${dirty}\n\nThe diff ${why}. What changed:\n` +
+    `${gitText(worktree, statArgs)}\nRead it yourself:\n${commands.map((args) => `  ${command(args)}`).join('\n')}\n`
+  );
+}
+
+function diffText({ runDir, worktree, baseSha, scope }, budget) {
+  if (scope.scope !== 'DELTA') {
+    return diffBlock(worktree, [['diff', `${baseSha}..HEAD`], ['status', '--porcelain'], ['diff', 'HEAD']], ['diff', '--stat', baseSha], budget);
+  }
+  const verdict = chain.last(runDir, 'verdict');
+  const findings = ((verdict && verdict.payload.findings) || []).map((f) => `- [${f.severity}] ${f.anchor} — ${f.text}`);
+  return (
+    `\n\nThe findings sealed at verdict seq ${scope.priorVerdictSeq}:\n${findings.join('\n') || '- none'}\n` +
+    diffBlock(worktree, [['diff', scope.since]], ['diff', '--stat', scope.since], budget)
+  );
+}
+
+function checkResults(runDir) {
+  const done = completeness(runDir);
+  const criteria = done.criteria.map((c) => `${c.id} ${c.result}${c.by ? ` by ${c.by}` : ''}${c.atHead === false ? ' (the tip has moved since)' : ''}`);
+  const whole = done.wholeSuite || {};
+  return `${criteria.join('; ') || 'no criterion checked'}. Whole suite: test ${whole.test || 'none'}, analyze ${whole.analyze || 'none'}.`;
+}
+
+function conventions(runDir) {
+  const stack = readConfig(runDir).stack || 'unknown';
+  const map = path.join(runDir, 'codebase-map.md');
+  return fs.existsSync(map) ? `${map}, and the ${stack} stack` : `the conventions evident in the surrounding code (stack: ${stack})`;
+}
+
+function readingScope(scope) {
+  const outside = (scope.outsideScope || []).length ? ` Changed outside every declared slice scope: ${scope.outsideScope.join(', ')}` : '';
+  if (scope.scope === 'DELTA') {
+    return (
+      `a judge ruled at verdict seq ${scope.priorVerdictSeq}; the prior findings and the change since ${scope.since} are below; ` +
+      `confirm each finding is resolved and nothing regressed${outside}`
+    );
+  }
+  if (scope.scope === 'FOCUSED') {
+    return `read the changed files, these importers of them: ${(scope.consumerFiles || []).join(', ') || 'none'}, and the contract artifacts; skip the wider sweep${outside}`;
+  }
+  return `sweep as widely as the contract and diff warrant${outside}`;
+}
+
+// `scope` is what `ledger.js qascope` printed for this review.
+function fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope }) {
+  const run = shown(runDir);
+  const budget = Number((readConfig(runDir).dispatchPolicy || {}).promptBudgetChars) || DEFAULT_PROMPT_BUDGET_CHARS;
+  const values = {
+    TICKET: path.basename(path.resolve(runDir)),
+    RUN_DIR: run,
+    SCRIPTS_DIR: shown(scriptsDir),
+    WORKTREE_PATH: shown(worktree),
+    BASE_SHA: baseSha,
+    DIFF: diffText({ runDir, worktree, baseSha, scope }, budget),
+    CHECK_RESULTS: checkResults(runDir),
+    CONVENTIONS: conventions(runDir),
+    QA_SCOPE: readingScope(scope),
+  };
+  // One pass, so a brace in the diff is never read as a placeholder of the template.
+  return fs.readFileSync(TEMPLATE, 'utf8').replace(PLACEHOLDER, (whole, name) => (name in values ? values[name] : whole));
+}
+
+module.exports = { fillJudgePrompt };

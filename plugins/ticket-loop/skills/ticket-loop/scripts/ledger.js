@@ -58,6 +58,7 @@ const { cmdDecision } = require('./decisions.js');
 const { cmdRed, cmdCheck, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const { cmdKeepContext } = require('./run_context.js');
+const { boundsProblem, cmdQuick, cmdEscalate } = require('./quick_bounds.js');
 const {
   PASSING_VERDICTS,
   STAGE_PROOF,
@@ -223,6 +224,8 @@ function cmdGate(runDir, stage, evidence) {
     const whole = regressionFor(runDir);
     const unrun = whole.required ? ['test', 'analyze'].filter((part) => ['missing', 'stale'].includes(whole[part])) : [];
     if (unrun.length) refuse(regression.explain(unrun[0], whole[unrun[0]]));
+    const outgrown = boundsProblem(runDir);
+    if (outgrown) refuse(outgrown);
   }
   if (stage === 'verify' && !chain.ofKind(runDir, 'decision').length) {
     console.error(
@@ -484,7 +487,7 @@ function cmdSkip(runDir, stage, reason) {
 }
 
 // Read-only, and never an error for an ordinary state: the playbook asks this before every stage.
-function cmdNext(runDir, asJson) {
+function cmdNext(runDir, asJson, full) {
   const next = require('./next.js');
   const missing = next.stageFilesMissing();
   if (missing.length) {
@@ -492,7 +495,7 @@ function cmdNext(runDir, asJson) {
     process.exit(1);
   }
   if (chain.exists(runDir)) requireChain(runDir);
-  const state = next.nextStep(runDir, { isClosed, counters, completeness, readConfig });
+  const state = next.nextStep(runDir, { isClosed, counters, completeness, readConfig }, { full });
   process.stdout.write(asJson ? JSON.stringify(state, null, 2) + '\n' : next.render(state));
 }
 
@@ -668,6 +671,7 @@ function main() {
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
         '       ledger.js pause <runDir> --note "<what is in flight>"  (hand the run to a new session; writes resume.md)\n' +
         '       ledger.js keep-context <runDir> --reason "<what the person said>"  (the person chose to keep this session past its limit)\n' +
+        '       ledger.js quick <runDir> "<the change, and why it is small>" | escalate <runDir> "<why it is not>"\n' +
         '       ledger.js patch <runDir> --out <file>  (the change, base to the worktree, for a person to apply and commit)\n' +
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
         '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
@@ -697,7 +701,7 @@ function main() {
     case 'skip':
       return cmdSkip(runDir, rest[0], rest.slice(1).join(' '));
     case 'next':
-      return cmdNext(runDir, asJson);
+      return cmdNext(runDir, asJson, argv.includes('--full'));
     case 'red':
       return cmdRed(runDir, rest[0], { cwd: checkCwd, timeoutMs });
     case 'baseline':
@@ -746,6 +750,10 @@ function main() {
       return cmdPause(runDir, pauseNote);
     case 'keep-context':
       return cmdKeepContext(runDir, revisionReason);
+    case 'quick':
+      return cmdQuick(runDir, rest.join(' '));
+    case 'escalate':
+      return cmdEscalate(runDir, rest.join(' '));
     case 'patch':
       return cmdPatch(runDir, outFile);
     default:

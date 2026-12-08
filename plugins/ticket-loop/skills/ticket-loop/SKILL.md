@@ -20,8 +20,8 @@ where the run stands, and the stage file says what to do there.
 3. When that stage's gate is recorded, or the stage is skipped with its sealed reason
    (`ledger.js skip`), go back to 1. Stop when `next` says CLOSED.
 
-Run 1 again whenever you are unsure where you are, after any compaction or interruption, and
-on RESUME. With no run yet it sends you to Stage 0.
+Run 1 again whenever you are unsure where you are, after any compaction or interruption, and on
+RESUME. With no run yet it names `quick.md` first (a small ticket; `--full` skips it), then Stage 0.
 
 `<SKILL_DIR>` is `${CLAUDE_SKILL_DIR}`; `next` prints it on every call. The write guard refuses
 the scripts from anywhere else. `<runDir>` is `<repo>/.agents/ticket-runs/<TICKET>`, absolute.
@@ -52,8 +52,7 @@ Keep going only on their answer: `ledger.js keep-context <runDir> --reason "<the
 **Asking the person.** When `_meta.notify.canReply`, ask in the session AND with
 `notify.js ask "<q naming the glob>" --option .. --option .. --run <runDir>` (approval seq →
 `ledger.js clear ... --approval <seq>`); no answer means park that slice and do the rest.
-**Constants:** STRIKES_PER_CLASS=3, MAX_REPLANS=2, MAX_DISPATCHES=25.
-**Failure classes:** BUILD, TEST, TOKEN, RUNTIME, QA_BLOCK, GOLDEN_UPDATE_REQUIRED, FLAKY_VERIFIER.
+**Constants:** STRIKES_PER_CLASS=3, MAX_REPLANS=2, MAX_DISPATCHES=25. **Failure classes:** BUILD, TEST, TOKEN, RUNTIME, QA_BLOCK, GOLDEN_UPDATE_REQUIRED, FLAKY_VERIFIER.
 
 **What is mechanical, and what is yours.** Hooks and scripts enforce the caps, the freeze, the
 risk-path fence, the gates, the sealed record and publishing; README.md lists each and gives
@@ -75,6 +74,7 @@ Each is `<SKILL_DIR>/stages/<file>`. `next` names the one to read; this list is 
 
 | Stage | File | Ends when |
 |---|---|---|
+| Quick path | `quick.md` | `quick.js finish` closes the run, or `quick.js escalate` returns it to this table |
 | 0 Preflight | `00-preflight.md` | `ledger.js init` has created the run |
 | 1 Intake | `01-intake.md` | gate `intake` |
 | 2 Fast-track check | `02-fast-track-check.md` | decided, inside Stage 1 |

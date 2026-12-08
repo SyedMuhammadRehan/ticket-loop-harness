@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
 const regression = require('./regression.js');
+const { isQuick } = require('./quick_bounds.js');
 
 const SKILL_DIR = path.join(__dirname, '..');
 const STAGES_DIR = path.join(SKILL_DIR, 'stages');
@@ -23,6 +24,8 @@ const STAGE_FILES = {
   10: '10-failure-loop.md',
   11: '11-report-and-close.md',
 };
+// The whole procedure for a run sealed as quick, and the first file a ticket with no run reads.
+const QUICK_FILE = path.join(STAGES_DIR, 'quick.md');
 // Stages a run may pass over, each only with a sealed reason.
 const SKIPPABLE = { survey: 3, design: 4, approach: 5 };
 const BLOCK = 'BLOCK';
@@ -72,6 +75,15 @@ function decide(state) {
   return step(11, 'the report is gated; close the run');
 }
 
+// Which of quick.md's steps a quick run is at, from the stage a full run would be at.
+function quickStepOf(stage, verdict, begun) {
+  if (!begun) return 'begin';
+  if (stage <= 6) return 'contract';
+  if (stage === 7) return 'build';
+  if (stage === 9) return verdict && verdict !== BLOCK ? 'finish' : 'judge';
+  return stage === 11 ? 'finish' : 'check';
+}
+
 const FIRST_WORKTREE_STAGE = 7;
 const DEFAULT_WORKTREE_PREFIX = '../ticket-';
 
@@ -83,11 +95,14 @@ function worktreeOf(runDir, ledger) {
   return path.resolve(repo, `${prefix}${path.basename(abs)}`);
 }
 
-function nextStep(runDir, ledger) {
+function nextStep(runDir, ledger, opts = {}) {
   const ticket = path.basename(path.resolve(runDir));
   const base = { ticket, runDir: path.resolve(runDir), skillDir: SKILL_DIR, scriptsDir: __dirname };
   if (!chain.exists(runDir)) {
-    return { ...base, ...step(0, 'no run has been started for this ticket'), state: 'not started' };
+    const preflight = step(0, 'no run has been started for this ticket');
+    if (opts.full || ledger.readConfig(runDir).quick === false) return { ...base, ...preflight, state: 'not started' };
+    const why = 'no run has been started; quick.md decides whether this is a small ticket';
+    return { ...base, stage: 0, why, read: [QUICK_FILE, ...preflight.read], state: 'not started' };
   }
   if (ledger.isClosed(runDir)) {
     return { ...base, stage: null, why: 'the run is closed; a new pass is "ledger.js archive" then "init --restart"', read: [], state: 'closed' };
@@ -106,6 +121,11 @@ function nextStep(runDir, ledger) {
     verdict: c.verdict,
     verdictAfterLastCheck: !!lastVerdict && (!lastCheck || lastVerdict.seq > lastCheck.seq),
   });
+  const skipped = chain.ofKind(runDir, 'skip').map((r) => r.payload.stage);
+  // `quick.js begin` ends with the three skips and the baseline; without them it did not finish.
+  const begun = Object.keys(SKIPPABLE).every((s) => c.gates.includes(s) || skipped.includes(s)) && chain.ofKind(runDir, 'baseline').length > 0;
+  const quickStep = isQuick(runDir) ? quickStepOf(decided.stage, c.verdict, begun) : null;
+  if (quickStep) decided.read = [QUICK_FILE];
   // Work from Stage 7 on happens in the ticket worktree; a dry run stops before making one.
   const worktree = worktreeOf(runDir, ledger);
   const needsWorktree = decided.stage >= FIRST_WORKTREE_STAGE && !fs.existsSync(worktree);
@@ -120,6 +140,7 @@ function nextStep(runDir, ledger) {
     ...base,
     ...decided,
     state: 'open',
+    ...(quickStep ? { quickStep } : {}),
     worktree,
     gates: c.gates,
     skipped: chain.ofKind(runDir, 'skip').map((r) => `${r.payload.stage} (${r.payload.reason})`),
@@ -141,6 +162,7 @@ function render(s) {
   lines.push(s.stage === null ? `run ${s.ticket}: CLOSED` : `run ${s.ticket}: Stage ${s.stage} — ${STAGE_NAMES[s.stage]}`);
   lines.push(`why: ${s.why}`);
   for (const file of s.read) lines.push(`read: ${file}`);
+  if (s.quickStep) lines.push(`quick step: ${s.quickStep}`);
   if (s.state === 'open') {
     lines.push(`gated: ${s.gates.join(', ') || 'nothing yet'}${s.skipped.length ? ` · skipped: ${s.skipped.join('; ')}` : ''}`);
     if (s.criteria.length) lines.push(`criteria: ${s.criteria.join(', ')}`);
@@ -153,7 +175,7 @@ function render(s) {
 }
 
 function stageFilesMissing() {
-  return Object.values(STAGE_FILES).filter((f) => !fs.existsSync(path.join(STAGES_DIR, f)));
+  return [...Object.values(STAGE_FILES), path.basename(QUICK_FILE)].filter((f) => !fs.existsSync(path.join(STAGES_DIR, f)));
 }
 
 module.exports = { nextStep, render, decide, STAGE_FILES, SKIPPABLE, stageFilesMissing };

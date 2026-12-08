@@ -22,7 +22,7 @@ const STEP = runContext ? runContext.RUN_CONTEXT_STEP : 0;
 
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
-const RUN_START = /\bledger\.js["']?\s+init\b/;
+const RUN_START = /\b(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\b/;
 const KEEP = /--keep-context\b/;
 
 function isRunStart(command) {

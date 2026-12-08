@@ -3,6 +3,7 @@
 const path = require('path');
 const chain = require('./chain.js');
 const { importersOf } = require('./importers.js');
+const { escalatedAfterVerdict } = require('./quick_bounds.js');
 const { caps, requireChain, requireOpen, readConfig, gitLines, riskPathsFromConfig, globToRegExp } = require('./run_core.js');
 
 const DEFAULT_SMALL_DIFF_LINES = 60;
@@ -93,7 +94,10 @@ function cmdQaScope(runDir, worktree, baseRef) {
   if (added > threshold) reasons.push(`${added} inserted line(s) exceeds qaScope.smallDiffLines (${threshold})`);
 
   // Risk is judged since the verdict, not since base.
-  const delta = withRun && readable ? deltaSinceVerdict(runDir, tree, riskPaths) : null;
+  // The last judge read a quick run; one that has left the quick path is read whole.
+  const leftQuick = withRun && escalatedAfterVerdict(runDir);
+  if (leftQuick) reasons.push('the run left the quick path after its last verdict, so this judge reads the whole change');
+  const delta = withRun && readable && !leftQuick ? deltaSinceVerdict(runDir, tree, riskPaths) : null;
   let scope;
   let why;
   if (delta && !delta.outside.length && !delta.risk.length) {
