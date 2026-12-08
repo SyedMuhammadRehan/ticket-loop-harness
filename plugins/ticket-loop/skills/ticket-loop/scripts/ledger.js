@@ -487,7 +487,7 @@ function cmdSkip(runDir, stage, reason) {
 }
 
 // Read-only, and never an error for an ordinary state: the playbook asks this before every stage.
-function cmdNext(runDir, asJson) {
+function cmdNext(runDir, asJson, full) {
   const next = require('./next.js');
   const missing = next.stageFilesMissing();
   if (missing.length) {
@@ -495,7 +495,7 @@ function cmdNext(runDir, asJson) {
     process.exit(1);
   }
   if (chain.exists(runDir)) requireChain(runDir);
-  const state = next.nextStep(runDir, { isClosed, counters, completeness, readConfig });
+  const state = next.nextStep(runDir, { isClosed, counters, completeness, readConfig }, { full });
   process.stdout.write(asJson ? JSON.stringify(state, null, 2) + '\n' : next.render(state));
 }
 
@@ -701,7 +701,7 @@ function main() {
     case 'skip':
       return cmdSkip(runDir, rest[0], rest.slice(1).join(' '));
     case 'next':
-      return cmdNext(runDir, asJson);
+      return cmdNext(runDir, asJson, argv.includes('--full'));
     case 'red':
       return cmdRed(runDir, rest[0], { cwd: checkCwd, timeoutMs });
     case 'baseline':

@@ -10,3 +10,5 @@ implement inline at Stage 7, and keep everything
 else (worktree, chain, frozen done-list, verification, ONE QA dispatch, report, close). If a
 condition turns out false mid-way, stop, write the approach record, continue on the full path,
 and say so in the report.
+A ticket that meets all four before any run exists takes `quick.md` instead, which
+`ledger.js next` names first; this stage is for a run already on the full path.

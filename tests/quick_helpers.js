@@ -76,8 +76,8 @@ function begun({ profile, draft = draftOf(), beginArgs = [] } = {}) {
 }
 
 // A run with its contract frozen and the change made, waiting for its check. `red` names a
-// criterion whose command is run, and must fail, before the change.
-function built({ red, ...opts } = {}) {
+// criterion whose command is run, and must fail, before the change; `edit: false` leaves the change unmade.
+function built({ red, edit = true, ...opts } = {}) {
   const env = begun(opts);
   const res = env.contract();
   assert.strictEqual(res.status, 0, res.stdout + res.stderr);
@@ -85,7 +85,7 @@ function built({ red, ...opts } = {}) {
     const failed = ledger(env.root, ['red', env.runDir, red, '--cwd', env.wt]);
     assert.strictEqual(failed.status, 0, failed.stdout + failed.stderr);
   }
-  env.edit();
+  if (edit) env.edit();
   return env;
 }
 
