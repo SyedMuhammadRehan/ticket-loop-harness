@@ -453,6 +453,19 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   under `hooks.stopGate.maxCommandChars`, every file once, stopping at the first batch that
   fails. A command the platform refuses to start is reported as NOT verified, and mid-run that
   blocks the "done" claim like a failing suite.
+- **A small ticket takes the quick path, and "small" is counted** — `quick.js` runs the full
+  path's own commands as child processes, four steps for a run (`begin`, `contract`, `check`,
+  `finish`), so every record is written by the command that writes it on the full path and
+  `ledger.js verify` reads a quick run as it reads any other. A run sealed as quick is held to
+  bounds by `ledger.js gate verify` and again by `ledger.js close`, against the change from the
+  base to the worktree's files: at most `quick.maxFiles` files and `quick.maxLines` lines, no
+  path under a `riskPaths` glob whether cleared or not, no change to `deps.lockfile`, and a
+  change that cannot be measured is refused. `quick.js escalate` seals the end of the quick
+  path; `close` then refuses until a judge has ruled on the run as a full one. `begin` exits 3
+  and changes nothing where Stage 0 would ask a person; `contract` refuses a manual or runtime
+  criterion; `finish` refuses without a passing verdict. The judge's prompt and the report are
+  written by scripts (`judge_prompt.js`, `report.js`): the diff handed to the judge and the
+  `verify` output in the report are what git and the ledger printed.
 
 ### Followed, not enforced — instructions in the prompts
 
@@ -629,6 +642,12 @@ breaches, and that is judgement.
   only through `ledger.js addition` (see above), so a removed or reworded criterion is TAMPERED.
   What the new line says is still judgement: the QA judge reads both files from disk and BLOCKs
   a contradiction.
+- **Whether a quick ticket was small in the ways code cannot count.** The bounds count files,
+  lines, risk paths and the lockfile. That there was one obvious way to build it, and no new
+  API or permission behaviour, is the orchestrator's call; the judge reads the diff with full
+  verdict authority either way.
+- **The reason a run was called quick.** The sentence in the `quick` record, repeated on each
+  sealed skip, is the orchestrator's word. It is in the report under Known gaps for you to read.
 
 ### Adversarial QA
 

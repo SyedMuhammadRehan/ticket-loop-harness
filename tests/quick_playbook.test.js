@@ -95,6 +95,7 @@ test('quick.md fits in 60 lines and every quick.js subcommand it names exists', 
   const implemented = new Set([...fs.readFileSync(path.join(SCRIPTS_DIR, 'quick.js'), 'utf8').matchAll(/case '([a-z]+)':/g)].map((m) => m[1]));
   const cited = new Set([...text.matchAll(/quick\.js ([a-z]+)\b/g)].map((m) => m[1]));
   assert.deepStrictEqual([...cited].sort(), ['begin', 'check', 'contract', 'escalate', 'finish']);
+  assert.ok(text.includes('**Summary:**'), 'handoff.js takes the pull request title from the brief\'s Summary line');
   for (const step of cited) assert.ok(implemented.has(step), `quick.md runs "quick.js ${step}", which quick.js does not implement`);
 });
 

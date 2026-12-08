@@ -35,6 +35,9 @@ independent review alone.
 - **Small tickets, against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
   sample per cell): no difference in the result, on Opus or Haiku, at 6 to 20 times the cost. The
   one difference: under a risk path the loop stopped and asked; plain Claude Code made the change.
+- **Small tickets on the quick path** (0.61.0, two runs, one sample each): the same sealed record
+  in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
+  $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
 - **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): 6 of 6 passed
   against tests the agent never saw, each built around a trap. Plain Claude Code has not been run
   on it yet, so this shows the loop works, not that it beats the alternative. Its judge also
@@ -138,7 +141,7 @@ plugins/ticket-loop/
     SKILL.md                         # /ticket-loop:setup: profile, health check, and both canaries
   skills/ticket-loop/
     SKILL.md                         # the playbook's router: the loop and the rules that hold in every stage
-    stages/                          # one file per stage (0–11), read when `ledger.js next` names it — STACK-AGNOSTIC
+    stages/                          # one file per stage (0–11) and quick.md, read when `ledger.js next` names it — STACK-AGNOSTIC
     report-template.md               # the evidence report's schema
     prompts/                         # implementer / fixer / adversarial-QA subagent prompts
     scripts/
@@ -179,6 +182,10 @@ plugins/ticket-loop/
       publish.js                     # push the ticket branch, open the PR/MR, update the ticket — only on consent
       run_in.js                      # run a check command with the worktree as its directory, any stack
       notify.js                      # reach the person on every channel they set up; ask, and seal the answer
+      quick.js                       # the quick path for a small ticket: begin, contract, check, finish, escalate
+      quick_bounds.js                # what a quick run may change, held at the verify gate and at close
+      judge_prompt.js                # the QA judge's prompt filled from the run's records
+      report.js                      # report.md written from the sealed records, verify and cost output as printed
     config.example.json              # profiles for Flutter / Python / Go — copy ONE
 settings.example.json                # manual hook registration + an OPTIONAL permissions deny list
 tests/                               # node:test suite for the scripts + hooks (node tests/run.js)
@@ -209,6 +216,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `requireWholeSuite` | default `true`: a run passes only when the whole `verify.test` and `verify.analyze` at the branch tip broke nothing that worked on the base (`ledger.js baseline` then `ledger.js suite`). `false` leaves completeness to the criteria, for a repo whose whole suite cannot run per ticket; an org policy with `requireWholeSuite: true` refuses that |
 | `maxStartContext` | how much context a session may already carry when a run starts (default 200000 tokens; 0 turns the check off). Over it, the write guard refuses `ledger.js init` and says to start a new session, because every call in the run would re-send that earlier work. `--keep-context "<why>"` starts it anyway and records why |
 | `maxRunContext` | how much context a run's main session may reach (default 250000 tokens; 0 turns the check off). Past it the hooks refuse edits, commands and dispatches and Claude asks you: hand off with `ledger.js pause`, or keep going with `ledger.js keep-context --reason "<your answer>"`, which raises the run's limit by 100000. You are warned once at 80% |
+| `quick` | `{ "maxFiles": 6, "maxLines": 200 }` by default: what a small ticket on the quick path (`stages/quick.md`, four `quick.js` calls with the same sealed record) may change before `ledger.js gate verify` and `close` refuse it and it must be escalated to the full path. A `riskPaths` file or a lockfile change always escalates. `false` turns the quick path off; `/ticket-loop <TICKET> --full` skips it for one run |
 | `attribution.commitTrailer` | repo policy on AI attribution: a trailer string appended to every worktree commit (for teams that require disclosure), or `null` (default) for clean commits with none. The implementer is also barred from AI-style narration comments — new code must be indistinguishable from the code around it |
 
 Copy one profile out of `config.example.json` to `.agents/ticket-loop.config.json` and edit.

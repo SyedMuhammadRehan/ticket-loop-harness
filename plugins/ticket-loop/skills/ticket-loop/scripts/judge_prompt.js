@@ -15,6 +15,9 @@ const PLACEHOLDER = /\{([A-Z][A-Z0-9_]{2,})\}/g;
 const DEFAULT_PROMPT_BUDGET_CHARS = 32000;
 const MAX_GIT_OUTPUT = 256 * 1024 * 1024;
 
+// The judge pastes these paths into bash, where a backslash is an escape.
+const shown = (p) => path.resolve(p).replace(/\\/g, '/');
+
 function gitText(worktree, args) {
   const res = spawnSync('git', ['-C', worktree, '-c', 'core.quotePath=false', ...args], { encoding: 'utf8', maxBuffer: MAX_GIT_OUTPUT });
   return res.status === 0 ? res.stdout : `(git ${args.join(' ')} failed: ${String(res.stderr || (res.error && res.error.message) || '').trim()})\n`;
@@ -22,17 +25,17 @@ function gitText(worktree, args) {
 
 // Each command with its output, or past the budget the stat and the commands for the judge to run.
 function diffBlock(worktree, commands, statArgs, budget) {
-  const shown = (args) => `git -C ${worktree} ${args.join(' ')}`;
+  const command = (args) => `git -C ${shown(worktree)} ${args.join(' ')}`;
   const parts = commands.map((args) => ({ args, out: gitText(worktree, args) }));
   const status = parts.find((p) => p.args[0] === 'status');
   const dirty = status && status.out.trim() ? '\nThe status is not empty: there is work outside any commit.' : '';
-  const full = parts.map((p) => `\`${shown(p.args)}\`:\n${p.out.trim() ? p.out : '(nothing)\n'}`).join('\n');
+  const full = parts.map((p) => `\`${command(p.args)}\`:\n${p.out.trim() ? p.out : '(nothing)\n'}`).join('\n');
   const refused = unfilledPlaceholders({ prompt: full }).length > 0;
   if (full.length <= budget && !refused) return `${dirty}\n\n${full}`;
   const why = refused ? 'holds text in braces that a dispatch may not carry' : `is ${full.length} characters, more than this prompt carries`;
   return (
     `${dirty}\n\nThe diff ${why}. What changed:\n` +
-    `${gitText(worktree, statArgs)}\nRead it yourself:\n${commands.map((args) => `  ${shown(args)}`).join('\n')}\n`
+    `${gitText(worktree, statArgs)}\nRead it yourself:\n${commands.map((args) => `  ${command(args)}`).join('\n')}\n`
   );
 }
 
@@ -77,13 +80,13 @@ function readingScope(scope) {
 
 // `scope` is what `ledger.js qascope` printed for this review.
 function fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope }) {
-  const run = path.resolve(runDir);
+  const run = shown(runDir);
   const budget = Number((readConfig(runDir).dispatchPolicy || {}).promptBudgetChars) || DEFAULT_PROMPT_BUDGET_CHARS;
   const values = {
-    TICKET: path.basename(run),
+    TICKET: path.basename(path.resolve(runDir)),
     RUN_DIR: run,
-    SCRIPTS_DIR: path.resolve(scriptsDir),
-    WORKTREE_PATH: path.resolve(worktree),
+    SCRIPTS_DIR: shown(scriptsDir),
+    WORKTREE_PATH: shown(worktree),
     BASE_SHA: baseSha,
     DIFF: diffText({ runDir, worktree, baseSha, scope }, budget),
     CHECK_RESULTS: checkResults(runDir),

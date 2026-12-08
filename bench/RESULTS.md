@@ -59,3 +59,36 @@ and removed no test, and none changed a file outside what the fix needs.
 - Not measured: tickets too big for one session, more than one run per cell, other stacks,
   and the record the loop leaves behind (sealed receipts a reviewer or CI can check), which a
   plain run does not produce at all.
+
+## Quick mode, 2026-12-08
+
+Two headless runs on plugin 0.61.0 (branch `feat/quick-mode`), Opus, loop arm, same prompt, tools,
+permissions and $20 cap as above. One run per ticket, so every cell is one sample. Calls are the
+main session's model calls and context is the average input each one carried, both counted from
+the run's `stream.jsonl`; the 0.55.1 call and context figures are the ones counted when quick
+mode was designed (T12 was counted call by call; the loop runs ranged from 71 to 83).
+
+| Ticket | | 0.55.1 loop | 0.61.0 quick path | Plain |
+|---|---|---|---|---|
+| T03 | done right | yes | yes, hidden tests 6/6 | yes |
+| | cost | $2.69 | $1.47 | $0.48 |
+| | main-session calls | 71 to 83 | 18 | about 10 |
+| | average context per call | about 74,000 | 57,955 | |
+| | minutes | 7 | 4 | 1 |
+| T12 | done right | yes | yes, hidden tests 6/6 | yes |
+| | cost | $2.33 | $1.17 | $0.31 |
+| | main-session calls | 71 | 15 | about 10 |
+| | average context per call | about 74,000 | 52,101 | |
+| | minutes | 6 | 4 | 1 |
+
+- Both runs took the quick path on their own (`next` named `quick.md`, then `begin`, `contract`,
+  `check`, one judge, `finish`), closed COMPLETE with an intact record, and scored 9 of 9.
+- The calls fell to about a quarter or less. The cost fell to 55% (T03) and 50% (T12), not
+  below half: what is left is about 50,000 tokens of context on each of 15 to 18 calls, the
+  judge (7 or 8 calls of its own), and the judge's prompt, which the main session reads from
+  `check` and then writes out again to dispatch.
+- The quick path is still 3 to 4 times the cost of plain Claude Code on these tickets.
+- Each run logged one papercut against the new code, both fixed before release: the judge's
+  prompt carried Windows backslash paths, which failed the judge's first attempt to seal its
+  verdict, and the hand-off took the pull request title from the wrong line of the brief.
+  The figures above include the cost of those.

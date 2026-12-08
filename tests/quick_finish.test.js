@@ -208,6 +208,7 @@ test('finish prints the publish command for each act the person said yes to, and
     const res = env.finish();
     assert.strictEqual(res.status, 0, res.stdout + res.stderr);
     assert.match(res.stdout, /publish\.js.* --act push/);
+    assert.doesNotMatch(res.stdout.split('\n').find((l) => l.includes('publish.js')), /\\/);
     assert.doesNotMatch(res.stdout, /--act pr\b/);
     assert.strictEqual(git(env.root, ['remote']), '', 'nothing was given a remote to reach');
   } finally {

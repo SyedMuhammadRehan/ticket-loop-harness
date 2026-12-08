@@ -28,6 +28,8 @@ const USAGE =
 
 const SKILL_DIR = path.join(__dirname, '..');
 const LEDGER = path.join(__dirname, 'ledger.js');
+// A printed path is pasted into bash, where a backslash is an escape.
+const shown = (p) => String(p).replace(/\\/g, '/');
 const NOT_QUICK = 3;
 const MAX_CHILD_OUTPUT = 64 * 1024 * 1024;
 const SKIPPED_STAGES = ['survey', 'design', 'approach'];
@@ -198,8 +200,8 @@ function begin(argv) {
   const lessons = cfg.memoryFile ? step('lessons', [path.join(__dirname, 'memory.js'), 'read', cfg.memoryFile]) : '';
   process.stdout.write(
     (lessons.trim() ? `lessons (${cfg.memoryFile}):\n${lessons.trim()}\n` : '') +
-      `runDir: ${runDir}\nworktree: ${wt}\ntest: ${cfg.verify.test}\nanalyze: ${cfg.verify.analyze || 'none'}\n` +
-      `next: write ${path.join(runDir, 'ticket-brief.md')} and ${path.join(runDir, 'done.draft.md')}, then quick.js contract\n`
+      `runDir: ${shown(runDir)}\nworktree: ${shown(wt)}\ntest: ${cfg.verify.test}\nanalyze: ${cfg.verify.analyze || 'none'}\n` +
+      `next: write ${shown(path.join(runDir, 'ticket-brief.md'))} and ${shown(path.join(runDir, 'done.draft.md'))}, then quick.js contract\n`
   );
 }
 
@@ -232,7 +234,7 @@ function contract(argv) {
     if (asksAPerson) {
       process.stderr.write(
         `quick: ${CRITERION_HEAD.exec(asksAPerson)[1]} is a ${KINDS_NEEDING_A_PERSON.exec(asksAPerson)[0]} criterion, which a person or a browser decides.\n` +
-          `  Hand the run to the stage files: quick.js escalate ${runDir} "<why the ticket is not small>"\n`
+          `  Hand the run to the stage files: quick.js escalate ${shown(runDir)} "<why the ticket is not small>"\n`
       );
       process.exit(1);
     }
@@ -248,7 +250,7 @@ function contract(argv) {
     if (!done(runDir, 'slice', (r) => r.payload.id === id)) ledger(`slice ${id}`, ['slice', id, '--files', files]);
   }
   process.stdout.write(
-    `next: write the failing test, node ${LEDGER} red ${runDir} <C-id> --cwd <worktree>, make the change, then quick.js check ${runDir} --decision "<line>"\n`
+    `next: write the failing test, node ${shown(LEDGER)} red ${shown(runDir)} <C-id> --cwd <worktree>, make the change, then quick.js check ${shown(runDir)} --decision "<line>"\n`
   );
 }
 
@@ -338,7 +340,7 @@ function handOver(step, ledger, runDir, wt) {
   if (commitsOff(runDir)) {
     const patch = path.join(runDir, `${ticket}.patch`);
     if (!fs.existsSync(patch)) ledger('patch', ['patch', '--out', patch]);
-    process.stdout.write(`the loop committed nothing; apply the change with: git apply ${patch}\n`);
+    process.stdout.write(`the loop committed nothing; apply the change with: git apply ${shown(patch)}\n`);
     return;
   }
   const bundleRel = `.agents/attestations/${ticket}.bundle.json`;
@@ -353,7 +355,7 @@ function handOver(step, ledger, runDir, wt) {
   const consent = chain.first(runDir, 'consent');
   const acts = PUBLISH_ACTS.filter((act) => consent && consent.payload.acts[act]);
   if (acts.length) process.stdout.write('the person said yes to these, in this order:\n');
-  for (const act of acts) process.stdout.write(`  node ${path.join(__dirname, 'publish.js')} ${runDir} --worktree ${wt} --act ${act}\n`);
+  for (const act of acts) process.stdout.write(`  node ${shown(path.join(__dirname, 'publish.js'))} ${shown(runDir)} --worktree ${shown(wt)} --act ${act}\n`);
 }
 
 function finish(argv) {
@@ -368,7 +370,7 @@ function finish(argv) {
     process.stderr.write(
       verdict
         ? `quick: finish needs a passing verdict, and the last one (seq ${verdict.seq}) is ${verdict.payload.verdict}:\n${blocks.join('\n')}\n` +
-            `  Fix what blocks, then quick.js check ${runDir} --decision "<line>" --tokens <n> --ms <n> and dispatch the judge again.\n`
+            `  Fix what blocks, then quick.js check ${shown(runDir)} --decision "<line>" --tokens <n> --ms <n> and dispatch the judge again.\n`
         : `quick: finish needs a passing verdict, and the run has no verdict: dispatch the judge quick.js check printed.\n`
     );
     process.exit(1);
@@ -389,7 +391,7 @@ function finish(argv) {
   if (open.length) {
     process.stderr.write(
       `quick: ${open.length} dispatch(es) have no outcome:\n${open.map((o) => `  - ${describeOpen(o)}`).join('\n')}\n` +
-        `  Record each with node ${LEDGER} outcome ${runDir} <seq> ok|died, then finish.\n`
+        `  Record each with node ${shown(LEDGER)} outcome ${shown(runDir)} <seq> ok|died, then finish.\n`
     );
     process.exit(1);
   }
@@ -412,13 +414,13 @@ function finish(argv) {
   }
   if (!closed) ledger('close', ['close']);
   handOver(step, ledger, runDir, wt);
-  process.stdout.write(`report: ${report}\n`);
+  process.stdout.write(`report: ${shown(report)}\n`);
 }
 
 function escalate(argv) {
   const runDir = quickRun(argv, 'escalate');
   stepsFor(repoRootOf(runDir), runDir).ledger('escalate', ['escalate', argv.slice(1).join(' ')]);
-  process.stdout.write(`next: node ${LEDGER} next ${runDir}\n`);
+  process.stdout.write(`next: node ${shown(LEDGER)} next ${shown(runDir)}\n`);
 }
 
 function main() {

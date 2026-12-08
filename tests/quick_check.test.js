@@ -99,8 +99,11 @@ test("check commits, runs the suite and every criterion, records the decisions a
     const prompt = promptOf(res.stdout);
     assert.doesNotMatch(prompt, PLACEHOLDER);
     assert.deepStrictEqual(unfilledPlaceholders({ prompt, description: 'qa: contract [focused]' }), []);
-    // git names the worktree by its real path, which on Windows is not the temp dir's short one.
-    for (const part of [env.runDir, fs.realpathSync.native(env.wt), env.base, SCRIPTS_DIR, TICKET, '+module.exports = (n) => Math.round(n * 100) / 100;', 'C1 PASS by command', 'skip the wider sweep']) {
+    // The judge runs these in bash, where a backslash is an escape; git names the worktree by its real path.
+    const slashed = (p) => p.replace(/\\/g, '/');
+    assert.doesNotMatch(prompt.slice(0, prompt.indexOf('## What you are judging')), /\\/, 'no path in the instructions carries a backslash');
+    assert.doesNotMatch(prompt, /ledger\.js verdict [^\n]*\\[A-Za-z]/);
+    for (const part of [slashed(env.runDir), slashed(fs.realpathSync.native(env.wt)), env.base, slashed(SCRIPTS_DIR), TICKET, '+module.exports = (n) => Math.round(n * 100) / 100;', 'C1 PASS by command', 'skip the wider sweep']) {
       assert.ok(prompt.includes(part), `the prompt lacks "${part}"`);
     }
   } finally {

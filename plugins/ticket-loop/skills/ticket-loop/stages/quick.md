@@ -16,9 +16,9 @@ failing command's output: fix that and run the same step again; it skips what is
    separately and add `--push yes|no --pr yes|no --ticket yes|no --who "<who answered>"`.
    Exit 3 means it is not a run to open alone: read the file it names. It prints `runDir`,
    `worktree`, the verify commands and any lessons.
-2. **Contract.** Write `<runDir>/ticket-brief.md`: the ACs numbered and verbatim, a RISK SCAN
-   (every `riskPaths` area the ticket implies, and any test deleted or weakened), and a line
-   `quick: <the sentence>`. Write `<runDir>/done.draft.md`:
+2. **Contract.** Write `<runDir>/ticket-brief.md`: `**Summary:** <the ticket's title>`, the ACs
+   numbered and verbatim, a RISK SCAN (every `riskPaths` area the ticket implies, and any test
+   deleted or weakened), and a line `quick: <the sentence>`. Write `<runDir>/done.draft.md`:
 
    ```markdown
    # Done — <TICKET>

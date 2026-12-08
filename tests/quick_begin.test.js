@@ -34,10 +34,12 @@ test('begin opens a quick run in one call: worktree, init, baseline, the quick r
       chain.ofKind(env.runDir, 'skip').map((r) => [r.payload.stage, r.payload.reason]),
       ['survey', 'design', 'approach'].map((s) => [s, `quick: ${WHY}`])
     );
-    for (const line of [`runDir: ${env.runDir}`, `worktree: ${env.wt}`, `test: ${PASSES}`, `analyze: ${PASSES}`]) {
+    const slashed = (p) => p.replace(/\\/g, '/');
+    for (const line of [`runDir: ${slashed(env.runDir)}`, `worktree: ${slashed(env.wt)}`, `test: ${PASSES}`, `analyze: ${PASSES}`]) {
       assert.ok(res.stdout.includes(line), `expected "${line}" in:\n${res.stdout}`);
     }
     assert.match(res.stdout, /next: write .*ticket-brief\.md and .*done\.draft\.md, then quick\.js contract\s*$/);
+    assert.doesNotMatch(res.stdout.slice(res.stdout.indexOf('runDir:')), /\\/, 'a printed path is pasted into bash, where a backslash is an escape');
     assert.strictEqual(JSON.parse(ledger(env.root, ['verify', env.runDir]).stdout).intact, true);
   } finally {
     rmDir(env.parent);
