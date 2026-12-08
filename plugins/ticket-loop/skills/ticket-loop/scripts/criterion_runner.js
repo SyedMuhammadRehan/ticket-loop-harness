@@ -128,7 +128,6 @@ function contentOf(cwd, { untracked = false, without = [] } = {}) {
   }
 }
 
-// The tree of a commit with the paths in `without` left out; null when git cannot answer.
 function treeWithout(cwd, rev, without) {
   const scratch = path.join(os.tmpdir(), `tl-index-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
   const git = (args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_INDEX_FILE: scratch } });

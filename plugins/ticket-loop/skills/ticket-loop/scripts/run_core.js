@@ -347,7 +347,6 @@ function ownBundle(runDir) {
   return `.agents/attestations/${path.basename(path.resolve(runDir))}.bundle.json`;
 }
 
-// The files a check ran on, as the tree a commit of them would have.
 function runContent(runDir, cwd) {
   return contentOf(cwd, { untracked: commitsOff(runDir), without: [ownBundle(runDir)] });
 }
