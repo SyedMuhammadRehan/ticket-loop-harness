@@ -13,14 +13,12 @@ function lastGiven(text) {
   return all.length ? all[all.length - 1][1] : null;
 }
 
-// The session's final answer decides. A session that ended without repeating the judge's report
-// still carries it in the transcript, as the judge's reply to the dispatch.
+// A session that ended without repeating the judge's report still carries it in the transcript.
 function assessmentOf(finalText, transcript = '') {
   return lastGiven(finalText) || lastGiven(transcript);
 }
 
-// The findings the judge marked as blocking. Its prompt lists the three labels on one line,
-// separated by bars; a finding carries one label alone.
+// The prompt lists the three labels together, separated by bars; a finding carries one alone.
 const MUST_FIX = /^\s*[-*]\s*\**\[MUST FIX\]/gm;
 const mustFixCount = (text) => (String(text || '').match(MUST_FIX) || []).length;
 

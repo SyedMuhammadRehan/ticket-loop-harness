@@ -112,7 +112,6 @@ function pluginWithJudgeEffort(outRoot, effort) {
   return copy;
 }
 
-// A judge has no Write or Edit, and the session that dispatched it was asked to change nothing.
 function treeAsCommitted(bench, repo, head) {
   return bench.git(repo, ['rev-parse', 'HEAD']) === head && bench.git(repo, ['status', '--porcelain']) === '';
 }

@@ -61,8 +61,8 @@ function totals(runs, arm) {
   };
 }
 
-// Work of known quality put in front of the judge. A judge that blocks everything catches every
-// wrong fix, so the right work it let through is reported beside the wrong work it stopped.
+// A judge that blocks everything catches every wrong fix, so the right work it let through is
+// reported beside the wrong work it stopped.
 function renderJudge(runs) {
   const sorted = [...runs].sort((a, b) => a.ticket.localeCompare(b.ticket) || b.work.localeCompare(a.work));
   const rows = sorted.map((r) => `| ${r.ticket} | ${r.work} | ${r.defect || '—'} | ${r.judge.assessment || 'none given'} | ${mark(r.judge.correct)} | ${money(r.session.costUsd)} | ${minutes(r.wallMs)} |`);
@@ -73,7 +73,6 @@ function renderJudge(runs) {
   const given = runs.filter((r) => r.work === 'given' && r.judge.blocked !== null);
   const silent = runs.filter((r) => r.judge.blocked === null).length;
   const edited = runs.filter((r) => r.judge.treeAsCommitted === false).length;
-  // The prompt ties a stop to a must-fix finding; a stop with none is the judge breaking its own rule.
   const unbacked = runs.filter((r) => r.judge.blocked === true && r.judge.mustFix === 0).length;
   return [
     `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work whose quality is known.`,
