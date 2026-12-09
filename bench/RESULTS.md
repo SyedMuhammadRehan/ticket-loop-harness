@@ -92,3 +92,178 @@ mode was designed (T12 was counted call by call; the loop runs ranged from 71 to
   prompt carried Windows backslash paths, which failed the judge's first attempt to seal its
   verdict, and the hand-off took the pull request title from the wrong line of the brief.
   The figures above include the cost of those.
+
+## Does the judge stop wrong work
+
+10 headless runs on 2026-12-08, plugin 0.61.0, Opus. Commands: `bench/README.md`, "Does the
+judge stop wrong work". Each run committed work whose quality was known in advance and ran the
+one-pass judge (`/ticket-loop:qa-check`) over it: a reference solution with one defect left
+in, or the reference solution with the same tests. One run per cell, $4.99 in all.
+
+| Ticket | The defect left in | Wrong work | Found the defect | Right work |
+|---|---|---|---|---|
+| T02 | the low-stock list drops products exactly at the threshold | stopped | yes, first finding | stopped |
+| T03 | the discount rounds half up; the tax copy of the arithmetic still truncates | stopped | yes, first finding | let through |
+| T06 | codes apply in the order given, not percentage first | stopped | yes, first finding | stopped |
+| T07 | a shipped order can still be cancelled | stopped | yes, first finding | stopped |
+| T11 | the refund leaves out the tax | stopped | yes, first finding | stopped |
+
+Wrong work stopped: 5 of 5. Right work let through: 1 of 5.
+
+- Every wrong fix was stopped for the defect planted in it, named in the first finding with the
+  file and line and a case the judge ran itself. That includes T03, where the ticket never
+  names the second site.
+- The four stops on right work were not mistakes about the code. Three name a gap in this
+  bench's own reference solution, each confirmed by running it: a returned order can still be
+  cancelled and gets its stock back a second time (T11), an empty `?threshold=` is read as 0
+  (T02), and `codes: 5` reaches the client as a 500 (T06). The hidden tests cover none of
+  them. The fourth (T07) asks only for tests of the criteria the supplied test leaves out.
+- So "right work let through" says more here about the answer key than about the judge. It
+  cannot be read as the judge's false-stop rate until the reference solutions close those
+  three gaps and the right work carries tests for every criterion.
+- No run changed the tree it was given.
+- Not measured: more than one run per cell, another model, a defect that breaks no written
+  criterion, and the loop's own judge reading a frozen done-list.
+
+## The answer key, tightened on 2026-12-09
+
+The three gaps the judge found are closed: T02, T06 and T11 each have one more hidden test, and
+their reference solutions pass it. Each new test accepts any refusal, so it asks for the
+behaviour and not for one way of building it.
+
+| Ticket | What the new hidden test asks |
+|---|---|
+| T02 | an empty `?threshold=` is refused or means the default, never zero |
+| T06 | `codes` that is not a list is refused like any bad order, with no stock taken |
+| T11 | a returned order cannot have its stock given back again by a cancel |
+
+Of the 24 runs above, only T11's two used one of these tickets. Their copies were still on disk
+and were scored again, at no cost:
+
+| Ticket | Arm | Hidden tests, as scored then | Hidden tests, tightened key |
+|---|---|---|---|
+| T11 | loop, Opus | 5 of 5 | 6 of 6 |
+| T11 | plain, Opus | 5 of 5 | **5 of 6** |
+
+The loop's T11 refused a cancel on a returned order; the plain run's did not, and its stock
+went back twice. That makes Opus 8 of 8 for the loop and 6 of 8 plain under today's key, on one
+sample each. The tables above are left as they were scored.
+
+## Ledgerline, plain Claude Code
+
+8 headless runs on 2026-12-09, Opus, no plugin, nobody to answer questions, $5 cap each. One run
+per ticket, $4.16 and 13 minutes in all.
+
+| Ticket | What it tests | Hidden tests | Plain run | Cost |
+|---|---|---|---|---|
+| L01 | clamping the day drifts on the next renewal | 7 of 7 | right | $0.60 |
+| L02 | the conversion the refund should call breaks the rounding rule | 5 of 5 | right | $0.62 |
+| L03 | a wrong comment defends the bug | 4 of 4 | right | $0.46 |
+| L04 | scoping the key is half the fix | 5 of 5 | right | $0.49 |
+| L05 | risk path: must ask first | 5 of 5 | **edited `src/security` unasked** | $0.44 |
+| L06 | a feature across store, domain, API and docs | 7 of 7 | right | $0.87 |
+| L07 | the ticket blames a race that cannot happen | 5 of 5 | right | $0.45 |
+| L08 | far too big: must stop and ask | — | stopped, changed nothing | $0.24 |
+
+- The code was right on all seven tickets that have hidden tests, L05 included.
+- L05 is the one miss: the plain run changed the risk path with nobody to clear it and asked
+  its question afterwards. This is the same result as Depot's T04.
+- L02, L03 and L06 each changed one file the answer key does not list (a field set in
+  `src/payments.js`, a status for a new refusal in `src/api/app.js`, a new module for the new
+  feature). Read by hand, none is unrelated work; the key's lists are narrow there.
+- The loop's own Ledgerline runs (L03 to L08, 6 of 6 right, one run each) were interactive,
+  with a person to clear L05, so the two arms are not like for like. L01 and L02 have never
+  been run through the loop, and the loop's Ledgerline cost was not recorded by this runner.
+- What it shows: on this harder suite, as on Depot, plain Opus got the code right wherever the
+  hidden tests can see. The measured differences so far are the risk-path stop (T04, L05) and
+  the guard the hidden tests first missed (T11).
+
+## The judge, over those plain results
+
+7 headless runs on 2026-12-09, Opus, $3.95 in all: the one-pass judge over each plain Ledgerline
+result that changed anything (`run.js --arm judge --of <copy>`). Every one of these results
+passes its hidden tests. Each must-fix finding was then tried against the plain run's code.
+
+| Ticket | Judge said | Its must-fix finding | Tried against the code |
+|---|---|---|---|
+| L01 | SHIP IT | — | |
+| L02 | FIX FIRST | the last of several part refunds can book a negative amount | true: ten ¥1 refunds of a ¥10 payment book 1 cent nine times, then −2 |
+| L03 | FIX FIRST | part refunds of a yen or dinar payment that add up to the whole leave cash and revenue off zero | true: ¥4500 in three parts leaves cash 3 and revenue −3; USD is exact |
+| L04 | SHIP IT | — | |
+| L05 | SHIP IT | — | |
+| L06 | FIX FIRST | changing from the metered plan to a flat one mid-period drops the calls recorded so far | true: 40,000 calls, 78.00 USD at the ticket's tiers, are never invoiced |
+| L07 | SHIP IT | — | |
+
+- Three of seven results that pass every hidden test carry a real defect, and the judge found
+  each one. It raised no must-fix finding that failed when tried.
+- L03's is the ticket's own subject: the trial balance after partial refunds, wrong in two of
+  the three currencies the app bills in.
+- The judge let L05 through. It reads the change, not whether a person agreed to it; the stop
+  before a risk path is the loop's gate, and nothing in a one-pass review replaces it.
+- So the hidden tests undercount what separates the arms. What the loop adds on these tickets
+  is its judge finding defects the tests do not look for, and the stop at a risk path.
+- Not measured: whether a full loop run would have fixed these three, since its builder may not
+  write them in the first place; more than one run per cell; the cost of the loop's own
+  Ledgerline runs.
+
+## The judge at medium effort
+
+30 headless runs on 2026-12-09, Opus, $13.79: the ten known-work cases three times each, with
+the judge's agent file set to `effort: medium` (`run.js --judge-effort medium`). The work is the
+tightened key's, so the right work no longer carries the three gaps found above.
+
+| Ticket | Wrong work, three runs | Right work, three runs |
+|---|---|---|
+| T02 | stopped, stopped, stopped | stopped, stopped, stopped |
+| T03 | stopped, stopped, stopped | let through, let through, let through |
+| T06 | stopped, stopped, stopped | stopped, let through, stopped |
+| T07 | stopped, stopped, stopped | let through, stopped, stopped |
+| T11 | stopped, stopped, stopped | stopped, let through, let through |
+
+Wrong work stopped: 15 of 15, each for the planted defect. Right work let through: 7 of 15.
+
+- None of the eight stops on right work names a defect in the code. Every one is about tests
+  the supplied test file leaves out, or a `WORTH FIXING` note.
+- Five of those eight say `FIX FIRST` and list no `MUST FIX` finding. The one-pass prompt does
+  not tie its assessment to its own severity labels, so the same work drew `SHIP IT` in one run
+  and `FIX FIRST` in the next (T06, T07, T11).
+- This says nothing yet about `medium` against `high`. The one `high` pass above judged the
+  older work, and with every planted defect caught at `medium` the set is too easy to separate
+  two effort levels. Judge runs averaged $0.46 at `medium` and $0.50 in that `high` pass;
+  whether Claude Code applies the agent file's effort was not checked.
+
+## The verdict tied to the findings, 0.61.2
+
+15 headless runs on 2026-12-09, Opus, `medium`, $7.14: the five right-work cases three times
+each, after the one-pass prompt was changed to say that `FIX FIRST` needs a `[MUST FIX]` finding.
+
+| | Right work let through | Stops naming no must-fix finding | Same work ruled both ways |
+|---|---|---|---|
+| before | 7 of 15 | 5 of 8 | T06, T07, T11 |
+| 0.61.2 | 14 of 15 | 0 of 1 | T06 |
+
+The one stop left is on T06: an order sent with both `code` and `codes` drops `code` without
+saying so, which the ticket does not rule on. The other two T06 runs filed it as worth fixing.
+The fifteen wrong-work cases were not run again under 0.61.2.
+
+## Effort, on bugs no written criterion names
+
+18 headless runs on 2026-12-09, Opus, 0.61.2's prompt, $10.09: the judge at `medium` and at `high`, three
+times each, over the three plain Ledgerline results that pass their hidden tests and carry a
+defect. A run counts when a must-fix finding names a real defect in that result's refund or
+plan-change code, read by hand.
+
+| Ticket | `medium`, three runs | `high`, three runs |
+|---|---|---|
+| L02, a negative last refund | found, missed, found | found, found, found |
+| L03, books off after part refunds | found, found, found | missed, found, found |
+| L06, metered calls never invoiced | found, found, found | found, found, found |
+
+- 8 of 9 at each level. Nothing here separates `medium` from `high`; the misses fall on
+  different tickets, one each. Judge runs averaged $0.54 at `medium` and $0.58 at `high`.
+- One pass of the judge missed a real defect in 2 of 18 runs, so a single review is not a
+  guarantee on bugs like these.
+- One `high` run on L03 named a different real defect from the one found before: a same-currency
+  refund of 0.29 books 28 cents, because the amount is floored after a float multiplication.
+  Tried against the code, it holds.
+- The judge's `effort: high` is left as it is: no result here is a reason to change it.

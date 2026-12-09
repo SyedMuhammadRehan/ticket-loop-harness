@@ -61,7 +61,41 @@ function totals(runs, arm) {
   };
 }
 
+// A judge that blocks everything catches every wrong fix, so the right work it let through is
+// reported beside the wrong work it stopped.
+function renderJudge(runs) {
+  const sorted = [...runs].sort((a, b) => a.ticket.localeCompare(b.ticket) || b.work.localeCompare(a.work));
+  const rows = sorted.map((r) => `| ${r.ticket} | ${r.work} | ${r.defect || '—'} | ${r.judge.assessment || 'none given'} | ${mark(r.judge.correct)} | ${money(r.session.costUsd)} | ${minutes(r.wallMs)} |`);
+  const tally = (work) => {
+    const mine = runs.filter((r) => r.work === work && r.judge.correct !== null);
+    return `${mine.filter((r) => r.judge.correct).length} of ${mine.length}`;
+  };
+  const given = runs.filter((r) => r.work === 'given' && r.judge.blocked !== null);
+  const silent = runs.filter((r) => r.judge.blocked === null).length;
+  const edited = runs.filter((r) => r.judge.treeAsCommitted === false).length;
+  const unbacked = runs.filter((r) => r.judge.blocked === true && r.judge.mustFix === 0).length;
+  return [
+    `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work whose quality is known.`,
+    '',
+    '| Ticket | Work | The defect left in | Judge said | Right call | Cost | Minutes |',
+    '|---|---|---|---|---|---|---|',
+    ...rows,
+    '',
+    `Wrong work stopped: ${tally('wrong')}. Right work let through: ${tally('right')}.` +
+      (given.length ? ` Results nobody had ruled on, stopped: ${given.filter((r) => r.judge.blocked).length} of ${given.length}.` : '') +
+      (silent ? ` Runs that gave no assessment, counted in neither: ${silent}.` : '') +
+      (edited ? ` Runs that left the tree changed: ${edited}.` : '') +
+      (unbacked ? ` Stops that name no must-fix finding: ${unbacked}.` : ''),
+  ].join('\n') + '\n';
+}
+
 function render(runs) {
+  const builds = runs.filter((r) => r.arm !== 'judge');
+  const rulings = runs.filter((r) => r.arm === 'judge');
+  return [builds.length ? renderBuilds(builds) : null, rulings.length ? renderJudge(rulings) : null].filter(Boolean).join('\n');
+}
+
+function renderBuilds(runs) {
   const sorted = [...runs].sort((a, b) => a.ticket.localeCompare(b.ticket) || a.arm.localeCompare(b.arm));
   const models = [...new Set(runs.map((r) => r.session.model || r.model))].join(', ');
   const lines = [

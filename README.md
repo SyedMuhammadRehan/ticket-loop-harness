@@ -35,13 +35,23 @@ independent review alone.
 - **Small tickets, against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
   sample per cell): no difference in the result, on Opus or Haiku, at 6 to 20 times the cost. The
   one difference: under a risk path the loop stopped and asked; plain Claude Code made the change.
+  Scored again after the hidden tests were tightened, a second appears: on the returns ticket the
+  plain run let a returned order be cancelled and restocked twice, and the loop's run refused it.
+- **The judge, shown work known to be wrong** (10 runs, one sample per cell): it stopped all five
+  wrong fixes, each for the defect planted in it. Three of its four stops on right work were real
+  gaps in the bench's own reference answers.
 - **Small tickets on the quick path** (0.61.0, two runs, one sample each): the same sealed record
   in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
   $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
 - **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): 6 of 6 passed
-  against tests the agent never saw, each built around a trap. Plain Claude Code has not been run
-  on it yet, so this shows the loop works, not that it beats the alternative. Its judge also
-  caught a renewal that would have billed nothing for a period's usage, which no hidden test covered.
+  against tests the agent never saw, each built around a trap. Plain Claude Code, run once per
+  ticket with nobody to ask, also got the code right on every ticket the hidden tests cover, at
+  $4.16 for all eight; its one miss was changing the risk path without asking. Three of those
+  seven passing results still carried a real defect the hidden tests do not look for (books a
+  few cents off after part refunds in yen and dinar, a negative refund, 40,000 metered calls
+  never invoiced), and the judge, run over them afterwards, found all three. In the loop's own
+  runs its judge caught a renewal that would have billed nothing for a period's usage, which no
+  hidden test covered either.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the

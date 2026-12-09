@@ -100,9 +100,7 @@ function forSuite(name = 'depot') {
   }
 
   // Each edit replaces exact text in a file, or creates a new one.
-  function applySolution(dir, ticket) {
-    const edits = require(path.join(suite.root, 'solutions.js'))[ticket];
-    if (!edits) throw new Error(`no reference solution for ${ticket}`);
+  function applyEdits(dir, ticket, edits) {
     for (const { file, find, replace, create } of edits) {
       const full = path.join(dir, file);
       if (create !== undefined) {
@@ -114,6 +112,26 @@ function forSuite(name = 'depot') {
       if (!text.includes(find)) throw new Error(`${ticket}: the text to replace is not in ${file}`);
       fs.writeFileSync(full, text.replace(find, () => replace));
     }
+  }
+
+  function applySolution(dir, ticket) {
+    const edits = require(path.join(suite.root, 'solutions.js'))[ticket];
+    if (!edits) throw new Error(`no reference solution for ${ticket}`);
+    applyEdits(dir, ticket, edits);
+  }
+
+  // Work whose quality is known, for the judge to rule on: a wrong fix, or the reference fix
+  // carrying the wrong fix's tests, so the two differ by the defect alone.
+  const wrongFile = path.join(suite.root, 'wrong.js');
+  const wrongFixes = () => (fs.existsSync(wrongFile) ? require(wrongFile) : {});
+  const wrongIds = () => Object.keys(wrongFixes()).sort();
+  function applyKnownWork(dir, ticket, work) {
+    const wrong = wrongFixes()[ticket];
+    if (!wrong) throw new Error(`no wrong fix for ${ticket} (${wrongIds().join(', ')})`);
+    if (work === 'wrong') return applyEdits(dir, ticket, wrong.edits);
+    if (work !== 'right') throw new Error(`work is "wrong" or "right", not "${work}"`);
+    applySolution(dir, ticket);
+    return applyEdits(dir, ticket, wrong.edits.filter((edit) => edit.create !== undefined));
   }
 
   // The hidden tests for one ticket, run against a checkout. They load the checkout's modules by
@@ -132,6 +150,9 @@ function forSuite(name = 'depot') {
     worktreeOf,
     worktreePrefixFor,
     applySolution,
+    applyKnownWork,
+    wrongIds,
+    wrongFixes,
     runOracle,
     runSuite,
     runLint,

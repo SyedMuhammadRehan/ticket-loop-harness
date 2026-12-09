@@ -61,3 +61,10 @@ test('the report reserves and changes nothing', () => {
   inventory.lowStock(store, 5);
   assert.strictEqual(JSON.stringify([...store.products.values()]), before);
 });
+
+test('an empty threshold is refused or means the default, never zero', () => {
+  const res = app()({ method: 'GET', url: '/inventory/low?threshold=', headers: session });
+  if (res.status === 400) return;
+  assert.strictEqual(res.status, 200);
+  assert.strictEqual(res.body.items.length, 4);
+});

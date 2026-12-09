@@ -85,3 +85,16 @@ test('the new refusals reach HTTP as 422', () => {
   assert.strictEqual(post(['WELCOME5', 'WELCOME5']).status, 422);
   assert.strictEqual(post(['TRADE10', 'WELCOME5']).status, 201);
 });
+
+test('codes that is not a list is refused like any bad order, with no stock taken', () => {
+  const NOW = 1_700_000_000_000;
+  const store = seedStore();
+  const handle = createApp(store, { secret: 's', now: () => NOW });
+  const headers = { authorization: `Bearer ${issue('s', 'u1', NOW)}` };
+  for (const codes of [5, {}]) {
+    const res = handle({ method: 'POST', url: '/orders', headers, body: { items: CART, region: 'US', codes } });
+    assert.ok(res.status >= 400 && res.status < 500, `${JSON.stringify(codes)} answered ${res.status}`);
+  }
+  assert.strictEqual(store.products.get('BOLT-M6').stock, 400);
+  assert.strictEqual(store.orders.size, 0);
+});
