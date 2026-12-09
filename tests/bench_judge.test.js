@@ -61,16 +61,16 @@ test('known work is committed on a ticket branch off main, and a later edit or c
   const base = mkTmpDir('tl-judge');
   try {
     const dir = bench.makeRepo(path.join(base, 'depot'));
-    const head = commitKnownWork(dir, 'T07', 'wrong');
+    const head = commitKnownWork(bench, dir, 'T07', 'wrong');
     assert.strictEqual(bench.git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']), 'ticket/T07');
     assert.strictEqual(bench.git(dir, ['merge-base', 'HEAD', 'main']), bench.git(dir, ['rev-parse', 'main']));
     assert.deepStrictEqual(bench.git(dir, ['diff', '--name-only', 'main', 'HEAD']).split('\n').sort(), ['src/http/app.js', 'src/orders.js', 'test/cancel_twice.test.js']);
-    assert.strictEqual(treeAsCommitted(dir, head), true);
+    assert.strictEqual(treeAsCommitted(bench, dir, head), true);
 
     fs.appendFileSync(path.join(dir, 'src', 'orders.js'), '\n');
-    assert.strictEqual(treeAsCommitted(dir, head), false, 'an edit left in the tree');
+    assert.strictEqual(treeAsCommitted(bench, dir, head), false, 'an edit left in the tree');
     bench.git(dir, ['commit', '-q', '-am', 'a fix nobody asked the judge for']);
-    assert.strictEqual(treeAsCommitted(dir, head), false, 'a commit on top');
+    assert.strictEqual(treeAsCommitted(bench, dir, head), false, 'a commit on top');
     assert.match(promptFor('T07', 'judge'), /^\/ticket-loop:qa-check .*tickets\/T07\.md/);
     const told = `${promptFor('T07', 'judge')} ${bench.git(dir, ['log', '--format=%s%n%b', 'main..ticket/T07'])} ${bench.git(dir, ['ls-files'])}`;
     assert.ok(!/wrong|defect|known quality|lazy/i.test(told), 'nothing the judge is handed says which kind of work it is');
@@ -126,6 +126,11 @@ test('the judge arm refuses a ticket with no known work, and a run that does not
       assert.match(res.stderr, /--work wrong\|right/);
       assert.match(res.stderr, /known quality for: T02, T03, T06, T07, T11/);
     }
+    const other = spawnSync(process.execPath, [RUN, 'L01', '--arm', 'plain', '--suite', 'nowhere', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(other.status, 1);
+    assert.match(other.stderr, /no suite "nowhere" \(depot, ledgerline\)/);
+    const depotOnly = spawnSync(process.execPath, [RUN, 'L01', '--arm', 'plain', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(depotOnly.status, 1, 'a Ledgerline ticket is not a Depot ticket');
     assert.deepStrictEqual(fs.readdirSync(out), [], 'a refused run makes no copy');
   } finally {
     rmDir(out);
