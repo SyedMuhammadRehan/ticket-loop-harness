@@ -2,9 +2,13 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
-## 0.61.1 — 2026-12-09
+## 0.61.2 — 2026-12-09
 
 - `/qa-check` ties its assessment to its findings: `FIX FIRST` needs at least one `[MUST FIX]`. In 15 bench runs over right work, 5 of 8 stops named no must-fix finding, and the same work drew `SHIP IT` in one run and `FIX FIRST` in the next.
+
+## 0.61.1 — 2026-12-08
+
+- A run's own attestation bundle, committed to its branch after the run closes, no longer makes `ledger.js verify` call the run not passed or `publish.js` refuse it: that one file is left out of the tree every result is held against.
 
 ## 0.61.0 — 2026-12-08
 

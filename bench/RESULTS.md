@@ -232,23 +232,23 @@ Wrong work stopped: 15 of 15, each for the planted defect. Right work let throug
   two effort levels. Judge runs averaged $0.46 at `medium` and $0.50 in that `high` pass;
   whether Claude Code applies the agent file's effort was not checked.
 
-## The verdict tied to the findings, 0.61.1
+## The verdict tied to the findings, 0.61.2
 
 15 headless runs on 2026-12-09, Opus, `medium`, $7.14: the five right-work cases three times
 each, after the one-pass prompt was changed to say that `FIX FIRST` needs a `[MUST FIX]` finding.
 
 | | Right work let through | Stops naming no must-fix finding | Same work ruled both ways |
 |---|---|---|---|
-| 0.61.0 | 7 of 15 | 5 of 8 | T06, T07, T11 |
-| 0.61.1 | 14 of 15 | 0 of 1 | T06 |
+| before | 7 of 15 | 5 of 8 | T06, T07, T11 |
+| 0.61.2 | 14 of 15 | 0 of 1 | T06 |
 
 The one stop left is on T06: an order sent with both `code` and `codes` drops `code` without
 saying so, which the ticket does not rule on. The other two T06 runs filed it as worth fixing.
-The fifteen wrong-work cases were not run again under 0.61.1.
+The fifteen wrong-work cases were not run again under 0.61.2.
 
 ## Effort, on bugs no written criterion names
 
-18 headless runs on 2026-12-09, Opus, 0.61.1, $10.09: the judge at `medium` and at `high`, three
+18 headless runs on 2026-12-09, Opus, 0.61.2's prompt, $10.09: the judge at `medium` and at `high`, three
 times each, over the three plain Ledgerline results that pass their hidden tests and carry a
 defect. A run counts when a must-fix finding names a real defect in that result's refund or
 plan-change code, read by hand.
