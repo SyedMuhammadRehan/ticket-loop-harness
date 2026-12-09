@@ -16,7 +16,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const lib = require('./lib.js');
 const { score } = require('./score.js');
-const { assessmentOf, judged } = require('./judge.js');
+const { assessmentOf, judged, mustFixCount } = require('./judge.js');
 
 const PLUGIN_DIR = path.join(lib.BENCH, '..', 'plugins', 'ticket-loop');
 const TRUST = path.join(PLUGIN_DIR, 'skills', 'ticket-loop', 'scripts', 'trust.js');
@@ -193,7 +193,7 @@ async function main() {
   const spent = `$${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`;
   if (arm === 'judge') {
     const ruling = judged(work, assessmentOf(session.resultText, fs.readFileSync(streamFile, 'utf8')));
-    const record = { ...base, work, judgeEffort: judgeEffort || null, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
+    const record = { ...base, work, judgeEffort: judgeEffort || null, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, mustFix: mustFixCount(session.resultText), treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
     save(record, record);
     console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
     return;

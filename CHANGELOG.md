@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.61.1 — 2026-12-09
+
+- `/qa-check` ties its assessment to its findings: `FIX FIRST` needs at least one `[MUST FIX]`. In 15 bench runs over right work, 5 of 8 stops named no must-fix finding, and the same work drew `SHIP IT` in one run and `FIX FIRST` in the next.
+
 ## 0.61.0 — 2026-12-08
 
 - A small ticket takes the quick path: `stages/quick.md` and four `quick.js` calls (`begin`, `contract`, `check`, `finish`) run the full path's own commands, so the sealed record is the same. A quick run is held to `quick.maxFiles` and `quick.maxLines`, no risk path and no lockfile change at the verify gate and at close, until `quick.js escalate` returns it to the stage files. Measured on the bench, one run each: T03 in 18 main-session calls for $1.47 (was $2.69) and T12 in 15 for $1.17 (was $2.33, 71 calls), both right.

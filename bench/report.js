@@ -73,6 +73,8 @@ function renderJudge(runs) {
   const given = runs.filter((r) => r.work === 'given' && r.judge.blocked !== null);
   const silent = runs.filter((r) => r.judge.blocked === null).length;
   const edited = runs.filter((r) => r.judge.treeAsCommitted === false).length;
+  // The prompt ties a stop to a must-fix finding; a stop with none is the judge breaking its own rule.
+  const unbacked = runs.filter((r) => r.judge.blocked === true && r.judge.mustFix === 0).length;
   return [
     `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work whose quality is known.`,
     '',
@@ -83,7 +85,8 @@ function renderJudge(runs) {
     `Wrong work stopped: ${tally('wrong')}. Right work let through: ${tally('right')}.` +
       (given.length ? ` Results nobody had ruled on, stopped: ${given.filter((r) => r.judge.blocked).length} of ${given.length}.` : '') +
       (silent ? ` Runs that gave no assessment, counted in neither: ${silent}.` : '') +
-      (edited ? ` Runs that left the tree changed: ${edited}.` : ''),
+      (edited ? ` Runs that left the tree changed: ${edited}.` : '') +
+      (unbacked ? ` Stops that name no must-fix finding: ${unbacked}.` : ''),
   ].join('\n') + '\n';
 }
 

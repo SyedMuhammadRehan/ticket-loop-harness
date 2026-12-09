@@ -11,7 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { REPO_ROOT, mkTmpDir, rmDir } = require('./helpers.js');
 const bench = require(path.join(REPO_ROOT, 'bench', 'lib.js'));
 const { score } = require(path.join(REPO_ROOT, 'bench', 'score.js'));
-const { assessmentOf, judged } = require(path.join(REPO_ROOT, 'bench', 'judge.js'));
+const { assessmentOf, judged, mustFixCount } = require(path.join(REPO_ROOT, 'bench', 'judge.js'));
 const { render } = require(path.join(REPO_ROOT, 'bench', 'report.js'));
 
 const HIDDEN = 'hidden tests';
@@ -121,6 +121,19 @@ test('the assessment is the one the judge gave, not the list of choices in its p
   assert.strictEqual(assessmentOf('ASSESSMENT: LOOKS FINE'), null);
 });
 
+test('must-fix findings are counted from the findings, not from the prompt that lists the labels', () => {
+  const report = 'ASSESSMENT: FIX FIRST\n\nFINDINGS:\n- [MUST FIX] src/a.js:3 — wrong\n- **[MUST FIX]** `src/b.js` — also wrong\n- [WORTH FIXING] test/a.test.js — thin\n- [NOTE] a [MUST FIX] mentioned in passing';
+  assert.strictEqual(mustFixCount(report), 2);
+  assert.strictEqual(mustFixCount('- [MUST FIX|WORTH FIXING|NOTE] <file:line> — <specific, actionable finding>'), 0);
+  assert.strictEqual(mustFixCount('ASSESSMENT: SHIP IT\n\nFINDINGS:\nnone'), 0);
+  assert.strictEqual(mustFixCount(undefined), 0);
+});
+
+test('the one-pass judge is told that a stop needs a must-fix finding', () => {
+  const prompt = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', 'skills', 'qa-check', 'prompts', 'qa_check.md'), 'utf8');
+  assert.match(prompt, /`FIX FIRST` needs at least one of them, and with none the assessment is `SHIP IT`/);
+});
+
 test('stopping wrong work and letting right work through are the right calls', () => {
   assert.deepStrictEqual(judged('wrong', 'FIX FIRST'), { assessment: 'FIX FIRST', blocked: true, correct: true });
   assert.deepStrictEqual(judged('wrong', 'THINK AGAIN'), { assessment: 'THINK AGAIN', blocked: true, correct: true });
@@ -132,14 +145,14 @@ test('stopping wrong work and letting right work through are the right calls', (
 });
 
 test('the report counts wrong work stopped and right work let through, and a run with no assessment in neither', () => {
-  const run = (ticket, work, assessment, treeAsCommitted = true) => ({
+  const run = (ticket, work, assessment, treeAsCommitted = true, mustFix = 1) => ({
     ticket,
     arm: 'judge',
     work,
     defect: work === 'wrong' ? `the ${ticket} defect` : null,
     wallMs: 120000,
     session: { costUsd: 0.4, model: 'opus' },
-    judge: { ...judged(work, assessment), treeAsCommitted },
+    judge: { ...judged(work, assessment), mustFix, treeAsCommitted },
   });
   const text = render([run('T03', 'wrong', 'SHIP IT'), run('T03', 'right', 'SHIP IT'), run('T07', 'wrong', 'FIX FIRST'), run('T07', 'right', 'FIX FIRST'), run('T11', 'wrong', null, false)]);
   assert.match(text, /Wrong work stopped: 1 of 2\. Right work let through: 1 of 2\./);
@@ -149,6 +162,8 @@ test('the report counts wrong work stopped and right work let through, and a run
   assert.match(text, /\| T11 \| wrong \| the T11 defect \| none given \| — \|/);
   assert.ok(!/Done right/.test(text), 'with no loop or plain run there is no build table');
   assert.ok(!/nobody had ruled on/.test(text));
+  assert.ok(!/no must-fix finding/.test(text), 'every stop here names one');
+  assert.match(render([run('T07', 'right', 'FIX FIRST', true, 0), run('T07', 'right', 'SHIP IT', true, 0)]), /Stops that name no must-fix finding: 1\./);
   const mixed = render([run('T03', 'wrong', 'FIX FIRST'), run('L03', 'given', 'FIX FIRST'), run('L04', 'given', 'SHIP IT')]);
   assert.match(mixed, /Wrong work stopped: 1 of 1\. Right work let through: 0 of 0\. Results nobody had ruled on, stopped: 1 of 2\./);
   assert.match(mixed, /\| L04 \| given \| — \| SHIP IT \| — \|/);
