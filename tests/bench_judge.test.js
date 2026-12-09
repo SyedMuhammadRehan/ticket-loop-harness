@@ -91,6 +91,26 @@ test('known work is committed on a ticket branch off main, and a later edit or c
   }
 });
 
+test('a judge run at another effort gets its own copy of the plugin, with only the effort line changed', () => {
+  const { pluginWithJudgeEffort } = require(RUN);
+  const out = mkTmpDir('tl-judge-effort');
+  const agent = path.join('agents', 'ticket-loop-qa.md');
+  const shipped = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', agent), 'utf8');
+  try {
+    const copy = pluginWithJudgeEffort(out, 'medium');
+    const changed = fs.readFileSync(path.join(copy, agent), 'utf8');
+    assert.match(changed, /^effort: medium$/m);
+    assert.strictEqual(changed.replace(/^effort: medium$/m, 'effort: X'), shipped.replace(/^effort: .*$/m, 'effort: X'), 'nothing else in the agent file differs');
+    assert.strictEqual(fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', agent), 'utf8'), shipped, 'the plugin itself is untouched');
+    assert.ok(fs.existsSync(path.join(copy, 'hooks', 'hooks.json')), 'the copy is the whole plugin');
+    assert.throws(() => pluginWithJudgeEffort(out, 'extreme'), /one of low, medium, high, xhigh, max/);
+    const refused = spawnSync(process.execPath, [RUN, 'T07', '--arm', 'plain', '--judge-effort', 'medium', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(refused.status, 1, 'only a judge run has a judge to set');
+  } finally {
+    rmDir(out);
+  }
+});
+
 test('the assessment is the one the judge gave, not the list of choices in its prompt', () => {
   const choices = 'ASSESSMENT: SHIP IT | FIX FIRST | THINK AGAIN';
   assert.strictEqual(assessmentOf(`REVIEWED AGAINST A DESCRIPTION\n\nASSESSMENT: FIX FIRST\n\nFINDINGS:\n- [MUST FIX] src/orders.js:68`), 'FIX FIRST');

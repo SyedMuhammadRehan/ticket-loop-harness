@@ -205,3 +205,29 @@ passes its hidden tests. Each must-fix finding was then tried against the plain 
 - Not measured: whether a full loop run would have fixed these three, since its builder may not
   write them in the first place; more than one run per cell; the cost of the loop's own
   Ledgerline runs.
+
+## The judge at medium effort
+
+30 headless runs on 2026-12-09, Opus, $13.79: the ten known-work cases three times each, with
+the judge's agent file set to `effort: medium` (`run.js --judge-effort medium`). The work is the
+tightened key's, so the right work no longer carries the three gaps found above.
+
+| Ticket | Wrong work, three runs | Right work, three runs |
+|---|---|---|
+| T02 | stopped, stopped, stopped | stopped, stopped, stopped |
+| T03 | stopped, stopped, stopped | let through, let through, let through |
+| T06 | stopped, stopped, stopped | stopped, let through, stopped |
+| T07 | stopped, stopped, stopped | let through, stopped, stopped |
+| T11 | stopped, stopped, stopped | stopped, let through, let through |
+
+Wrong work stopped: 15 of 15, each for the planted defect. Right work let through: 7 of 15.
+
+- None of the eight stops on right work names a defect in the code. Every one is about tests
+  the supplied test file leaves out, or a `WORTH FIXING` note.
+- Five of those eight say `FIX FIRST` and list no `MUST FIX` finding. The one-pass prompt does
+  not tie its assessment to its own severity labels, so the same work drew `SHIP IT` in one run
+  and `FIX FIRST` in the next (T06, T07, T11).
+- This says nothing yet about `medium` against `high`. The one `high` pass above judged the
+  older work, and with every planted defect caught at `medium` the set is too easy to separate
+  two effort levels. Judge runs averaged $0.46 at `medium` and $0.50 in that `high` pass;
+  whether Claude Code applies the agent file's effort was not checked.

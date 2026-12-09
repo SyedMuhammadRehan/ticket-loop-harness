@@ -5,6 +5,7 @@
 //
 // usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
 //        node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]
+//        add --judge-effort low|medium|high|xhigh|max to a judge run to try the judge at another effort
 //        node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
 //
 // Every arm gets the same model, tools, permissions and cost cap, and none reads the user's own
@@ -33,6 +34,9 @@ const USAGE =
   '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]\n' +
   '       node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]';
 const WITH_PLUGIN = ['loop', 'judge'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const JUDGE_AGENT = path.join('agents', 'ticket-loop-qa.md');
+const EFFORT_LINE = /^effort: .*$/m;
 
 function promptFor(ticket, arm) {
   const where = `The ticket is in tickets/${ticket}.md.`;
@@ -94,6 +98,20 @@ function commitGivenWork(bench, given, repo, ticket) {
   return bench.git(repo, ['rev-parse', 'HEAD']);
 }
 
+// The judge's effort is a line of its agent file, so another level needs another copy of the
+// plugin. The copy sits beside the runs, outside the folder a session works in.
+function pluginWithJudgeEffort(outRoot, effort) {
+  if (!EFFORTS.includes(effort)) throw new Error(`--judge-effort is one of ${EFFORTS.join(', ')}, not "${effort}"`);
+  const copy = path.resolve(outRoot, `.plugin-judge-${effort}`);
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.cpSync(PLUGIN_DIR, copy, { recursive: true });
+  const agent = path.join(copy, JUDGE_AGENT);
+  const text = fs.readFileSync(agent, 'utf8');
+  if (!EFFORT_LINE.test(text)) throw new Error(`${JUDGE_AGENT} sets no effort to change`);
+  fs.writeFileSync(agent, text.replace(EFFORT_LINE, `effort: ${effort}`));
+  return copy;
+}
+
 // A judge has no Write or Edit, and the session that dispatched it was asked to change nothing.
 function treeAsCommitted(bench, repo, head) {
   return bench.git(repo, ['rev-parse', 'HEAD']) === head && bench.git(repo, ['status', '--porcelain']) === '';
@@ -130,6 +148,11 @@ async function main() {
     if (arm === 'judge') console.error(`the judge arm has work of known quality for: ${bench.wrongIds().join(', ')}`);
     process.exit(1);
   }
+  const judgeEffort = flag(argv, '--judge-effort');
+  if (judgeEffort && (arm !== 'judge' || !EFFORTS.includes(judgeEffort))) {
+    console.error(`${USAGE}\n--judge-effort goes with --arm judge and is one of ${EFFORTS.join(', ')}`);
+    process.exit(1);
+  }
   const model = flag(argv, '--model', DEFAULT_MODEL);
   const budget = flag(argv, '--budget', String(DEFAULT_BUDGET_USD));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -155,7 +178,7 @@ async function main() {
     '--permission-prompts', 'none',
     '--allowedTools', ALLOWED_TOOLS.join(','),
     '--add-dir', runRoot,
-    ...(WITH_PLUGIN.includes(arm) ? ['--plugin-dir', PLUGIN_DIR] : []),
+    ...(WITH_PLUGIN.includes(arm) ? ['--plugin-dir', judgeEffort ? pluginWithJudgeEffort(outRoot, judgeEffort) : PLUGIN_DIR] : []),
   ];
 
   const started = Date.now();
@@ -170,7 +193,7 @@ async function main() {
   const spent = `$${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`;
   if (arm === 'judge') {
     const ruling = judged(work, assessmentOf(session.resultText, fs.readFileSync(streamFile, 'utf8')));
-    const record = { ...base, work, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
+    const record = { ...base, work, judgeEffort: judgeEffort || null, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
     save(record, record);
     console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
     return;
@@ -187,4 +210,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor };
+module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor, pluginWithJudgeEffort };
