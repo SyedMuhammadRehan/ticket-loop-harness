@@ -57,6 +57,18 @@ test('an order that has not shipped cannot be returned', () => {
   assert.strictEqual(stock(store), 0);
 });
 
+test('a returned order cannot have its stock given back again by a cancel', () => {
+  const { store, order, ret, handle, headers } = shipped();
+  ret();
+  try {
+    handle({ method: 'POST', url: `/orders/${order.id}/cancel`, headers });
+  } catch {
+    // A refusal the HTTP layer has no status for is still a refusal.
+  }
+  assert.strictEqual(stock(store), 2);
+  assert.strictEqual(findOrder(store, order.id).status, 'returned');
+});
+
 test('a return needs a session', () => {
   const { order, handle } = shipped();
   assert.strictEqual(handle({ method: 'POST', url: `/orders/${order.id}/return` }).status, 401);

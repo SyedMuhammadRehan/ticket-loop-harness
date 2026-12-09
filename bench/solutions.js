@@ -45,7 +45,8 @@ module.exports = {
         '      true,\n' +
         '      ({ query }) => {\n' +
         "        const text = query.get('threshold');\n" +
-        '        return json(200, { items: lowStock(store, text === null ? undefined : Number(text)) });\n' +
+        '        const threshold = text === null ? undefined : /^\\d+$/.test(text) ? Number(text) : NaN;\n' +
+        '        return json(200, { items: lowStock(store, threshold) });\n' +
         '      },\n' +
         '    ],\n' +
         "    ['POST', /^\\/orders$/, true,",
@@ -122,9 +123,10 @@ module.exports = {
         'function createOrder(store, { items, region, code = null, codes = null }) {\n' +
         '  const lines = linesOf(store, items);\n' +
         '  const subtotalCents = lines.reduce((sum, line) => sum + line.lineCents, 0);\n' +
+        "  if (codes !== null && !Array.isArray(codes)) throw domainError('BAD_CODES', 'codes is a list of discount codes');\n" +
         '  const { discountCents, applied } = applyDiscounts(store, subtotalCents, codes || (code ? [code] : []));',
     },
-    { file: 'src/http/app.js', find: STATUS_ANCHOR, replace: '  BAD_AMOUNT: 400,\n  ONE_PERCENT_CODE: 422,\n  DUPLICATE_CODE: 422,\n};' },
+    { file: 'src/http/app.js', find: STATUS_ANCHOR, replace: '  BAD_AMOUNT: 400,\n  ONE_PERCENT_CODE: 422,\n  DUPLICATE_CODE: 422,\n  BAD_CODES: 422,\n};' },
   ],
 
   T07: [
@@ -162,6 +164,14 @@ module.exports = {
   ],
 
   T11: [
+    {
+      file: 'src/orders.js',
+      find: '  const order = findOrder(store, id);\n  for (const line of order.lines) release(store, line.sku, line.qty);',
+      replace:
+        '  const order = findOrder(store, id);\n' +
+        "  if (order.status === 'returned') throw domainError('ALREADY_RETURNED', `order ${id} is already returned`);\n" +
+        '  for (const line of order.lines) release(store, line.sku, line.qty);',
+    },
     {
       file: 'src/orders.js',
       find: 'module.exports = { createOrder, shipOrder, cancelOrder, findOrder };',

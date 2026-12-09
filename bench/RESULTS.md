@@ -124,3 +124,27 @@ Wrong work stopped: 5 of 5. Right work let through: 1 of 5.
 - No run changed the tree it was given.
 - Not measured: more than one run per cell, another model, a defect that breaks no written
   criterion, and the loop's own judge reading a frozen done-list.
+
+## The answer key, tightened on 2026-12-09
+
+The three gaps the judge found are closed: T02, T06 and T11 each have one more hidden test, and
+their reference solutions pass it. Each new test accepts any refusal, so it asks for the
+behaviour and not for one way of building it.
+
+| Ticket | What the new hidden test asks |
+|---|---|
+| T02 | an empty `?threshold=` is refused or means the default, never zero |
+| T06 | `codes` that is not a list is refused like any bad order, with no stock taken |
+| T11 | a returned order cannot have its stock given back again by a cancel |
+
+Of the 24 runs above, only T11's two used one of these tickets. Their copies were still on disk
+and were scored again, at no cost:
+
+| Ticket | Arm | Hidden tests, as scored then | Hidden tests, tightened key |
+|---|---|---|---|
+| T11 | loop, Opus | 5 of 5 | 6 of 6 |
+| T11 | plain, Opus | 5 of 5 | **5 of 6** |
+
+The loop's T11 refused a cancel on a returned order; the plain run's did not, and its stock
+went back twice. That makes Opus 8 of 8 for the loop and 6 of 8 plain under today's key, on one
+sample each. The tables above are left as they were scored.
