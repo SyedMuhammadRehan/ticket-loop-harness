@@ -7,6 +7,9 @@ const { spawnSync } = require('child_process');
 const REPO_ROOT = path.join(__dirname, '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, 'plugins', 'ticket-loop', 'skills', 'ticket-loop', 'scripts');
 const HOOKS_DIR = path.join(REPO_ROOT, 'plugins', 'ticket-loop', 'hooks');
+// The limit only stops a hung script from holding the suite. The slowest script takes 20 s alone
+// and five times that when the files run in parallel beside another suite.
+const SCRIPT_TIMEOUT_MS = 120000;
 
 function mkTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
@@ -77,13 +80,19 @@ function runScript(scriptPath, args = [], opts = {}) {
   if (!opts.untrusted && childHome && path.resolve(childHome) !== path.resolve(os.homedir())) {
     approveFixtures([opts.cwd, ...args, ...inputPaths(opts.input)], opts.cwd, childHome);
   }
-  return spawnSync(process.execPath, [scriptPath, ...args], {
+  const timeout = opts.timeoutMs || SCRIPT_TIMEOUT_MS;
+  const res = spawnSync(process.execPath, [scriptPath, ...args], {
     encoding: 'utf8',
     cwd: opts.cwd,
     input: opts.input,
     env,
-    timeout: opts.timeoutMs || 30000,
+    timeout,
   });
+  if (!res.error || res.error.code !== 'ETIMEDOUT') return res;
+  // A killed script has no exit status, which an assertion prints as "null !== 0" with nothing
+  // to tell it from a script that exited wrongly.
+  const note = `[test helper] ${path.basename(scriptPath)} was killed after ${timeout} ms and gave no exit status`;
+  return { ...res, stderr: `${res.stderr || ''}\n${note}\n` };
 }
 
 // Create a fake repo root (a `.git` dir is all the resolvers look for), optionally
