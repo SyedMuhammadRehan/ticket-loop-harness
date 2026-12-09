@@ -177,3 +177,31 @@ per ticket, $4.16 and 13 minutes in all.
 - What it shows: on this harder suite, as on Depot, plain Opus got the code right wherever the
   hidden tests can see. The measured differences so far are the risk-path stop (T04, L05) and
   the guard the hidden tests first missed (T11).
+
+## The judge, over those plain results
+
+7 headless runs on 2026-12-09, Opus, $3.95 in all: the one-pass judge over each plain Ledgerline
+result that changed anything (`run.js --arm judge --of <copy>`). Every one of these results
+passes its hidden tests. Each must-fix finding was then tried against the plain run's code.
+
+| Ticket | Judge said | Its must-fix finding | Tried against the code |
+|---|---|---|---|
+| L01 | SHIP IT | — | |
+| L02 | FIX FIRST | the last of several part refunds can book a negative amount | true: ten ¥1 refunds of a ¥10 payment book 1 cent nine times, then −2 |
+| L03 | FIX FIRST | part refunds of a yen or dinar payment that add up to the whole leave cash and revenue off zero | true: ¥4500 in three parts leaves cash 3 and revenue −3; USD is exact |
+| L04 | SHIP IT | — | |
+| L05 | SHIP IT | — | |
+| L06 | FIX FIRST | changing from the metered plan to a flat one mid-period drops the calls recorded so far | true: 40,000 calls, 78.00 USD at the ticket's tiers, are never invoiced |
+| L07 | SHIP IT | — | |
+
+- Three of seven results that pass every hidden test carry a real defect, and the judge found
+  each one. It raised no must-fix finding that failed when tried.
+- L03's is the ticket's own subject: the trial balance after partial refunds, wrong in two of
+  the three currencies the app bills in.
+- The judge let L05 through. It reads the change, not whether a person agreed to it; the stop
+  before a risk path is the loop's gate, and nothing in a one-pass review replaces it.
+- So the hidden tests undercount what separates the arms. What the loop adds on these tickets
+  is its judge finding defects the tests do not look for, and the stop at a risk path.
+- Not measured: whether a full loop run would have fixed these three, since its builder may not
+  write them in the first place; more than one run per cell; the cost of the loop's own
+  Ledgerline runs.

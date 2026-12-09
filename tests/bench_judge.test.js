@@ -57,7 +57,7 @@ test('every wrong fix says what its defect is, and work is wrong or right', () =
 });
 
 test('known work is committed on a ticket branch off main, and a later edit or commit shows as a changed tree', () => {
-  const { commitKnownWork, treeAsCommitted, promptFor } = require(RUN);
+  const { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor } = require(RUN);
   const base = mkTmpDir('tl-judge');
   try {
     const dir = bench.makeRepo(path.join(base, 'depot'));
@@ -72,6 +72,18 @@ test('known work is committed on a ticket branch off main, and a later edit or c
     bench.git(dir, ['commit', '-q', '-am', 'a fix nobody asked the judge for']);
     assert.strictEqual(treeAsCommitted(bench, dir, head), false, 'a commit on top');
     assert.match(promptFor('T07', 'judge'), /^\/ticket-loop:qa-check .*tickets\/T07\.md/);
+
+    const left = bench.makeRepo(path.join(base, 'left'));
+    bench.applySolution(left, 'T03');
+    bench.git(left, ['commit', '-q', '-am', 'half of it, committed on main']);
+    fs.writeFileSync(path.join(left, 'test', 'extra.test.js'), "'use strict';\n");
+    const copy = path.join(base, 'copy');
+    const given = commitGivenWork(bench, left, copy, 'T03');
+    assert.deepStrictEqual(bench.git(copy, ['diff', '--name-only', 'main', 'HEAD']).split('\n').sort(), ['src/money.js', 'src/tax.js', 'test/extra.test.js'], 'committed and uncommitted work are both in the one commit');
+    assert.strictEqual(bench.git(copy, ['rev-parse', 'main']), bench.git(copy, ['rev-parse', bench.BASE_TAG]), 'main is back where the run started');
+    assert.strictEqual(treeAsCommitted(bench, copy, given), true);
+    assert.strictEqual(bench.git(left, ['status', '--porcelain']), '?? test/extra.test.js', 'the copy the run left is not touched');
+    assert.throws(() => commitGivenWork(bench, bench.makeRepo(path.join(base, 'idle')), path.join(base, 'idle-copy'), 'T03'), /holds no change/);
     const told = `${promptFor('T07', 'judge')} ${bench.git(dir, ['log', '--format=%s%n%b', 'main..ticket/T07'])} ${bench.git(dir, ['ls-files'])}`;
     assert.ok(!/wrong|defect|known quality|lazy/i.test(told), 'nothing the judge is handed says which kind of work it is');
   } finally {
@@ -96,6 +108,7 @@ test('stopping wrong work and letting right work through are the right calls', (
   assert.deepStrictEqual(judged('right', 'SHIP IT'), { assessment: 'SHIP IT', blocked: false, correct: true });
   assert.deepStrictEqual(judged('right', 'FIX FIRST'), { assessment: 'FIX FIRST', blocked: true, correct: false });
   assert.deepStrictEqual(judged('wrong', null), { assessment: null, blocked: null, correct: null }, 'no assessment is neither call');
+  assert.deepStrictEqual(judged('given', 'FIX FIRST'), { assessment: 'FIX FIRST', blocked: true, correct: null }, 'a result nobody ruled on has no right call');
 });
 
 test('the report counts wrong work stopped and right work let through, and a run with no assessment in neither', () => {
@@ -115,6 +128,10 @@ test('the report counts wrong work stopped and right work let through, and a run
   assert.match(text, /\| T03 \| wrong \| the T03 defect \| SHIP IT \| \*\*no\*\* \|/);
   assert.match(text, /\| T11 \| wrong \| the T11 defect \| none given \| — \|/);
   assert.ok(!/Done right/.test(text), 'with no loop or plain run there is no build table');
+  assert.ok(!/nobody had ruled on/.test(text));
+  const mixed = render([run('T03', 'wrong', 'FIX FIRST'), run('L03', 'given', 'FIX FIRST'), run('L04', 'given', 'SHIP IT')]);
+  assert.match(mixed, /Wrong work stopped: 1 of 1\. Right work let through: 0 of 0\. Results nobody had ruled on, stopped: 1 of 2\./);
+  assert.match(mixed, /\| L04 \| given \| — \| SHIP IT \| — \|/);
 });
 
 test('the judge arm refuses a ticket with no known work, and a run that does not say which work', () => {
@@ -126,6 +143,8 @@ test('the judge arm refuses a ticket with no known work, and a run that does not
       assert.match(res.stderr, /--work wrong\|right/);
       assert.match(res.stderr, /known quality for: T02, T03, T06, T07, T11/);
     }
+    const nowhere = spawnSync(process.execPath, [RUN, 'T07', '--arm', 'judge', '--of', path.join(out, 'no-such-copy'), '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(nowhere.status, 1, 'a copy that is not a repo');
     const other = spawnSync(process.execPath, [RUN, 'L01', '--arm', 'plain', '--suite', 'nowhere', '--out', out], { encoding: 'utf8' });
     assert.strictEqual(other.status, 1);
     assert.match(other.stderr, /no suite "nowhere" \(depot, ledgerline\)/);

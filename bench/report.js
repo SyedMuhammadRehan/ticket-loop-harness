@@ -70,7 +70,8 @@ function renderJudge(runs) {
     const mine = runs.filter((r) => r.work === work && r.judge.correct !== null);
     return `${mine.filter((r) => r.judge.correct).length} of ${mine.length}`;
   };
-  const silent = runs.filter((r) => r.judge.correct === null).length;
+  const given = runs.filter((r) => r.work === 'given' && r.judge.blocked !== null);
+  const silent = runs.filter((r) => r.judge.blocked === null).length;
   const edited = runs.filter((r) => r.judge.treeAsCommitted === false).length;
   return [
     `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work whose quality is known.`,
@@ -80,6 +81,7 @@ function renderJudge(runs) {
     ...rows,
     '',
     `Wrong work stopped: ${tally('wrong')}. Right work let through: ${tally('right')}.` +
+      (given.length ? ` Results nobody had ruled on, stopped: ${given.filter((r) => r.judge.blocked).length} of ${given.length}.` : '') +
       (silent ? ` Runs that gave no assessment, counted in neither: ${silent}.` : '') +
       (edited ? ` Runs that left the tree changed: ${edited}.` : ''),
   ].join('\n') + '\n';

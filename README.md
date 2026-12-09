@@ -46,9 +46,12 @@ independent review alone.
 - **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): 6 of 6 passed
   against tests the agent never saw, each built around a trap. Plain Claude Code, run once per
   ticket with nobody to ask, also got the code right on every ticket the hidden tests cover, at
-  $4.16 for all eight; its one miss was changing the risk path without asking. The loop's judge
-  also caught a renewal that would have billed nothing for a period's usage, which no hidden
-  test covered.
+  $4.16 for all eight; its one miss was changing the risk path without asking. Three of those
+  seven passing results still carried a real defect the hidden tests do not look for (books a
+  few cents off after part refunds in yen and dinar, a negative refund, 40,000 metered calls
+  never invoiced), and the judge, run over them afterwards, found all three. In the loop's own
+  runs its judge caught a renewal that would have billed nothing for a period's usage, which no
+  hidden test covered either.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the

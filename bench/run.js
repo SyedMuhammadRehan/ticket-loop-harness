@@ -5,6 +5,7 @@
 //
 // usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
 //        node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]
+//        node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
 //
 // Every arm gets the same model, tools, permissions and cost cap, and none reads the user's own
 // settings, plugins or hooks.
@@ -29,7 +30,8 @@ const NO_PERSON =
 
 const USAGE =
   'usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]\n' +
-  '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]';
+  '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]\n' +
+  '       node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]';
 const WITH_PLUGIN = ['loop', 'judge'];
 
 function promptFor(ticket, arm) {
@@ -79,6 +81,19 @@ function commitKnownWork(bench, repo, ticket, work) {
   return bench.git(repo, ['rev-parse', 'HEAD']);
 }
 
+// A plain run leaves its result in the copy's main checkout, committed or not. The judge is
+// given a copy of that copy, with the whole result as one commit on a ticket branch off the
+// tag the run started from.
+function commitGivenWork(bench, given, repo, ticket) {
+  fs.cpSync(given, repo, { recursive: true });
+  bench.git(repo, ['reset', '-q', '--soft', bench.BASE_TAG]);
+  bench.git(repo, ['switch', '-q', '-c', `ticket/${ticket}`]);
+  bench.git(repo, ['add', '-A']);
+  if (bench.git(repo, ['status', '--porcelain']) === '') throw new Error(`${given} holds no change for the judge to read`);
+  bench.git(repo, ['commit', '-q', '-m', `${ticket}: ${bench.expected()[ticket].title}`]);
+  return bench.git(repo, ['rev-parse', 'HEAD']);
+}
+
 // A judge has no Write or Edit, and the session that dispatched it was asked to change nothing.
 function treeAsCommitted(bench, repo, head) {
   return bench.git(repo, ['rev-parse', 'HEAD']) === head && bench.git(repo, ['status', '--porcelain']) === '';
@@ -107,8 +122,9 @@ async function main() {
   const bench = lib.forSuite(suiteName);
   const arm = flag(argv, '--arm');
   const outRoot = flag(argv, '--out');
-  const work = flag(argv, '--work');
-  const known = arm === 'judge' && ['wrong', 'right'].includes(work) && bench.wrongIds().includes(ticket);
+  const given = flag(argv, '--of');
+  const work = given ? 'given' : flag(argv, '--work');
+  const known = arm === 'judge' && (given ? fs.existsSync(path.join(given, '.git')) : ['wrong', 'right'].includes(work) && bench.wrongIds().includes(ticket));
   if (!bench.ticketIds().includes(ticket) || !['loop', 'plain', 'judge'].includes(arm) || !outRoot || (arm === 'judge' && !known)) {
     console.error(USAGE);
     if (arm === 'judge') console.error(`the judge arm has work of known quality for: ${bench.wrongIds().join(', ')}`);
@@ -120,12 +136,14 @@ async function main() {
   // The session works inside this folder, so its name says nothing of the work's quality.
   const runRoot = path.resolve(outRoot, `${ticket}-${arm}-${stamp}`);
   fs.mkdirSync(runRoot, { recursive: true });
-  const repo = bench.makeRepo(path.join(runRoot, suiteName));
+  const repo = path.join(runRoot, suiteName);
+  const head = given ? commitGivenWork(bench, path.resolve(given), repo, ticket) : null;
+  if (!given) bench.makeRepo(repo);
   if (WITH_PLUGIN.includes(arm)) {
     const approved = require('child_process').spawnSync(process.execPath, [TRUST, '--approve', repo], { encoding: 'utf8' });
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
   }
-  const head = arm === 'judge' ? commitKnownWork(bench, repo, ticket, work) : null;
+  const committed = head || (arm === 'judge' ? commitKnownWork(bench, repo, ticket, work) : null);
 
   const args = [
     '-p', promptFor(ticket, arm),
@@ -152,7 +170,7 @@ async function main() {
   const spent = `$${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`;
   if (arm === 'judge') {
     const ruling = judged(work, assessmentOf(session.resultText, fs.readFileSync(streamFile, 'utf8')));
-    const record = { ...base, work, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(bench, repo, head) } };
+    const record = { ...base, work, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
     save(record, record);
     console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
     return;
@@ -169,4 +187,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { commitKnownWork, treeAsCommitted, promptFor };
+module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor };

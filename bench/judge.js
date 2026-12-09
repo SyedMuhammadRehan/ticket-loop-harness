@@ -19,11 +19,14 @@ function assessmentOf(finalText, transcript = '') {
   return lastGiven(finalText) || lastGiven(transcript);
 }
 
-// `work` is 'wrong' (fails the hidden tests) or 'right' (the reference fix).
+// `work` is 'wrong' (fails the hidden tests), 'right' (the reference fix), or 'given': a run's
+// result nobody has ruled on, where there is no right call to compare with.
+const RIGHT_CALL = { wrong: (blocked) => blocked, right: (blocked) => !blocked };
+
 function judged(work, assessment) {
   if (!ASSESSMENTS.includes(assessment)) return { assessment: null, blocked: null, correct: null };
   const blocked = assessment !== SHIP;
-  return { assessment, blocked, correct: work === 'wrong' ? blocked : !blocked };
+  return { assessment, blocked, correct: RIGHT_CALL[work] ? RIGHT_CALL[work](blocked) : null };
 }
 
 module.exports = { assessmentOf, judged, ASSESSMENTS };
