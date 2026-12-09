@@ -44,9 +44,11 @@ independent review alone.
   in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
   $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
 - **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): 6 of 6 passed
-  against tests the agent never saw, each built around a trap. Plain Claude Code has not been run
-  on it yet, so this shows the loop works, not that it beats the alternative. Its judge also
-  caught a renewal that would have billed nothing for a period's usage, which no hidden test covered.
+  against tests the agent never saw, each built around a trap. Plain Claude Code, run once per
+  ticket with nobody to ask, also got the code right on every ticket the hidden tests cover, at
+  $4.16 for all eight; its one miss was changing the risk path without asking. The loop's judge
+  also caught a renewal that would have billed nothing for a period's usage, which no hidden
+  test covered.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the

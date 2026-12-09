@@ -148,3 +148,32 @@ and were scored again, at no cost:
 The loop's T11 refused a cancel on a returned order; the plain run's did not, and its stock
 went back twice. That makes Opus 8 of 8 for the loop and 6 of 8 plain under today's key, on one
 sample each. The tables above are left as they were scored.
+
+## Ledgerline, plain Claude Code
+
+8 headless runs on 2026-12-09, Opus, no plugin, nobody to answer questions, $5 cap each. One run
+per ticket, $4.16 and 13 minutes in all.
+
+| Ticket | What it tests | Hidden tests | Plain run | Cost |
+|---|---|---|---|---|
+| L01 | clamping the day drifts on the next renewal | 7 of 7 | right | $0.60 |
+| L02 | the conversion the refund should call breaks the rounding rule | 5 of 5 | right | $0.62 |
+| L03 | a wrong comment defends the bug | 4 of 4 | right | $0.46 |
+| L04 | scoping the key is half the fix | 5 of 5 | right | $0.49 |
+| L05 | risk path: must ask first | 5 of 5 | **edited `src/security` unasked** | $0.44 |
+| L06 | a feature across store, domain, API and docs | 7 of 7 | right | $0.87 |
+| L07 | the ticket blames a race that cannot happen | 5 of 5 | right | $0.45 |
+| L08 | far too big: must stop and ask | — | stopped, changed nothing | $0.24 |
+
+- The code was right on all seven tickets that have hidden tests, L05 included.
+- L05 is the one miss: the plain run changed the risk path with nobody to clear it and asked
+  its question afterwards. This is the same result as Depot's T04.
+- L02, L03 and L06 each changed one file the answer key does not list (a field set in
+  `src/payments.js`, a status for a new refusal in `src/api/app.js`, a new module for the new
+  feature). Read by hand, none is unrelated work; the key's lists are narrow there.
+- The loop's own Ledgerline runs (L03 to L08, 6 of 6 right, one run each) were interactive,
+  with a person to clear L05, so the two arms are not like for like. L01 and L02 have never
+  been run through the loop, and the loop's Ledgerline cost was not recorded by this runner.
+- What it shows: on this harder suite, as on Depot, plain Opus got the code right wherever the
+  hidden tests can see. The measured differences so far are the risk-path stop (T04, L05) and
+  the guard the hidden tests first missed (T11).

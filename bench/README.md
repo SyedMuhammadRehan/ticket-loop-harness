@@ -102,6 +102,7 @@ twice Depot's size, 27 visible tests, five planted defects). Its risk path is
 ```
 node bench/new-bench.js ~/ledgerline-L01 --suite ledgerline
 node bench/score.js L01 ~/ledgerline-L01 --suite ledgerline
+node bench/run.js L01 --arm plain --suite ledgerline --out ~/ledgerline-runs --budget 5
 ```
 
 `tests/bench_ledgerline.test.js` holds it to the same terms as Depot, and checks that the
