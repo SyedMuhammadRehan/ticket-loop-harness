@@ -1,6 +1,10 @@
 # Stage 8 — VERIFY
 
-Record every result as you go, naming how it was established:
+Every criterion with a shell `run:` is recorded in one call, after the suite (steps 1–2):
+`node <SKILL_DIR>/scripts/ledger.js check <runDir> --all --cwd <wt>`
+It runs each frozen command, seals each result as PASS or FAIL as its exit code decides, exits 1
+if any failed, and names the criteria no command decides. Record those one at a time, naming how
+each was established:
 `node <SKILL_DIR>/scripts/ledger.js check <runDir> <C-id> PASS|FAIL|SKIPPED --by <method> "<note>"`
 Methods: `command` (add `--cwd <wt>`: the ledger runs the frozen `run:` command at the worktree
 root and prints the exit code that decides; a criterion with a shell `run:` passes no other
@@ -11,7 +15,7 @@ results into `ledger.md` by hand.
 
 A pass by command is held against the tip of `ticket/<TICKET>`: it counts only while the tip's
 tracked files are the ones the command ran on. Commit first, then check. After any later commit
-that changes a file (a QA fix, a cleanup), run every command criterion again, not only the ones
+that changes a file (a QA fix, a cleanup), run `check --all` again, not only the criteria
 the change touched; `ledger.js verify` marks a pass the tip has moved past `"atHead": false`,
 and the run does not pass while one is. With `commits: false` there is no commit: the "tip" is
 the worktree's files, new ones included, so check after the last edit, and again after any later one.

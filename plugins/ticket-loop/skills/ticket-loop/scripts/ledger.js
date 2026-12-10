@@ -55,7 +55,7 @@ const { runCriterion } = require('./criterion_runner.js');
 const { cmdInit } = require('./init_run.js');
 const { VERDICTS, cmdVerdict, cmdClose, cmdArchive } = require('./verdict_close.js');
 const { cmdDecision } = require('./decisions.js');
-const { cmdRed, cmdCheck, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
+const { cmdRed, cmdCheck, cmdCheckAll, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const { cmdKeepContext } = require('./run_context.js');
 const { boundsProblem, cmdQuick, cmdEscalate } = require('./quick_bounds.js');
@@ -711,6 +711,7 @@ function main() {
     case 'suite':
       return cmdSuite(runDir, { cwd: checkCwd, timeoutMs });
     case 'check':
+      if (rest[0] === '--all') return cmdCheckAll(runDir, rest.slice(1), { cwd: checkCwd, timeoutMs, method: checkMethod });
       return cmdCheck(runDir, rest[0], rest[1], checkMethod, rest.slice(2).join(' '), { cwd: checkCwd, timeoutMs });
     case 'verdict':
       return cmdVerdict(runDir, rest[0], inputs, findingArgs);
