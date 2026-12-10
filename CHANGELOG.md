@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.63.0 — 2026-12-10
+
+- `ledger.js gate` and `ledger.js skip` print the next step once they record, so the playbook goes on without a separate `ledger.js next` after every stage. `next` stays for a resume, a compaction or a moment of doubt.
+
 ## 0.62.0 — 2026-12-10
 
 - `ledger.js check <runDir> --all --cwd <wt>` runs every criterion with a shell command and seals each result, so Stage 8 records them in one call instead of one per criterion. Criteria no command decides are named, to be recorded by hand.

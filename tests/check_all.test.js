@@ -1,6 +1,4 @@
 'use strict';
-// `check --all` records every command criterion in one call, each as its own sealed result, so a
-// full run's verify step costs one turn instead of one per criterion.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

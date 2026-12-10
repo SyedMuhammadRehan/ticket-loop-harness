@@ -697,11 +697,13 @@ function main() {
     case 'replan':
       return cmdReplan(runDir, rest.join(' '));
     case 'gate':
-      return cmdGate(runDir, rest[0], evidence);
+      cmdGate(runDir, rest[0], evidence);
+      return cmdNext(runDir, false, false);
     case 'require':
       return cmdRequire(runDir, rest[0]);
     case 'skip':
-      return cmdSkip(runDir, rest[0], rest.slice(1).join(' '));
+      cmdSkip(runDir, rest[0], rest.slice(1).join(' '));
+      return cmdNext(runDir, false, false);
     case 'next':
       return cmdNext(runDir, asJson, argv.includes('--full'));
     case 'red':

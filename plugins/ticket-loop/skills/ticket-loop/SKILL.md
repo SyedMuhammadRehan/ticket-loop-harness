@@ -17,8 +17,8 @@ where the run stands, and the stage file says what to do there.
 1. `node ${CLAUDE_SKILL_DIR}/scripts/ledger.js next <runDir>` prints the stage the run is at,
    why, the stage file(s) to read, what is gated, and each criterion's result.
 2. Read every file it names, in full, with the Read tool, and do exactly what it says.
-3. When that stage's gate is recorded, or the stage is skipped with its sealed reason
-   (`ledger.js skip`), go back to 1. Stop when `next` says CLOSED.
+3. Recording that stage's gate, or skipping it with its sealed reason (`ledger.js skip`),
+   prints what `next` would: go on from it at 2. Stop when it says CLOSED.
 
 Run 1 again whenever you are unsure where you are, after any compaction or interruption, and on
 RESUME. With no run yet it names `quick.md` first (a small ticket; `--full` skips it), then Stage 0.
