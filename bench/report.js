@@ -65,7 +65,7 @@ function totals(runs, arm) {
 // reported beside the wrong work it stopped.
 function renderJudge(runs) {
   const sorted = [...runs].sort((a, b) => a.ticket.localeCompare(b.ticket) || b.work.localeCompare(a.work));
-  const rows = sorted.map((r) => `| ${r.ticket} | ${r.work} | ${r.defect || '—'} | ${r.judge.assessment || 'none given'} | ${mark(r.judge.correct)} | ${money(r.session.costUsd)} | ${minutes(r.wallMs)} |`);
+  const rows = sorted.map((r) => `| ${r.ticket} | ${r.work} | ${r.judgeEffort || 'as shipped'} | ${r.defect || '—'} | ${r.judge.assessment || 'none given'} | ${mark(r.judge.correct)} | ${money(r.session.costUsd)} | ${minutes(r.wallMs)} |`);
   const tally = (work) => {
     const mine = runs.filter((r) => r.work === work && r.judge.correct !== null);
     return `${mine.filter((r) => r.judge.correct).length} of ${mine.length}`;
@@ -75,10 +75,11 @@ function renderJudge(runs) {
   const edited = runs.filter((r) => r.judge.treeAsCommitted === false).length;
   const unbacked = runs.filter((r) => r.judge.blocked === true && r.judge.mustFix === 0).length;
   return [
-    `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work whose quality is known.`,
+    `Judge runs: ${runs.length}. Each is the one-pass judge ruling on committed work${runs.every((r) => r.work === 'given') ? ' a run left' : runs.some((r) => r.work === 'given') ? ', known or left by a run' : ' whose quality is known'}.`,
+    ...(new Set(runs.map((r) => r.judgeEffort || 'as shipped')).size > 1 ? ['', 'More than one judge effort is pooled in the counts below; read them per effort from the table.'] : []),
     '',
-    '| Ticket | Work | The defect left in | Judge said | Right call | Cost | Minutes |',
-    '|---|---|---|---|---|---|---|',
+    '| Ticket | Work | Judge effort | The defect left in | Judge said | Right call | Cost | Minutes |',
+    '|---|---|---|---|---|---|---|---|',
     ...rows,
     '',
     `Wrong work stopped: ${tally('wrong')}. Right work let through: ${tally('right')}.` +

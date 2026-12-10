@@ -146,8 +146,11 @@ and were scored again, at no cost:
 | T11 | plain, Opus | 5 of 5 | **5 of 6** |
 
 The loop's T11 refused a cancel on a returned order; the plain run's did not, and its stock
-went back twice. That makes Opus 8 of 8 for the loop and 6 of 8 plain under today's key, on one
-sample each. The tables above are left as they were scored.
+went back twice. That is the one result above that the tightened key changes, on one sample
+each. Read it with two facts: the new T11 test checks a transition the T11 ticket does not
+list, and the app T11 starts from already lets a shipped order be cancelled and restocked (T07's
+subject), so the test asks for a guard the base never had. The tables above are left as they
+were scored.
 
 ## Ledgerline, plain Claude Code
 
@@ -196,8 +199,10 @@ passes its hidden tests. Each must-fix finding was then tried against the plain 
 
 - Three of seven results that pass every hidden test carry a real defect, and the judge found
   each one. It raised no must-fix finding that failed when tried.
-- L03's is the ticket's own subject: the trial balance after partial refunds, wrong in two of
-  the three currencies the app bills in.
+- L03's is next to the ticket's subject. The trial balance stays balanced; what is wrong is that
+  part refunds adding up to a whole yen or dinar payment leave a few cents in cash and revenue.
+  The ticket's criteria do not ask for that, and part of it (a 0.29 refund booking 28 cents) is
+  in the app as the ticket found it.
 - The judge let L05 through. It reads the change, not whether a person agreed to it; the stop
   before a risk path is the loop's gate, and nothing in a one-pass review replaces it.
 - So the hidden tests undercount what separates the arms. What the loop adds on these tickets
@@ -209,7 +214,8 @@ passes its hidden tests. Each must-fix finding was then tried against the plain 
 ## The judge at medium effort
 
 30 headless runs on 2026-12-09, Opus, $13.79: the ten known-work cases three times each, with
-the judge's agent file set to `effort: medium` (`run.js --judge-effort medium`). The work is the
+the judge's agent file set to `effort: medium` (`run.js --judge-effort medium`; whether Claude
+Code applies that setting was not checked). The work is the
 tightened key's, so the right work no longer carries the three gaps found above.
 
 | Ticket | Wrong work, three runs | Right work, three runs |
@@ -244,7 +250,9 @@ each, after the one-pass prompt was changed to say that `FIX FIRST` needs a `[MU
 
 The one stop left is on T06: an order sent with both `code` and `codes` drops `code` without
 saying so, which the ticket does not rule on. The other two T06 runs filed it as worth fixing.
-The fifteen wrong-work cases were not run again under 0.61.2.
+The fifteen wrong-work cases were run again under this prompt on 2026-12-10, at the agent file's
+`high`, $7.18: all fifteen stopped, each with a must-fix finding that names the planted defect,
+and no stop without one.
 
 ## Effort, on bugs no written criterion names
 
@@ -259,8 +267,10 @@ plan-change code, read by hand.
 | L03, books off after part refunds | found, found, found | missed, found, found |
 | L06, metered calls never invoiced | found, found, found | found, found, found |
 
-- 8 of 9 at each level. Nothing here separates `medium` from `high`; the misses fall on
-  different tickets, one each. Judge runs averaged $0.54 at `medium` and $0.58 at `high`.
+- 8 of 9 at each level. Nothing here separates the two agent-file settings; the misses fall on
+  different tickets, one each. Judge runs averaged $0.54 with `medium` set and $0.58 with `high`.
+  As above, whether Claude Code applies the agent file's effort was not checked, so "level" here
+  means the setting in the file, not an effort shown to have been used.
 - One pass of the judge missed a real defect in 2 of 18 runs, so a single review is not a
   guarantee on bugs like these.
 - One `high` run on L03 named a different real defect from the one found before: a same-currency
@@ -272,7 +282,9 @@ plan-change code, read by hand.
 
 Two of the defects the judge found in the plain Ledgerline results were in the bench's own
 reference answers too, and the hidden tests passed both. L03 and L06 each have one more hidden
-test, and their reference solutions pass it:
+test, and their reference solutions pass it. Both tests were written after the judge found these
+defects in plain Claude Code's results, and neither is among the tickets' written criteria; the
+loop's results had not been searched for defects the same way when they were written.
 
 | Ticket | What the new hidden test asks |
 |---|---|
@@ -297,25 +309,59 @@ answer as well. Settling that is a product decision, not a fix to the key.
 
 ## Ledgerline, plain against the loop, three runs a ticket
 
-Headless runs on 2026-12-09 and 2026-12-10, Opus, nobody to answer questions, scored with the
-tightened key. Each cell is three runs: the first plain run of each ticket is the pass above,
-rescored; the loop runs are new. $35.65 for the eleven new runs.
+Headless runs on 2026-12-09 and 2026-12-10, Opus, nobody to answer questions. Each cell is three
+runs: the first plain run of each ticket is the pass above, rescored; the other plain runs and
+all the loop runs are new. $35.65 for the ten new runs (six loop, four plain).
 
-| Ticket | Plain: hidden tests | Plain: cost each | Loop: hidden tests | Loop: cost each |
-|---|---|---|---|---|
-| L03 | 4 of 5, 4 of 5, 4 of 5 | about $0.50 | 5 of 5, 5 of 5, 5 of 5 | $5.01 to $7.83 |
-| L06 | 8 of 8, 7 of 8, 7 of 8 | about $0.80 | 8 of 8, 8 of 8, stopped to ask | $0.92 to $6.66 |
+| Ticket | Plain, ticket's own key | Plain, tightened key | Loop, ticket's own key | Loop, tightened key | Plain cost each | Loop cost each |
+|---|---|---|---|---|---|---|
+| L03 | 4 of 4, three times | 4 of 5, three times | 4 of 4, three times | 5 of 5, three times | about $0.50 | $5.01 to $7.83 |
+| L06 | 7 of 7, three times | 8 of 8, 7 of 8, 7 of 8 | 7 of 7 twice, stopped to ask | 8 of 8 twice, stopped to ask | about $0.80 | $0.92 to $6.66 |
 
-- L03: the loop got the yen and dinar refunds right every time and plain Claude Code never did.
-  In every loop run the judge blocked at least once before approving.
-- L06: plain Claude Code billed usage across a plan change in one run of three. The loop's
-  code did in both runs that built, and the third stopped at intake to ask the very question:
-  refuse a change to or from the metered plan, or bill the usage so far. With nobody there to
-  answer it is scored as a miss.
+- Under the tickets' own key the two arms score the same on every run that built. Every plain
+  miss in the tightened column is the one test added after the judge found that defect in plain's
+  output; nothing else separates them.
+- L03, tightened key: in these three runs each, the loop left no cents in cash and revenue after
+  part refunds in yen and dinar, and plain Claude Code did. In every loop run the judge blocked at
+  least once before approving.
+- L06, tightened key: plain Claude Code billed usage across a plan change in one run of three.
+  The loop's code did in both runs that built, and the third stopped at intake to ask the very
+  question: refuse a change to or from the metered plan, or bill the usage so far. With nobody
+  there to answer it is scored as a miss.
 - One L06 loop run reached `maxRunContext`, stopped to ask whether to hand off, and so never
   closed its record; its code passes all 8 hidden tests.
-- Cost: the loop ran 8 to 13 times plain Claude Code per ticket, and 12 to 24 minutes against
-  one or two.
+- Out-of-key files: two of the three L03 loop runs and one L06 loop run also changed a file the
+  key does not list, as plain's did: `src/api/app.js` on L03, a new `src/metering.js` on L06.
+- Cost: on L03 the loop cost about 12 times plain Claude Code. On L06 it cost about 8 times on
+  the two runs that built, and 5.6 times across all three, counting the run that stopped at
+  $0.92. It took 12 to 24 minutes against one or two.
 - Both L06 loop runs that built froze `run:` lines selecting tests by criterion id, which
   clashed with the rule that tests are named by behaviour, and both logged it as a papercut.
   0.61.3 refuses such a line at validation.
+
+## The same judge over both arms' Ledgerline results
+
+The added L03 and L06 tests came from defects the judge found in plain Claude Code's results,
+so the loop's results were checked the same way afterwards: 10 headless runs on 2026-12-10,
+Opus, the shipped judge prompt (0.61.2's verdict rule) at the agent file's `high`, $6.19. It read
+every L03 and L06 result that built: three loop and three plain on L03, one loop and three plain
+on L06. The second L06 loop run that built was left out: its record is still open (it paused at
+`maxRunContext`), and the installed write guard refuses commands that name an open run.
+
+| | Loop: stopped | Plain: stopped |
+|---|---|---|
+| L03 | 0 of 3 | 2 of 3 |
+| L06 | 0 of 1 | 3 of 3 |
+
+- The judge named no must-fix defect in any loop result.
+- Plain, L03: both stops are the part-refund residue in yen and dinar. The third plain result,
+  with the same residue, was let through: one miss in three.
+- Plain, L06: two of the stops name the usage dropped by a change away from the metered plan.
+  The third names a different defect, in the run that passes all 8 hidden tests: renewal moves
+  the period on before it computes the usage lines, so a usage total past JavaScript's safe-integer
+  range makes renewal fail with the period already moved, and the real calls are never billed.
+  The judge reproduced it; it was not tried again by hand. It is an edge case that needs an
+  absurd quantity to reach; the loop's L06 run that was judged caps usage at a trillion calls
+  a period.
+- So, read by the same judge, the loop's results carried none of the defects found in plain's.
+  That is four loop results against six plain, one judge pass each.

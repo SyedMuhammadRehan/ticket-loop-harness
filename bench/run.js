@@ -31,8 +31,8 @@ const NO_PERSON =
 
 const USAGE =
   'usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]\n' +
-  '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]\n' +
-  '       node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]';
+  '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--judge-effort <level>] [--model <m>] [--budget <usd>]\n' +
+  '       node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--judge-effort <level>] [--model <m>] [--budget <usd>]';
 const WITH_PLUGIN = ['loop', 'judge'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const JUDGE_AGENT = path.join('agents', 'ticket-loop-qa.md');
@@ -85,26 +85,36 @@ function commitKnownWork(bench, repo, ticket, work) {
   return bench.git(repo, ['rev-parse', 'HEAD']);
 }
 
-// A plain run leaves its result in the copy's main checkout, committed or not. The judge is
-// given a copy of that copy, with the whole result as one commit on a ticket branch off the
-// tag the run started from.
+// A plain run leaves its result in the copy's main checkout, a loop run in a worktree of it,
+// committed or not. The judge is given a copy holding the whole result as one commit on a
+// ticket branch off the tag the run started from.
 function commitGivenWork(bench, given, repo, ticket) {
-  fs.cpSync(given, repo, { recursive: true });
+  const dotGit = path.join(given, '.git');
+  if (fs.statSync(dotGit).isFile()) {
+    const gitdir = fs.readFileSync(dotGit, 'utf8').match(/gitdir:\s*(.+)/)[1].trim();
+    fs.cpSync(path.resolve(given, gitdir, '..', '..', '..'), repo, { recursive: true });
+    fs.rmSync(path.join(repo, '.git', 'worktrees'), { recursive: true, force: true });
+    bench.git(repo, ['checkout', '-q', '-f', '--detach', bench.git(given, ['rev-parse', 'HEAD'])]);
+    fs.cpSync(given, repo, { recursive: true, filter: (src) => path.basename(src) !== '.git' });
+  } else {
+    fs.cpSync(given, repo, { recursive: true });
+  }
   bench.git(repo, ['reset', '-q', '--soft', bench.BASE_TAG]);
-  bench.git(repo, ['switch', '-q', '-c', `ticket/${ticket}`]);
+  bench.git(repo, ['switch', '-q', '-C', `ticket/${ticket}`]);
   bench.git(repo, ['add', '-A']);
   if (bench.git(repo, ['status', '--porcelain']) === '') throw new Error(`${given} holds no change for the judge to read`);
   bench.git(repo, ['commit', '-q', '-m', `${ticket}: ${bench.expected()[ticket].title}`]);
   return bench.git(repo, ['rev-parse', 'HEAD']);
 }
 
-// The judge's effort is a line of its agent file, so another level needs another copy of the
-// plugin. The copy sits beside the runs, outside the folder a session works in.
-function pluginWithJudgeEffort(outRoot, effort) {
-  if (!EFFORTS.includes(effort)) throw new Error(`--judge-effort is one of ${EFFORTS.join(', ')}, not "${effort}"`);
-  const copy = path.resolve(outRoot, `.plugin-judge-${effort}`);
+// A copy per run, outside this repository: a session that walks up from the plugin's folder
+// finds no answer key, and parallel runs never share one.
+function pluginCopy(outRoot, name, effort = null) {
+  if (effort !== null && !EFFORTS.includes(effort)) throw new Error(`--judge-effort is one of ${EFFORTS.join(', ')}, not "${effort}"`);
+  const copy = path.resolve(outRoot, `.plugin-${name}`);
   fs.rmSync(copy, { recursive: true, force: true });
   fs.cpSync(PLUGIN_DIR, copy, { recursive: true });
+  if (effort === null) return copy;
   const agent = path.join(copy, JUDGE_AGENT);
   const text = fs.readFileSync(agent, 'utf8');
   if (!EFFORT_LINE.test(text)) throw new Error(`${JUDGE_AGENT} sets no effort to change`);
@@ -141,6 +151,10 @@ async function main() {
   const outRoot = flag(argv, '--out');
   const given = flag(argv, '--of');
   const work = given ? 'given' : flag(argv, '--work');
+  if (arm !== 'judge' && (given || work)) {
+    console.error(`${USAGE}\n--of and --work go with --arm judge`);
+    process.exit(1);
+  }
   const known = arm === 'judge' && (given ? fs.existsSync(path.join(given, '.git')) : ['wrong', 'right'].includes(work) && bench.wrongIds().includes(ticket));
   if (!bench.ticketIds().includes(ticket) || !['loop', 'plain', 'judge'].includes(arm) || !outRoot || (arm === 'judge' && !known)) {
     console.error(USAGE);
@@ -166,6 +180,7 @@ async function main() {
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
   }
   const committed = head || (arm === 'judge' ? commitKnownWork(bench, repo, ticket, work) : null);
+  const plugin = WITH_PLUGIN.includes(arm) ? pluginCopy(outRoot, path.basename(runRoot), judgeEffort) : null;
 
   const args = [
     '-p', promptFor(ticket, arm),
@@ -177,12 +192,13 @@ async function main() {
     '--permission-prompts', 'none',
     '--allowedTools', ALLOWED_TOOLS.join(','),
     '--add-dir', runRoot,
-    ...(WITH_PLUGIN.includes(arm) ? ['--plugin-dir', judgeEffort ? pluginWithJudgeEffort(outRoot, judgeEffort) : PLUGIN_DIR] : []),
+    ...(plugin ? ['--plugin-dir', plugin] : []),
   ];
 
   const started = Date.now();
   const streamFile = path.join(runRoot, 'stream.jsonl');
   const ran = await runClaude(args, repo, streamFile);
+  if (plugin) fs.rmSync(plugin, { recursive: true, force: true });
   const session = summarise(streamFile);
   const base = { ticket, suite: suiteName, arm, model, budgetUsd: Number(budget), runRoot, exitCode: ran.code, spawnError: ran.error || null, wallMs: Date.now() - started, session };
   const save = (record, line) => {
@@ -192,7 +208,7 @@ async function main() {
   const spent = `$${session.costUsd ?? '?'}, ${session.turns ?? '?'} turns, ${Math.round((Date.now() - started) / 60000)} min, plugins [${session.plugins.join(', ')}], ${session.subtype}`;
   if (arm === 'judge') {
     const ruling = judged(work, assessmentOf(session.resultText, fs.readFileSync(streamFile, 'utf8')));
-    const record = { ...base, work, judgeEffort: judgeEffort || null, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, mustFix: mustFixCount(session.resultText), treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
+    const record = { ...base, work, of: given ? path.resolve(given) : null, judgeEffort: judgeEffort || null, defect: work === 'wrong' ? bench.wrongFixes()[ticket].defect : null, judge: { ...ruling, mustFix: mustFixCount(session.resultText), treeAsCommitted: treeAsCommitted(bench, repo, committed) } };
     save(record, record);
     console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
     return;
@@ -209,4 +225,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor, pluginWithJudgeEffort };
+module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor, pluginCopy };

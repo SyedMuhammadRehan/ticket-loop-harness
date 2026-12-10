@@ -37,9 +37,11 @@ independent review alone.
   one difference: under a risk path the loop stopped and asked; plain Claude Code made the change.
   Scored again after the hidden tests were tightened, a second appears: on the returns ticket the
   plain run let a returned order be cancelled and restocked twice, and the loop's run refused it.
-- **The judge, shown work known to be wrong** (10 runs, one sample per cell): it stopped all five
-  wrong fixes, each for the defect planted in it. Three of its four stops on right work were real
-  gaps in the bench's own reference answers.
+  That test checks a transition the ticket does not list, on an app whose cancel was never guarded.
+- **The judge, shown work known to be wrong**: with the prompt that ships, it stopped all five
+  wrong fixes three times each, every time with a must-fix finding naming the planted defect, and
+  let 14 of 15 right fixes through. Of its stops on right work under the earlier prompt, three were
+  real gaps in the bench's own reference answers, since fixed.
 - **Small tickets on the quick path** (0.61.0, two runs, one sample each): the same sealed record
   in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
   $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
@@ -49,10 +51,12 @@ independent review alone.
   $4.16 for all eight; its one miss was changing the risk path without asking. Three of those
   seven passing results still carried a real defect the hidden tests do not look for (books a
   few cents off after part refunds in yen and dinar, a negative refund, 40,000 metered calls
-  never invoiced), and the judge, run over them afterwards, found all three. The hidden tests now
-  check two of them. Three headless runs each: on the refunds ticket the loop passed 3 of 3 and
-  plain Claude Code 0 of 3; on the metered plan the loop's code passed both times it built (the
-  third run stopped to ask exactly that question) and plain passed 1 of 3. The loop cost 8 to 13
+  never invoiced), and the judge, run over them afterwards, found all three. Two of those now
+  have a hidden test, written after the judge found the defect in plain's output and not among
+  the tickets' written criteria. Under the tickets' own key the loop and plain Claude Code score
+  the same; under the added tests, three headless runs each, the loop passed 3 of 3 and plain 0 of
+  3 on the refunds ticket, and on the metered plan the loop's code passed both times it built (the
+  third run stopped to ask exactly that question) and plain passed 1 of 3. The loop cost 6 to 12
   times as much.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.

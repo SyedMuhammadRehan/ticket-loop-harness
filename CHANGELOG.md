@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.63.1 — 2026-12-10
+
+- `validate_done.js` finds a test-name filter on any of the draft's criterion ids in more runners' shapes (`-run`, `-kC1`, `-k c1`, `"^C1"`, `"(C1)"`, `test_C1`, `--filter Name~C1`) and no longer reads pnpm, yarn or npm `--filter` as one. `/qa-check` says `THINK AGAIN` needs a must-fix finding too.
+
 ## 0.63.0 — 2026-12-10
 
 - `ledger.js gate` and `ledger.js skip` print the next step once they record, so the playbook goes on without a separate `ledger.js next` after every stage. `next` stays for a resume, a compaction or a moment of doubt.

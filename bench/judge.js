@@ -6,7 +6,7 @@ const SHIP = 'SHIP IT';
 const ASSESSMENTS = [SHIP, 'FIX FIRST', 'THINK AGAIN'];
 // The judge's prompt lists the three choices on one line, separated by bars; an assessment it
 // gave is followed by none.
-const GIVEN = new RegExp(`ASSESSMENT:\\s*(${ASSESSMENTS.join('|')})(?!\\s*\\|)`, 'g');
+const GIVEN = new RegExp(`ASSESSMENT:?\\**:?\\s*\\**\\s*(${ASSESSMENTS.join('|')})(?!\\s*\\|)`, 'g');
 
 function lastGiven(text) {
   const all = [...String(text || '').matchAll(GIVEN)];
@@ -19,7 +19,7 @@ function assessmentOf(finalText, transcript = '') {
 }
 
 // The prompt lists the three labels together, separated by bars; a finding carries one alone.
-const MUST_FIX = /^\s*[-*]\s*\**\[MUST FIX\]/gm;
+const MUST_FIX = /^\s*(?:[-*]|\d+[.)]|\|(?:[^|\n]*\|)*?)\s*\**\s*\[MUST FIX\]/gm;
 const mustFixCount = (text) => (String(text || '').match(MUST_FIX) || []).length;
 
 // `work` is 'wrong' (fails the hidden tests), 'right' (the reference fix), or 'given': a run's

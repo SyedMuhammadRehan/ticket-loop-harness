@@ -81,7 +81,8 @@ FINDINGS:
 The assessment follows from the findings. `[MUST FIX]` marks a finding that should block, so
 `FIX FIRST` needs at least one of them, and with none the assessment is `SHIP IT`, whatever
 `[WORTH FIXING]` and `[NOTE]` findings sit beside it. `THINK AGAIN` is for when the
-approach itself looks wrong, not merely the execution. One line per finding, most serious
+approach itself looks wrong, not merely the execution, and it too needs at least one
+`[MUST FIX]` saying why. One line per finding, most serious
 first, and no findings at all is a legitimate result — say so plainly rather than padding.
 
 You have no Write or Edit tools. Describe fixes precisely enough for someone else to make

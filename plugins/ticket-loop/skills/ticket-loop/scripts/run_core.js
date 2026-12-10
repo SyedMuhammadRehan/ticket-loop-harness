@@ -373,7 +373,37 @@ function requireTrusted(runDir, what) {
   process.exit(1);
 }
 
+// pnpm, yarn and npm read `--filter` as a workspace, not a test name.
+const NAME_FILTER_FLAGS = new Set(['-k', '-t', '-g', '-run', '--run', '--grep', '--testNamePattern', '--test-name-pattern']);
+const WORKSPACE_TOOLS = new Set(['pnpm', 'yarn', 'npm']);
+
+function shellWords(text) {
+  const words = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) words.push(m[1] ?? m[2] ?? m[3]);
+  return words;
+}
+
+function idFilterOf(run, ids) {
+  const words = shellWords(String(run || ''));
+  const filterFlags = WORKSPACE_TOOLS.has(String(words[0] || '').replace(/^.*[\/\\]/, '')) ? NAME_FILTER_FLAGS : new Set([...NAME_FILTER_FLAGS, '--filter']);
+  const values = [];
+  words.forEach((word, i) => {
+    if (filterFlags.has(word) && i + 1 < words.length) return values.push(words[i + 1]);
+    const eq = word.indexOf('=');
+    if (eq > 0 && filterFlags.has(word.slice(0, eq))) return values.push(word.slice(eq + 1));
+    const attached = word.match(/^-([ktg])(.+)$/);
+    if (attached && !word.startsWith('--')) values.push(attached[2]);
+  });
+  for (const id of ids) {
+    const at = new RegExp(`(^|[^a-z0-9])${id}(?![a-z0-9])`, 'i');
+    if (values.some((v) => at.test(v))) return id;
+  }
+  return null;
+}
+
 module.exports = {
+  idFilterOf,
   requireTrusted,
   shippedTree,
   commitsOff,

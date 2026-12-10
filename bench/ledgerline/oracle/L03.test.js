@@ -59,7 +59,8 @@ test('partial refunds that add up to the payment empty cash and revenue in every
     const store = seedStore();
     const payment = paidBy(store, accountId, amount);
     for (const part of parts) refund(store, payment.id, part);
-    assert.deepStrictEqual(ledger.trialBalance(store).totals, { cash: 0, receivable: 0, revenue: 0 }, `${accountId} ${parts.join(' + ')}`);
+    const { totals } = ledger.trialBalance(store);
+    for (const account of ['cash', 'receivable', 'revenue']) assert.strictEqual(totals[account], 0, `${account} after ${accountId} ${parts.join(' + ')}`);
   }
 });
 
