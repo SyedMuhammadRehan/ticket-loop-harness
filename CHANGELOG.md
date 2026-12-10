@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.62.0 — 2026-12-10
+
+- `ledger.js check <runDir> --all --cwd <wt>` runs every criterion with a shell command and seals each result, so Stage 8 records them in one call instead of one per criterion. Criteria no command decides are named, to be recorded by hand.
+
 ## 0.61.3 — 2026-12-10
 
 - `validate_done.js` refuses a `run:` line that selects tests by a criterion id (`-k C1`, `--test-name-pattern=C1:`): tests are named by behaviour, so the filter could only match nothing or force ids into names. `ledger.js revise` reads a bare file name as the file in the run dir. Both were logged by bench loop runs on Ledgerline.

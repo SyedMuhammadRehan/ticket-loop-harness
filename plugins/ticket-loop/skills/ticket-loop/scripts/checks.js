@@ -5,7 +5,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const regression = require('./regression.js');
-const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriterion, frozenKindOf } = require('./run_core.js');
+const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriteria, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
 const { RED_KINDS } = require('./integrity.js');
 
@@ -189,6 +189,46 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
   );
 }
 
+// Every criterion with a shell command, each run and sealed as `check <id> --by command` would.
+// A criterion with no command (manual, browser) is listed for the caller to record.
+function cmdCheckAll(runDir, extra, opts = {}) {
+  requireChain(runDir);
+  requireOpen(runDir, 'check');
+  const refuse = (why) => {
+    console.error(`ledger check --all: ${why}`);
+    process.exit(1);
+  };
+  if (extra.length || opts.method) refuse('--all decides each result by its command, so it takes no result, --by or note');
+  if (!opts.cwd || !fs.existsSync(opts.cwd) || !fs.statSync(opts.cwd).isDirectory()) {
+    refuse(`--cwd <dir> must name the directory the commands run in (the ticket worktree)${opts.cwd ? `; ${opts.cwd} is not one` : ''}`);
+  }
+  const elsewhere = checkoutProblem(runDir, opts.cwd);
+  if (elsewhere) refuse(elsewhere);
+  let timeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
+  if (opts.timeoutMs !== undefined) {
+    if (!/^\d+$/.test(String(opts.timeoutMs)) || Number(opts.timeoutMs) <= 0) refuse(`--timeout-ms must be a whole number above zero, got "${opts.timeoutMs}"`);
+    timeoutMs = Number(opts.timeoutMs);
+  }
+  requireTrusted(runDir, 'check');
+  const failed = [];
+  const byHand = [];
+  for (const criterion of frozenCriteria(runDir)) {
+    if (!criterion.run || NON_COMMAND_RUNNERS.test(criterion.run)) {
+      byHand.push(`${criterion.id} (${criterion.kind})`);
+      continue;
+    }
+    const ran = suiteRunFor(runDir, criterion.run, opts.cwd) || runCriterion(criterion.run, opts.cwd, timeoutMs);
+    const result = ran.exitCode === 0 ? 'PASS' : 'FAIL';
+    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd) });
+    if (result === 'FAIL') failed.push(criterion.id);
+    const how = ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`;
+    console.log(`ledger: check ${criterion.id} ${result} ("${ran.command}" ${ran.reusedSuiteSeq ? `taken from the whole-suite run at seq ${ran.reusedSuiteSeq}` : how})`);
+    if (result === 'FAIL') console.log(ran.outputTail.split('\n').map((l) => `    ${l}`).join('\n'));
+  }
+  if (byHand.length) console.log(`ledger: no command decides ${byHand.join(', ')}: record each by hand`);
+  if (failed.length) process.exit(1);
+}
+
 // The repo's whole suite and analyzer as its profile names them, run by the ledger. Both
 // `baseline` and `suite` take the same checks on --cwd and the same timeout.
 function wholeRunSetup(runDir, what, opts) {
@@ -333,6 +373,7 @@ module.exports = {
   commandResult,
   cmdRed,
   cmdCheck,
+  cmdCheckAll,
   wholeRunSetup,
   rootsOf,
   describeRan,
