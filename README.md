@@ -55,8 +55,9 @@ independent review alone.
   have a hidden test, written after the judge found the defect in plain's output and not among
   the tickets' written criteria. Under the tickets' own key the loop and plain Claude Code score
   the same; under the added tests, the loop passed 4 of 6 headless runs on the refunds ticket and
-  plain 0 of 3, and on the metered plan the loop's code passed every time it built (3 of 3; three
-  other runs stopped to ask how a plan change should bill) and plain passed 1 of 3. Where the
+  plain 0 of 3, and on the metered plan the loop passed 3 of 6 (the other three stopped to ask how
+  a plan change should bill: two before building, one after its judge blocked on exactly that)
+  and plain passed 1 of 3. Where the
   loop missed, its judge had approved on the first pass. The loop cost 4 to 12 times as much.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
