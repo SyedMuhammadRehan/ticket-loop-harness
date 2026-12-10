@@ -595,3 +595,10 @@ uphold" and must stay there rather than migrating into this table:
 | 417 | The paths `quick.js` prints, and those in the judge's prompt, carry forward slashes | `judge_prompt.js` → `shown` | `quick_check.test.js` :: `check commits, runs the suite and every criterion, records the decisions and the verify gate, and prints the judge's prompt` | They are pasted into bash, where a backslash is an escape: a bench judge's first verdict call failed on one |
 | 418 | A run's own attestation bundle on its branch is left out of every tree a result is held against, and no other file is | `run_core.js` → `ownBundle` | `publish.test.js` :: `a run's own attestation committed to its branch leaves the run passed and publishable, and any other file there does not` | The commit that attests a closed run moved the tip, so `verify` called the run not passed and `publish.js` refused it on every machine with a signing key |
 | 419 | A check or suite run records its tree without the run's own bundle, as the tip is read | `run_core.js` → `runContent` | `publish.test.js` :: `a suite run with the run's own attestation already on the branch is held against the same tree as the checks before it` | The two sides of the comparison must leave out the same file, or a bundle from an earlier pass makes every later result stale |
+
+## Papercuts the bench runs logged
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 420 | A `run:` line may not select tests by a criterion id | `validate_done.js` → `ID_NAME_FILTER` | `validate_done.test.js` :: `a run: line that selects tests by a criterion id fails, and one that selects by behaviour passes` | Tests are named by behaviour, so an id filter selects nothing and passes vacuously, or forces ids into test names; frozen, it cannot be corrected |
+| 421 | `revise` reads a bare file name as the file in the run dir | `ledger.js` → `cmdRevise` | `ledger.test.js` :: `revise takes a file named as the run dir holds it, from the repo root` | Every document a gate seals lives there, and the session runs from the repo root |

@@ -27,7 +27,8 @@
    comparison.
    The validator enforces: at least one `(test)` or `(runtime)` criterion; unique well-formed
    `C<n>` ids; no pre-ticked box; every `run:` starting with the profile's `verify.test` or
-   `verify.analyze` binary.
+   `verify.analyze` binary; no `run:` that selects tests by a criterion id, since tests are
+   named by behaviour (select by file, or by a behaviour word in the test names).
 2. `node <SKILL_DIR>/scripts/validate_done.js <runDir>`. On exit 1 fix the draft and re-run.
 3. `node <SKILL_DIR>/scripts/freeze_done.js <runDir>`. It refuses a draft never validated or
    edited since. It records the `freeze` gate; then

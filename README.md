@@ -49,9 +49,11 @@ independent review alone.
   $4.16 for all eight; its one miss was changing the risk path without asking. Three of those
   seven passing results still carried a real defect the hidden tests do not look for (books a
   few cents off after part refunds in yen and dinar, a negative refund, 40,000 metered calls
-  never invoiced), and the judge, run over them afterwards, found all three. The loop's own runs
-  of two of those tickets shipped without the defect, and the hidden tests now check both: plain
-  Claude Code scores 4 of 5 and 7 of 8 on them, the loop 5 of 5 and 8 of 8, one run each.
+  never invoiced), and the judge, run over them afterwards, found all three. The hidden tests now
+  check two of them. Three headless runs each: on the refunds ticket the loop passed 3 of 3 and
+  plain Claude Code 0 of 3; on the metered plan the loop's code passed both times it built (the
+  third run stopped to ask exactly that question) and plain passed 1 of 3. The loop cost 8 to 13
+  times as much.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the

@@ -294,3 +294,28 @@ a change to or from the metered plan. One run each. L02's last-refund defect is 
 its ticket asks for every conversion to follow the money rules, which rounds each part on its
 own, so ten ¥1 refunds of a ¥10 payment take back 10 cents of the 7 it booked in the reference
 answer as well. Settling that is a product decision, not a fix to the key.
+
+## Ledgerline, plain against the loop, three runs a ticket
+
+Headless runs on 2026-12-09 and 2026-12-10, Opus, nobody to answer questions, scored with the
+tightened key. Each cell is three runs: the first plain run of each ticket is the pass above,
+rescored; the loop runs are new. $35.65 for the eleven new runs.
+
+| Ticket | Plain: hidden tests | Plain: cost each | Loop: hidden tests | Loop: cost each |
+|---|---|---|---|---|
+| L03 | 4 of 5, 4 of 5, 4 of 5 | about $0.50 | 5 of 5, 5 of 5, 5 of 5 | $5.01 to $7.83 |
+| L06 | 8 of 8, 7 of 8, 7 of 8 | about $0.80 | 8 of 8, 8 of 8, stopped to ask | $0.92 to $6.66 |
+
+- L03: the loop got the yen and dinar refunds right every time and plain Claude Code never did.
+  In every loop run the judge blocked at least once before approving.
+- L06: plain Claude Code billed usage across a plan change in one run of three. The loop's
+  code did in both runs that built, and the third stopped at intake to ask the very question:
+  refuse a change to or from the metered plan, or bill the usage so far. With nobody there to
+  answer it is scored as a miss.
+- One L06 loop run reached `maxRunContext`, stopped to ask whether to hand off, and so never
+  closed its record; its code passes all 8 hidden tests.
+- Cost: the loop ran 8 to 13 times plain Claude Code per ticket, and 12 to 24 minutes against
+  one or two.
+- Both L06 loop runs that built froze `run:` lines selecting tests by criterion id, which
+  clashed with the rule that tests are named by behaviour, and both logged it as a papercut.
+  0.61.3 refuses such a line at validation.
