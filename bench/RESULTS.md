@@ -380,10 +380,12 @@ times each, after `check --all` (0.62.0) and gate or skip printing the next step
 
 - Every run still read every stage file it was sent to; the next-step printing saved the `next`
   calls and nothing else changed in what was read.
-- The two L03 runs that missed wrote no yen or dinar criterion and their judge approved on its
-  first pass. All three earlier runs froze such a criterion and had their judge block at least
-  once. Three runs a side cannot say whether 0.63.1 caused that or the judge missed; the same
-  judge let the same residue through in one of three plain results earlier.
+- The two L03 runs that missed did name yen and dinar refunds in their done-lists, but asked only
+  that the trial balance stay balanced, and both put the leftover cents out of scope as L02's
+  rounding ticket. Their judge approved on its first pass, against that contract. The run that got
+  it right froze a criterion that cash and revenue return to zero. Three runs a side cannot say
+  whether 0.63.1 caused the difference; the same judge let the same residue through in one of
+  three plain results earlier.
 - Most of the L03 saving comes from those first-pass approvals, which skip a fix and a second
   judge, so it cannot be credited to the two changes. Across all six L03 loop runs the loop has
   the residue right 4 of 6 times; plain Claude Code 0 of 3.
@@ -409,7 +411,10 @@ needing two approving judges in a row before the qa gate.
 - It costs turns the session does not have. Both L06 runs with correct code (8 of 8) reached
   `maxRunContext` before the second approval and paused to ask about a hand-off; with nobody to
   answer they never closed. One L03 run paused to ask about its own frozen contract.
-- Every run on L03, under either version, that froze a criterion for refunds in another currency
-  got the residue right, and every run that did not, missed it. What decides the result is
-  whether the done-list names the variant, not how many judges read it.
+- Read by hand, the six L03 runs of 0.63.1 and 0.64.0 all name yen or dinar refunds in their
+  done-lists. The four that got the residue right have a criterion that cash and revenue end at
+  zero, frozen or added after a judge blocked; the two that missed ask only that the trial balance
+  stay balanced, and put the leftover cents out of scope as L02's rounding ticket. The judges then
+  judged against that contract. What decides the result is whether the contract asks for the exact
+  totals, and whether a judge challenges a scope cut, not how many judges read it.
 - 0.64.0 stays on its branch, `feat/second-judge-pass`, and is not shipped.
