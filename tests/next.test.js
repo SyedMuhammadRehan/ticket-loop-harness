@@ -175,3 +175,22 @@ test('every stage file next can name ships, and the playbook router names the co
   assert.match(router, /ledger\.js next <runDir>/);
   for (const file of Object.values(STAGE_FILES)) assert.ok(router.includes(file), `the router's map lists ${file}`);
 });
+
+test('a recorded gate or skip prints the next step, as next would', () => {
+  const { root, runDir } = started();
+  try {
+    fs.writeFileSync(path.join(runDir, 'ticket-brief.md'), '# T-1\n');
+    const gated = ledger(root, ['gate', runDir, 'intake', '--evidence', path.join(runDir, 'ticket-brief.md')]);
+    assert.strictEqual(gated.status, 0, gated.stderr);
+    assert.match(gated.stdout, /gate "intake" recorded/);
+    assert.ok(gated.stdout.includes(ledger(root, ['next', runDir]).stdout.trim()), `the gate's output ends with next's:\n${gated.stdout}`);
+    assert.match(gated.stdout, /03-survey\.md/);
+
+    const skipped = ledger(root, ['skip', runDir, 'survey', 'one file in one module']);
+    assert.strictEqual(skipped.status, 0, skipped.stderr);
+    assert.match(skipped.stdout, /04-design\.md/);
+    assert.strictEqual(ledger(root, ['skip', runDir, 'survey', 'one file in one module']).stdout.includes('04-design.md'), false, 'a refused skip prints no next step');
+  } finally {
+    rmDir(root);
+  }
+});

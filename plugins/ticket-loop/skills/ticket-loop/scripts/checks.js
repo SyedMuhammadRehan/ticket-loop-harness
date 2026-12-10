@@ -189,8 +189,6 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
   );
 }
 
-// Every criterion with a shell command, each run and sealed as `check <id> --by command` would.
-// A criterion with no command (manual, browser) is listed for the caller to record.
 function cmdCheckAll(runDir, extra, opts = {}) {
   requireChain(runDir);
   requireOpen(runDir, 'check');
