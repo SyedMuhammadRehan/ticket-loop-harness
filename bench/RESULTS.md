@@ -389,3 +389,27 @@ times each, after `check --all` (0.62.0) and gate or skip printing the next step
   the residue right 4 of 6 times; plain Claude Code 0 of 3.
 - Both L06 stops ask a real question the ticket leaves open (refuse or bill a mid-period plan
   change); headless, with nobody to answer, each scores as a miss.
+
+## Two judges in a row, 0.64.0 (not merged)
+
+6 headless loop runs on 2026-12-10, Opus, nobody to answer questions, $37.94, with the full path
+needing two approving judges in a row before the qa gate.
+
+| | 0.63.1, one judge | 0.64.0, two judges |
+|---|---|---|
+| L03, hidden tests | 5 of 5 once, 4 of 5 twice | 5 of 5 twice, 4 of 5 once |
+| L03, cost each | $3.80 on average | $4.69 on average |
+| L06, hidden tests | 8 of 8 once; two stopped to ask | 8 of 8 twice, 7 of 8 once |
+| L06, cost each | about $5 where it built | $7.96 on average, 21 to 47 minutes |
+| Runs that closed their record | | 2 of 6 |
+
+- The second judge did not catch what the first missed. In the L03 run that left cents in yen
+  and dinar, and in the L06 run that let a plan change drop usage, both judges approved. Two
+  judges reading the same contract with the same prompt miss the same things.
+- It costs turns the session does not have. Both L06 runs with correct code (8 of 8) reached
+  `maxRunContext` before the second approval and paused to ask about a hand-off; with nobody to
+  answer they never closed. One L03 run paused to ask about its own frozen contract.
+- Every run on L03, under either version, that froze a criterion for refunds in another currency
+  got the residue right, and every run that did not, missed it. What decides the result is
+  whether the done-list names the variant, not how many judges read it.
+- 0.64.0 stays on its branch, `feat/second-judge-pass`, and is not shipped.
