@@ -143,6 +143,9 @@ const expectedFor = { test: cfg.verify && cfg.verify.test, analyzer: cfg.verify 
 // whether or not this change added anything — the criterion cannot decide itself.
 const BASELINE_RELATIVE = /\b(no new|not grow|doesn't grow|does not grow|subset of|baseline|branch[- ]?point|pre-existing)\b/i;
 const TRIVIAL_RUNNER = /^(true|false|:|echo|exit|ls|cd)\b/;
+// A test-name filter on a criterion id can only select tests named after the run, which the
+// implementer may not write; tests named by behaviour leave it matching nothing.
+const ID_NAME_FILTER = /(?:^|\s)(?:-k|-t|-g|--grep|--filter|--testNamePattern|--test-name-pattern)(?:=|\s+)["']?C\d+\b/;
 // firstToken reads both `npx eslint .` and `npx eslint-delta` as "npx", so find the tool.
 const LAUNCHERS = new Set(['npx', 'npm', 'pnpm', 'yarn', 'bunx', 'bun', 'node', 'python', 'python3', 'dotnet', 'run', 'exec']);
 const toolOf = (cmd) => {
@@ -161,6 +164,13 @@ for (const l of nonManual) {
       `criterion ${idOf(l) || '?'} mixes a shell command with "${mixed[1]}:" in one run: line ("${run}") — ` +
         `the ledger runs a whole line as a command or records an observation, never both. ` +
         `Split it into two criteria, or start the line with the runner`
+    );
+    continue;
+  }
+  if (ID_NAME_FILTER.test(run)) {
+    errors.push(
+      `criterion ${idOf(l) || '?'} selects tests by the criterion id ("${run}"). Tests are named by ` +
+        `behaviour, so select them by file or by a behaviour word in their names`
     );
     continue;
   }

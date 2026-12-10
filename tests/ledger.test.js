@@ -673,6 +673,19 @@ test('a recorded revision keeps the chain intact and appears in the report', () 
   }
 });
 
+test('revise takes a file named as the run dir holds it, from the repo root', () => {
+  const { root, runDir, approach } = sealedRun();
+  try {
+    fs.writeFileSync(approach, '# Approach\nrewritten\n');
+    const rev = ledger(root, ['revise', runDir, path.basename(approach), '--reason', 'validator reflow of the failure modes']);
+    assert.strictEqual(rev.status, 0, rev.stderr);
+    assert.strictEqual(ledger(root, ['verify', runDir]).status, 0);
+    assert.match(ledger(root, ['revise', runDir, 'no-such-file.md', '--reason', 'a perfectly good reason']).stderr, /does not exist/);
+  } finally {
+    rmDir(root);
+  }
+});
+
 // The receipt covers the content it was recorded against and nothing after it, or one revision
 // would license every later edit.
 test('editing again after a revision is TAMPERED', () => {

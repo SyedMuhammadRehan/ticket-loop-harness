@@ -261,7 +261,9 @@ function cmdRevise(runDir, file, reason) {
     console.error('ledger revise: need the file that changed, e.g. "ledger.js revise <runDir> <runDir>/approach.md --reason \\"...\\""');
     process.exit(1);
   }
-  const abs = path.resolve(file);
+  // Every document a gate seals lives in the run dir, so a bare name means the one there.
+  const inRunDir = path.resolve(runDir, file);
+  const abs = !path.isAbsolute(file) && fs.existsSync(inRunDir) ? inRunDir : path.resolve(file);
   if (!fs.existsSync(abs)) {
     console.error(`ledger revise: ${file} does not exist — a revision must describe a real file.`);
     process.exit(1);

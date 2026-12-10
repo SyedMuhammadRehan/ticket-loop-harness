@@ -115,6 +115,18 @@ test('runtime criteria may use a non-command runner', () => {
   }
 });
 
+test('a run: line that selects tests by a criterion id fails, and one that selects by behaviour passes', () => {
+  for (const selector of ['-k C1', '-k "C1:"', '--test-name-pattern=C1:', '--grep C1', '-t "C1 maps"']) {
+    expectInvalid(VALID_DRAFT.replace('run: pytest tests/test_repo.py', `run: pytest tests/test_repo.py ${selector}`), 'selects tests by the criterion id');
+  }
+  const { root, runDir } = writeDraft(VALID_DRAFT.replace('run: pytest tests/test_repo.py', 'run: pytest tests/test_repo.py -k maps_404'));
+  try {
+    assert.strictEqual(validate(root, runDir).status, 0, validate(root, runDir).stderr);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('a run: line that is a command and then a runner fails', () => {
   expectInvalid(
     VALID_DRAFT.replace(

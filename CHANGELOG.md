@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.61.3 — 2026-12-10
+
+- `validate_done.js` refuses a `run:` line that selects tests by a criterion id (`-k C1`, `--test-name-pattern=C1:`): tests are named by behaviour, so the filter could only match nothing or force ids into names. `ledger.js revise` reads a bare file name as the file in the run dir. Both were logged by bench loop runs on Ledgerline.
+
 ## 0.61.2 — 2026-12-09
 
 - `/qa-check` ties its assessment to its findings: `FIX FIRST` needs at least one `[MUST FIX]`. In 15 bench runs over right work, 5 of 8 stops named no must-fix finding, and the same work drew `SHIP IT` in one run and `FIX FIRST` in the next.
