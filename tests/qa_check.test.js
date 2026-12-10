@@ -68,6 +68,12 @@ test('its assessment words are not the loop verdict words', () => {
   }
 });
 
+test('a stop needs a must-fix finding, for either stopping assessment', () => {
+  const text = prompt().replace(/\s+/g, ' ');
+  assert.match(text, /`FIX FIRST` needs at least one of them, and with none the assessment is `SHIP IT`/);
+  assert.match(text, /`THINK AGAIN` is for when the approach itself looks wrong, not merely the execution, and it too needs at least one `\[MUST FIX\]`/);
+});
+
 test('every placeholder the skill fills exists in the prompt', () => {
   const body = prompt();
   for (const slot of ['{DESCRIPTION}', '{DIFF_COMMANDS}', '{QA_SCOPE}', '{CONVENTIONS}', '{RISK_PATHS}']) {

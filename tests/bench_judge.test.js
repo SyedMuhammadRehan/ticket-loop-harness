@@ -91,23 +91,51 @@ test('known work is committed on a ticket branch off main, and a later edit or c
   }
 });
 
-test('a judge run at another effort gets its own copy of the plugin, with only the effort line changed', () => {
-  const { pluginWithJudgeEffort } = require(RUN);
+test('each run gets its own copy of the plugin outside the repo, with only the effort line changed when asked', () => {
+  const { pluginCopy } = require(RUN);
   const out = mkTmpDir('tl-judge-effort');
   const agent = path.join('agents', 'ticket-loop-qa.md');
   const shipped = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', agent), 'utf8');
   try {
-    const copy = pluginWithJudgeEffort(out, 'medium');
+    const copy = pluginCopy(out, 'run-a', 'medium');
     const changed = fs.readFileSync(path.join(copy, agent), 'utf8');
     assert.match(changed, /^effort: medium$/m);
     assert.strictEqual(changed.replace(/^effort: medium$/m, 'effort: X'), shipped.replace(/^effort: .*$/m, 'effort: X'), 'nothing else in the agent file differs');
     assert.strictEqual(fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', agent), 'utf8'), shipped, 'the plugin itself is untouched');
     assert.ok(fs.existsSync(path.join(copy, 'hooks', 'hooks.json')), 'the copy is the whole plugin');
-    assert.throws(() => pluginWithJudgeEffort(out, 'extreme'), /one of low, medium, high, xhigh, max/);
-    const refused = spawnSync(process.execPath, [RUN, 'T07', '--arm', 'plain', '--judge-effort', 'medium', '--out', out], { encoding: 'utf8' });
-    assert.strictEqual(refused.status, 1, 'only a judge run has a judge to set');
+    assert.ok(!path.resolve(copy).startsWith(path.resolve(REPO_ROOT)), 'the copy is outside the repo that holds the answer key');
+    const plain = pluginCopy(out, 'run-b');
+    assert.notStrictEqual(plain, copy, 'two runs never share a copy');
+    assert.strictEqual(fs.readFileSync(path.join(plain, agent), 'utf8'), shipped);
+    assert.throws(() => pluginCopy(out, 'run-c', 'extreme'), /one of low, medium, high, xhigh, max/);
+    for (const args of [['--judge-effort', 'medium'], ['--of', out], ['--work', 'wrong']]) {
+      const refused = spawnSync(process.execPath, [RUN, 'T07', '--arm', 'plain', ...args, '--out', out], { encoding: 'utf8' });
+      assert.strictEqual(refused.status, 1, `${args[0]} goes only with a judge run`);
+    }
+    assert.match(spawnSync(process.execPath, [RUN], { encoding: 'utf8' }).stderr, /--judge-effort <level>/);
   } finally {
     rmDir(out);
+  }
+});
+
+test('a loop run left in a worktree is handed to the judge the same way, uncommitted work included', () => {
+  const { commitGivenWork, treeAsCommitted } = require(RUN);
+  const base = mkTmpDir('tl-judge-wt');
+  try {
+    const main = bench.makeRepo(path.join(base, 'depot'));
+    const wt = path.join(base, 'depot-ticket-T03');
+    bench.git(main, ['worktree', 'add', '-q', wt, '-b', 'ticket/T03']);
+    bench.applySolution(wt, 'T03');
+    bench.git(wt, ['commit', '-q', '-am', 'the fix, on the ticket branch']);
+    fs.writeFileSync(path.join(wt, 'test', 'extra.test.js'), "'use strict';\n");
+    const copy = path.join(base, 'copy');
+    const head = commitGivenWork(bench, wt, copy, 'T03');
+    assert.deepStrictEqual(bench.git(copy, ['diff', '--name-only', 'main', 'HEAD']).split('\n').sort(), ['src/money.js', 'src/tax.js', 'test/extra.test.js']);
+    assert.strictEqual(bench.git(copy, ['rev-parse', '--abbrev-ref', 'HEAD']), 'ticket/T03');
+    assert.strictEqual(treeAsCommitted(bench, copy, head), true);
+    assert.strictEqual(bench.git(wt, ['status', '--porcelain']), '?? test/extra.test.js', 'the worktree the run left is not touched');
+  } finally {
+    rmDir(base);
   }
 });
 
@@ -127,11 +155,9 @@ test('must-fix findings are counted from the findings, not from the prompt that 
   assert.strictEqual(mustFixCount('- [MUST FIX|WORTH FIXING|NOTE] <file:line> — <specific, actionable finding>'), 0);
   assert.strictEqual(mustFixCount('ASSESSMENT: SHIP IT\n\nFINDINGS:\nnone'), 0);
   assert.strictEqual(mustFixCount(undefined), 0);
-});
-
-test('the one-pass judge is told that a stop needs a must-fix finding', () => {
-  const prompt = fs.readFileSync(path.join(REPO_ROOT, 'plugins', 'ticket-loop', 'skills', 'qa-check', 'prompts', 'qa_check.md'), 'utf8');
-  assert.match(prompt, /`FIX FIRST` needs at least one of them, and with none the assessment is `SHIP IT`/);
+  assert.strictEqual(mustFixCount('1. [MUST FIX] a\n2) **[MUST FIX]** b\n| 1 | [MUST FIX] | c |'), 3, 'numbered and table findings count');
+  assert.strictEqual(assessmentOf('**ASSESSMENT:** FIX FIRST'), 'FIX FIRST', 'a bold label still gives the assessment');
+  assert.strictEqual(assessmentOf('**ASSESSMENT: SHIP IT**'), 'SHIP IT');
 });
 
 test('stopping wrong work and letting right work through are the right calls', () => {
@@ -158,15 +184,21 @@ test('the report counts wrong work stopped and right work let through, and a run
   assert.match(text, /Wrong work stopped: 1 of 2\. Right work let through: 1 of 2\./);
   assert.match(text, /no assessment, counted in neither: 1\./);
   assert.match(text, /left the tree changed: 1\./);
-  assert.match(text, /\| T03 \| wrong \| the T03 defect \| SHIP IT \| \*\*no\*\* \|/);
-  assert.match(text, /\| T11 \| wrong \| the T11 defect \| none given \| — \|/);
+  assert.match(text, /\| T03 \| wrong \| as shipped \| the T03 defect \| SHIP IT \| \*\*no\*\* \|/);
+  assert.match(text, /\| T11 \| wrong \| as shipped \| the T11 defect \| none given \| — \|/);
+  assert.match(text, /whose quality is known\./);
+  assert.ok(!/pooled/.test(text), 'one effort, nothing pooled');
   assert.ok(!/Done right/.test(text), 'with no loop or plain run there is no build table');
   assert.ok(!/nobody had ruled on/.test(text));
   assert.ok(!/no must-fix finding/.test(text), 'every stop here names one');
   assert.match(render([run('T07', 'right', 'FIX FIRST', true, 0), run('T07', 'right', 'SHIP IT', true, 0)]), /Stops that name no must-fix finding: 1\./);
   const mixed = render([run('T03', 'wrong', 'FIX FIRST'), run('L03', 'given', 'FIX FIRST'), run('L04', 'given', 'SHIP IT')]);
   assert.match(mixed, /Wrong work stopped: 1 of 1\. Right work let through: 0 of 0\. Results nobody had ruled on, stopped: 1 of 2\./);
-  assert.match(mixed, /\| L04 \| given \| — \| SHIP IT \| — \|/);
+  assert.match(mixed, /\| L04 \| given \| as shipped \| — \| SHIP IT \| — \|/);
+  assert.match(mixed, /committed work, known or left by a run\./);
+  const efforts = render([{ ...run('T07', 'wrong', 'FIX FIRST'), judgeEffort: 'medium' }, run('T07', 'wrong', 'FIX FIRST')]);
+  assert.match(efforts, /\| T07 \| wrong \| medium \|/);
+  assert.match(efforts, /More than one judge effort is pooled/);
 });
 
 test('the judge arm refuses a ticket with no known work, and a run that does not say which work', () => {

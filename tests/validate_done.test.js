@@ -127,6 +127,19 @@ test('a run: line that selects tests by a criterion id fails, and one that selec
   }
 });
 
+test('a test-name filter on one of the draft\'s ids is found in every runner\'s shape, and nothing else is', () => {
+  const { idFilterOf } = require(path.join(SCRIPTS_DIR, 'run_core.js'));
+  const ids = ['C1', 'C2', 'C3', 'C4'];
+  const selecting = [
+    'go test ./... -run C1', 'pytest -k c1', 'pytest -k "test_C1"', 'pytest -kC1', 'node --test --test-name-pattern "^C1"',
+    'jest -t "(C1)"', 'dotnet test --filter "Name~C1"', 'jest -t C1_maps', 'npx jest --testNamePattern=C2', 'mocha --grep C3',
+  ];
+  for (const run of selecting) assert.ok(idFilterOf(run, ids), run);
+  const notSelecting = ['pnpm --filter C3 test', 'pytest -k maps_404', 'pytest tests/test_c1x.py', 'jest -t "C12 renders"', 'pytest -k "not C1x"', 'go test ./... -run TestMaps'];
+  for (const run of notSelecting) assert.strictEqual(idFilterOf(run, ids), null, run);
+  assert.strictEqual(idFilterOf('pytest -k C9', ids), null, 'an id the draft does not have is a behaviour word');
+});
+
 test('a run: line that is a command and then a runner fails', () => {
   expectInvalid(
     VALID_DRAFT.replace(

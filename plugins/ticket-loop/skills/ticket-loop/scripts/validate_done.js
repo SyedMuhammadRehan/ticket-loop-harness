@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
 const { resolve: resolveConfig } = require('./load_config.js');
+const { idFilterOf } = require('./run_core.js');
 
 const KINDS = ['test', 'analyzer', 'runtime', 'token', 'manual'];
 const MIN_OUT_OF_SCOPE_REASON = 8;
@@ -145,7 +146,7 @@ const BASELINE_RELATIVE = /\b(no new|not grow|doesn't grow|does not grow|subset 
 const TRIVIAL_RUNNER = /^(true|false|:|echo|exit|ls|cd)\b/;
 // A test-name filter on a criterion id can only select tests named after the run, which the
 // implementer may not write; tests named by behaviour leave it matching nothing.
-const ID_NAME_FILTER = /(?:^|\s)(?:-k|-t|-g|--grep|--filter|--testNamePattern|--test-name-pattern)(?:=|\s+)["']?C\d+\b/;
+const draftIds = criteria.map(idOf).filter(Boolean);
 // firstToken reads both `npx eslint .` and `npx eslint-delta` as "npx", so find the tool.
 const LAUNCHERS = new Set(['npx', 'npm', 'pnpm', 'yarn', 'bunx', 'bun', 'node', 'python', 'python3', 'dotnet', 'run', 'exec']);
 const toolOf = (cmd) => {
@@ -167,7 +168,7 @@ for (const l of nonManual) {
     );
     continue;
   }
-  if (ID_NAME_FILTER.test(run)) {
+  if (idFilterOf(run, draftIds)) {
     errors.push(
       `criterion ${idOf(l) || '?'} selects tests by the criterion id ("${run}"). Tests are named by ` +
         `behaviour, so select them by file or by a behaviour word in their names`

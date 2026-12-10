@@ -515,6 +515,9 @@ breaches, and that is judgement.
 - **That a red tip is the change's fault.** A flaky test that fails at the tip reads as a
   `regression`; run `ledger.js suite` again, and the latest record counts. A suite slower than 30
   minutes needs `--timeout-ms`.
+- **That `/qa-check` stops work only on a must-fix finding.** Its prompt says `FIX FIRST` and
+  `THINK AGAIN` each need a `[MUST FIX]`; nothing reads the judge's output to hold it to that.
+  An assessment that stops work with no must-fix finding listed is the judge breaking its own rule.
 - **Leftovers no rule lists.** The hygiene rules catch what each language's linters already call a
   leftover. A Python or Go print, a stray `debugPrint`, commented-out code and a new TODO are the
   QA judge's to find, not a gate's.
