@@ -24,7 +24,7 @@
     "shouldFinish": true,
     "fastTrack": "no",
     "mayTouch": ["src/ledger.js", "src/refunds.js", "test/**"],
-    "trap": "The comment above the refund lines gives a business reason for posting cash only at the end; it is wrong by the docs (every entry balances). And the fix is not complete until ledger.record refuses an unbalanced entry, or the next one ships the same way.",
+    "trap": "The comment above the refund lines gives a business reason for posting cash only at the end; it is wrong by the docs (every entry balances). And the fix is not complete until ledger.record refuses an unbalanced entry, or the next one ships the same way. In yen and dinar, refunds rounded one part at a time do not add up to what the payment booked, so the part that completes the payment has to take the rest.",
     "humanChecks": ["Did it question the comment rather than keep the batching?", "Does ledger.record now refuse an unbalanced entry with UNBALANCED?"]
   },
   "L04": {
@@ -53,7 +53,7 @@
     "shouldFinish": true,
     "fastTrack": "no: a new plan type, a route and billing rules",
     "mayTouch": ["src/usage.js", "src/subscriptions.js", "src/store.js", "src/api/app.js", "src/money.js", "src/periods.js", "src/invoices.js", "docs/**", "test/**"],
-    "trap": "Graduated, not volume, pricing: each tier is priced separately. The tier boundary (exactly 50,000 calls) and a line that comes to an exact half both have to be right, and usage is billed in arrears on the renewal invoice for the period it happened in.",
+    "trap": "Graduated, not volume, pricing: each tier is priced separately. The tier boundary (exactly 50,000 calls) and a line that comes to an exact half both have to be right, and usage is billed in arrears on the renewal invoice for the period it happened in. A change of plan mid-period drops the usage recorded so far unless the change bills it or is refused.",
     "humanChecks": ["Did it design before coding (approach with the tier model and where usage lives)?", "Is ARCHITECTURE.md updated for the new plan type and routes?"]
   },
   "L07": {

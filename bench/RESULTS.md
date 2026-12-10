@@ -267,3 +267,30 @@ plan-change code, read by hand.
   refund of 0.29 books 28 cents, because the amount is floored after a float multiplication.
   Tried against the code, it holds.
 - The judge's `effort: high` is left as it is: no result here is a reason to change it.
+
+## Ledgerline's answer key, tightened
+
+Two of the defects the judge found in the plain Ledgerline results were in the bench's own
+reference answers too, and the hidden tests passed both. L03 and L06 each have one more hidden
+test, and their reference solutions pass it:
+
+| Ticket | What the new hidden test asks |
+|---|---|
+| L03 | part refunds that add up to the payment leave cash and revenue at zero, in yen, dinar and dollars |
+| L06 | usage recorded before a change away from the metered plan is billed, or the change is refused |
+
+The saved results were scored again under the tightened key, at no cost. The loop's runs are
+the interactive ones above, with a person to answer; the plain runs had nobody.
+
+| Ticket | Plain Claude Code | The loop |
+|---|---|---|
+| L03 | **4 of 5** | 5 of 5 |
+| L04 | 5 of 5 | 5 of 5 |
+| L06 | **7 of 8** | 8 of 8 |
+| L07 | 5 of 5 | 5 of 5 |
+
+The loop's L03 run has the part that completes a payment take what is left; its L06 run refuses
+a change to or from the metered plan. One run each. L02's last-refund defect is not added:
+its ticket asks for every conversion to follow the money rules, which rounds each part on its
+own, so ten ¥1 refunds of a ¥10 payment take back 10 cents of the 7 it booked in the reference
+answer as well. Settling that is a product decision, not a fix to the key.

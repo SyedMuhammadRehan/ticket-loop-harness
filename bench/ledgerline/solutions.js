@@ -121,6 +121,14 @@ module.exports = {
 
   L03: [
     {
+      file: 'src/refunds.js',
+      find: '  const settled = toBooks(store, amount, payment.currency);',
+      replace:
+        '  // The refund that completes a payment takes back what is left of what the payment booked.\n' +
+        '  const bookedBefore = [...store.refunds.values()].filter((r) => r.paymentId === payment.id).reduce((n, r) => n + r.settled, 0);\n' +
+        '  const settled = payment.refunded + amount === payment.amount ? payment.settled - bookedBefore : toBooks(store, amount, payment.currency);',
+    },
+    {
       file: 'src/ledger.js',
       find: "  const entry = { id: store.journal.length + 1, memo: String(memo || ''), lines: normalized };",
       replace:
@@ -197,6 +205,13 @@ module.exports = {
   ],
 
   L06: [
+    {
+      file: 'src/subscriptions.js',
+      find: '  const next = planOf(store, planId, sub.currency);',
+      replace:
+        '  const next = planOf(store, planId, sub.currency);\n' +
+        "  if (current.tiers || next.tiers) fail('METERED_PLAN_CHANGE', 'a change to or from the metered plan is not supported');",
+    },
     withHalfEven,
     {
       file: 'src/store.js',
@@ -283,7 +298,7 @@ module.exports = {
         '}\n\n' +
         'module.exports = { planOf, subscriptionOf, subscribe, renew, changePlan, addUsage };',
     },
-    { file: 'src/api/app.js', find: '  OVERPAY: 422,', replace: '  OVERPAY: 422,\n  NOT_METERED: 422,\n  BAD_QUANTITY: 400,' },
+    { file: 'src/api/app.js', find: '  OVERPAY: 422,', replace: '  OVERPAY: 422,\n  NOT_METERED: 422,\n  METERED_PLAN_CHANGE: 422,\n  BAD_QUANTITY: 400,' },
     {
       file: 'src/api/app.js',
       find: "  ['GET', /^\\/invoices\\/([\\w-]+)$/,",
