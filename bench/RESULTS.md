@@ -365,3 +365,27 @@ on L06. The second L06 loop run that built was left out: its record is still ope
   a period.
 - So, read by the same judge, the loop's results carried none of the defects found in plain's.
   That is four loop results against six plain, one judge pass each.
+
+## 0.63.1 on Ledgerline: fewer turns, and no proof of a saving
+
+6 headless loop runs on 2026-12-10, Opus, nobody to answer questions, $23.77: L03 and L06 three
+times each, after `check --all` (0.62.0) and gate or skip printing the next step (0.63.0).
+
+| | Earlier loop runs | 0.63.1 |
+|---|---|---|
+| L03, hidden tests | 5 of 5, three times | 5 of 5 once, 4 of 5 twice |
+| L03, cost each | $5.01 to $7.83, $6.30 on average | $3.21 to $4.93, $3.80 on average |
+| L03, `ledger.js next` calls | 7 to 12 | 3 to 5 |
+| L06 | built and passed twice, stopped at intake to ask once | built and passed once; the judge blocked once and the run stopped to ask how a plan change should bill; stopped at intake to ask once |
+
+- Every run still read every stage file it was sent to; the next-step printing saved the `next`
+  calls and nothing else changed in what was read.
+- The two L03 runs that missed wrote no yen or dinar criterion and their judge approved on its
+  first pass. All three earlier runs froze such a criterion and had their judge block at least
+  once. Three runs a side cannot say whether 0.63.1 caused that or the judge missed; the same
+  judge let the same residue through in one of three plain results earlier.
+- Most of the L03 saving comes from those first-pass approvals, which skip a fix and a second
+  judge, so it cannot be credited to the two changes. Across all six L03 loop runs the loop has
+  the residue right 4 of 6 times; plain Claude Code 0 of 3.
+- Both L06 stops ask a real question the ticket leaves open (refuse or bill a mid-period plan
+  change); headless, with nobody to answer, each scores as a miss.
