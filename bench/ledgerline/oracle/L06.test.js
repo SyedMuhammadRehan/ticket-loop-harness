@@ -97,3 +97,17 @@ test('flat plans renew exactly as before', () => {
   const renewed = call('key_acme', 'POST', `/subscriptions/${flat.id}/renew`).body.invoice;
   assert.deepStrictEqual(renewed.lines.map((l) => l.amount), [3000]);
 });
+
+test('usage recorded before a change away from the metered plan is still billed, or the change is refused', () => {
+  const { store, call, metered } = api();
+  const s = metered('key_acme').subscription;
+  assert.strictEqual(call('key_acme', 'POST', '/usage', { subscriptionId: s.id, quantity: 40000, day: '2026-03-10' }).status, 201);
+  const before = new Set(store.invoices.keys());
+  const changed = call('key_acme', 'POST', `/subscriptions/${s.id}/change`, { planId: 'basic', day: '2026-03-15' });
+  call('key_acme', 'POST', `/subscriptions/${s.id}/renew`);
+  if (changed.status >= 400 && changed.status < 500) return;
+  assert.ok(changed.status < 300, `the change answered ${changed.status}`);
+  // 1,001 to 40,000 at 2.00 per 1,000
+  const billed = [...store.invoices.values()].filter((invoice) => !before.has(invoice.id)).flatMap(charged);
+  assert.ok(billed.includes(7800), `the 39,000 billable calls appear on no invoice: ${JSON.stringify(billed)}`);
+});

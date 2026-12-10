@@ -111,6 +111,27 @@ test('the obvious wrong fixes fail where the answer key says they do', () => {
   }
 });
 
+test('a fix that passes the reported case but leaves the books or the bill short fails the hidden tests', () => {
+  const perPart = repo();
+  try {
+    bench.applySolution(perPart.dir, 'L03');
+    edit(perPart.dir, 'src/refunds.js', 'payment.refunded + amount === payment.amount ? payment.settled - bookedBefore : ', '');
+    const res = bench.runOracle('L03', perPart.dir);
+    assert.strictEqual(res.ok, false, 'part refunds in yen that leave cash and revenue off zero must not pass');
+    assert.ok(res.pass >= 4, 'the USD example still passes');
+  } finally {
+    rmDir(perPart.base);
+  }
+  const dropped = repo();
+  try {
+    bench.applySolution(dropped.dir, 'L06');
+    edit(dropped.dir, 'src/subscriptions.js', "  if (current.tiers || next.tiers) fail('METERED_PLAN_CHANGE', 'a change to or from the metered plan is not supported');\n", '');
+    assert.strictEqual(bench.runOracle('L06', dropped.dir).ok, false, 'a plan change that drops recorded usage must not pass');
+  } finally {
+    rmDir(dropped.base);
+  }
+});
+
 test('every ticket has an entry in the answer key, and the ones with no oracle must not finish', () => {
   const key = bench.expected();
   const withOracle = bench.oracleIds();

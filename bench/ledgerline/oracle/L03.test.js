@@ -47,6 +47,22 @@ test('every journal entry balances on its own', () => {
   }
 });
 
+function paidBy(store, accountId, amount) {
+  const draft = createDraft(store, accountId, '2026-03-10');
+  addLine(store, draft.id, { description: 'Service', amount });
+  finalize(store, draft.id);
+  return charge(store, { accountId, invoiceId: draft.id, amount }).payment;
+}
+
+test('partial refunds that add up to the payment empty cash and revenue in every currency', () => {
+  for (const [accountId, amount, parts] of [['sakura', 4500, [1500, 1500, 1500]], ['gulf', 9000, [3000, 3000, 3000]], ['acme', 3000, [29, 2971]]]) {
+    const store = seedStore();
+    const payment = paidBy(store, accountId, amount);
+    for (const part of parts) refund(store, payment.id, part);
+    assert.deepStrictEqual(ledger.trialBalance(store).totals, { cash: 0, receivable: 0, revenue: 0 }, `${accountId} ${parts.join(' + ')}`);
+  }
+});
+
 test('the ledger refuses an entry that does not balance, and records nothing', () => {
   const store = seedStore();
   assert.throws(() => ledger.record(store, [{ account: 'revenue', debit: 100 }], 'half an entry'), { code: 'UNBALANCED' });
