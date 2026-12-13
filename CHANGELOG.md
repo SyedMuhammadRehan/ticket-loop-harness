@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.65.0 — 2026-12-13
+
+- Stage 6 says an acceptance criterion holds for every input it covers, and a case that would leave one unmet is a criterion, never an out-of-scope line. The judge tests every out-of-scope line and blocks one that leaves an AC unmet, even when it names another ticket. On the bench, the three loop runs that missed a defect had each put it out of scope, as another ticket's or as a product decision, and their judges approved against that contract. (0.64.0, two judges in a row, was measured and not shipped.)
+
 ## 0.63.1 — 2026-12-10
 
 - `validate_done.js` finds a test-name filter on any of the draft's criterion ids in more runners' shapes (`-run`, `-kC1`, `-k c1`, `"^C1"`, `"(C1)"`, `test_C1`, `--filter Name~C1`) and no longer reads pnpm, yarn or npm `--filter` as one. `/qa-check` says `THINK AGAIN` needs a must-fix finding too.

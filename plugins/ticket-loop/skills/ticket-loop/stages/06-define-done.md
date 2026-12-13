@@ -18,6 +18,13 @@
    - <explicit exclusions>
    ```
 
+   An acceptance criterion holds for every input it covers: every currency, region, plan or
+   path the code handles, not only the ticket's example. When a case would leave an AC unmet,
+   it is a criterion, never an out-of-scope line, whichever ticket also touches it; out of scope
+   is for what no AC asks for. When the AC does not say what the right behaviour is, the
+   criterion can be that the case is refused with a clear error, and the report asks the person
+   which they want. The judge blocks an exclusion that leaves an AC unmet.
+
    Kinds: test | analyzer | runtime | token | manual. Drop token and runtime criteria when
    `designSource == none`, and the analyzer criterion when `verify.analyze` is null. Write
    each behaviour as trigger and response so it names the input that makes it fail. State

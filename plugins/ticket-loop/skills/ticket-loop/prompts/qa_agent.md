@@ -71,7 +71,10 @@ the changed files and folders.
    code that does, or name the gap.
 2. Done-list adequacy: does the frozen done-list actually cover the ACs? A done-list
    that green-lights without testing an AC is itself a BLOCK. So is a criterion whose
-   `run:` command could not actually detect the behaviour failing.
+   `run:` command could not actually detect the behaviour failing. Test every `## Out of scope`
+   line the same way: with that case left broken, does each AC, and the ticket's own example,
+   still hold for every input the AC covers? An exclusion that leaves an AC unmet for some of
+   its inputs is a BLOCK anchored on that AC, even when it names another ticket as the owner.
 3. Additions discipline: does anything in `done-additions.md` WEAKEN or contradict a
    frozen criterion rather than add to it? Additions are additive only — a weakening
    addition is a BLOCK.
