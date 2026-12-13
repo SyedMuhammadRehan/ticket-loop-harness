@@ -193,6 +193,9 @@ uphold" and must stay there rather than migrating into this table:
 - whether a `died` dispatch outcome was reported at all
 - whether the work is actually *good* — every row above proves the record is intact, none
   proves the output is right
+- whether an out-of-scope line leaves an acceptance criterion unmet for some of its inputs:
+  Stage 6 says such a case is a criterion and the judge is told to block it, but no code can
+  tell which inputs an AC covers
 
 ## Write guard: disguises and side doors
 

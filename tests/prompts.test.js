@@ -104,6 +104,15 @@ test('the judge is told to seal its findings and that old bugs are comments', ()
   assert.match(judge, /class of defect/);
 });
 
+test('an out-of-scope line that leaves an acceptance criterion unmet is a criterion, and the judge blocks it', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  const judge = flat(fs.readFileSync(path.join(PROMPTS, 'qa_agent.md'), 'utf8'));
+  assert.match(judge, /Test every `## Out of scope` line the same way/);
+  assert.match(judge, /An exclusion that leaves an AC unmet for some of its inputs is a BLOCK anchored on that AC, even when it names another ticket as the owner/);
+  const stage = flat(fs.readFileSync(path.join(SKILL_DIR, 'stages', '06-define-done.md'), 'utf8'));
+  assert.match(stage, /When a case would leave an AC unmet, it is a criterion, never an out-of-scope line, whichever ticket also touches it/);
+});
+
 // Two Ledgerline runs out of three put "C1:" in test names and the judge flagged it each time.
 // Guidance, not a gate: the judge still has to catch a run that ignores it.
 test('the implementer and inline slices name tests by behaviour, with no ticket or criterion id', () => {
