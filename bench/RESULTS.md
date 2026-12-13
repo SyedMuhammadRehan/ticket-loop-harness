@@ -418,3 +418,27 @@ needing two approving judges in a row before the qa gate.
   judged against that contract. What decides the result is whether the contract asks for the exact
   totals, and whether a judge challenges a scope cut, not how many judges read it.
 - 0.64.0 stays on its branch, `feat/second-judge-pass`, and is not shipped.
+
+## A case that leaves an AC unmet is a criterion, 0.65.0
+
+6 headless loop runs on 2026-12-13, Opus, nobody to answer questions, $32.82. Stage 6 now says a
+case that would leave an acceptance criterion unmet is a criterion, never an out-of-scope line;
+the judge tests every out-of-scope line and blocks one that leaves an AC unmet.
+
+| | 0.63.1 | 0.64.0, two judges | 0.65.0 |
+|---|---|---|---|
+| L03, code right | 1 of 3 | 2 of 3 | 2 of 3 |
+| L03, runs closed | 3 of 3 | 1 of 3 | 2 of 3 |
+| L03, cost each | $3.80 | $4.69 | $3.37 |
+| L06, code right | 1 of 3 | 2 of 3 | **3 of 3** |
+| L06, runs closed | 1 of 3 | 1 of 3 | **3 of 3** |
+| L06, cost each | about $5 where it built | $7.96 | $7.57 |
+
+- L06: all three runs refused a change to or from the metered plan instead of putting it out of
+  scope, passed all 8 hidden tests and closed. None stopped at intake to ask, and none reached
+  `maxRunContext`.
+- L03: the miss again put the yen and dinar residue out of scope as L02's, and wrote why: the
+  ticket's criterion, a balanced trial balance after every refund, holds without it. That is
+  true, so the new rule did not apply, as the review of this bench said of the L03 test. One run
+  that got the code right stopped to ask about its own frozen criterion, and so did not close.
+- Three runs a version: read as a direction, not a measured rate.
