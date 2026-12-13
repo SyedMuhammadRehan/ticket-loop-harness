@@ -6,6 +6,18 @@ Give Claude Code a ticket and get back a reviewed branch with the evidence for i
 of done frozen before any code, tests run by the harness rather than reported to it, an
 independent QA judge, and a sealed record of every step.
 
+- **For** tickets where a wrong change is expensive: money and billing, data and migrations,
+  auth, state machines, anything that removes tests. It suits you when you need to show what
+  was decided and checked, not only that tests went green.
+- **Not for** one-line fixes, UI tweaks and most small, low-risk tickets: there the ceremony
+  costs more than it catches. Use plain Claude Code or a skills pack such as Superpowers, or
+  `/qa-check` (below) for the independent review alone. Once set up, small tickets take the
+  quick path, at about half the full path's cost.
+- **What it costs:** about 4 to 12 times plain Claude Code per ticket on the bench, and 10 to
+  40 minutes instead of one or two. **What that buys:** on the harder bench tickets it shipped
+  fewer of the bugs plain Claude Code shipped (below, with the caveats), and every run leaves a
+  record a reviewer or CI can check.
+
 ```
 /plugin marketplace add SyedMuhammadRehan/ticket-loop-harness
 /plugin install ticket-loop@ticket-loop-harness
@@ -25,12 +37,7 @@ Then open a new session in your repo:
 | **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge that cannot edit files. It is a judgement, and it can be wrong. |
 | **Yours to uphold** | whether a human was really asked, whether the tests can fail, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
-**When to use it.** Large or risky changes, where a missed detail ships: mass deletions,
-migrations, money and state, auth, anything that removes tests. Skip it for a one-line fix or a
-UI tweak: there the ceremony costs more than it catches, and `/qa-check` (below) gives you the
-independent review alone.
-
-**Measured, so far:**
+**Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)):
 
 - **Small tickets, against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
   sample per cell): no difference in the result, on Opus or Haiku, at 6 to 20 times the cost. The
@@ -45,20 +52,17 @@ independent review alone.
 - **Small tickets on the quick path** (0.61.0, two runs, one sample each): the same sealed record
   in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
   $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
-- **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): 6 of 6 passed
-  against tests the agent never saw, each built around a trap. Plain Claude Code, run once per
-  ticket with nobody to ask, also got the code right on every ticket the hidden tests cover, at
-  $4.16 for all eight; its one miss was changing the risk path without asking. Three of those
-  seven passing results still carried a real defect the hidden tests do not look for (books a
-  few cents off after part refunds in yen and dinar, a negative refund, 40,000 metered calls
-  never invoiced), and the judge, run over them afterwards, found all three. Two of those now
-  have a hidden test, written after the judge found the defect in plain's output and not among
-  the tickets' written criteria. Under the tickets' own key the loop and plain Claude Code score
-  the same; under the added tests, the loop passed 4 of 6 headless runs on the refunds ticket and
-  plain 0 of 3, and on the metered plan the loop passed 3 of 6 (the other three stopped to ask how
-  a plan change should bill: two before building, one after its judge blocked on exactly that)
-  and plain passed 1 of 3. Where the
-  loop missed, its judge had approved on the first pass. The loop cost 4 to 12 times as much.
+- **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): under the
+  tickets' own hidden tests, the loop and plain Claude Code got the code right equally often;
+  plain's one miss was changing a risk path without asking. Three of plain's passing results
+  still carried a real defect the tests did not look for (books a few cents off after part
+  refunds in yen and dinar, a negative refund, 40,000 metered calls never invoiced), and the
+  judge, run over them afterwards, found all three. Two of those now have a hidden test,
+  written after the judge found the defect in plain's output and not among the tickets'
+  criteria. Under those tests, three headless runs a version: on the metered plan, 0.65.0
+  passed 3 of 3 and closed every run, against plain's 1 of 3; on the refunds ticket the loop
+  passed 2 of 3, against plain's 0 of 3. The loop's misses came from contracts that put the
+  defect out of scope, which 0.65.0 now pushes back on.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the
