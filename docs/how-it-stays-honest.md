@@ -535,6 +535,13 @@ breaches, and that is judgement.
   so a guard that never answered refused nothing. The write guard's verdicts are kept far under a
   second, and a test holds them there, but a machine stalled long enough (a frozen disk, a
   suspended laptop) gets past any hook. Nothing records that it happened.
+- **That the session runs the hooks at all.** Every fence above is a hook, and a session that
+  does not load hooks has none of them. Claude Code's cloud project threads do not apply a
+  repo's hooks or permission rules, and `disableAllHooks` turns them off locally. The scripts
+  still run and the ledger still seals what it is given, so a run there looks normal and is
+  not: nothing refused the edits, pushes or contract changes it would have refused. Run the
+  loop locally, or in a session where `/ticket-loop:setup` has just watched the write guard
+  refuse a call. Nothing in a run checks this for you.
 - **The re-plan cap.** `ledger.js replan` refuses past `maxReplans`, but only when the
   orchestrator calls it; no hook sees a re-plan happen.
 - **That the stop gate's give-up is read as a failure.** After three consecutive blocked stops

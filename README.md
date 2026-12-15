@@ -35,7 +35,7 @@ Then open a new session in your repo:
 |---|---|---|
 | **Enforced by code** | the frozen contract, the dispatch and token budgets, the stop gate's test run, risk-path edits, no push or merge mid-run, the sealed record | A hook or script refuses the violation, and a test fails if that code is removed. [INVARIANTS.md](INVARIANTS.md) lists every one. |
 | **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge that cannot edit files. It is a judgement, and it can be wrong. |
-| **Yours to uphold** | whether a human was really asked, whether the tests can fail, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
+| **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
 **Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)):
 
