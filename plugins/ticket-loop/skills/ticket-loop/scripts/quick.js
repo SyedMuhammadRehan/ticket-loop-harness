@@ -15,11 +15,12 @@ const { PASSING_VERDICTS } = require('./integrity.js');
 const attest = require('./attest.js');
 const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./dispatches.js');
 const { fillJudgePrompt } = require('./judge_prompt.js');
+const walkthrough = require('./walkthrough.js');
 const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, runContent, CRITERION_HEAD } = require('./run_core.js');
 
 const USAGE =
   'usage: quick.js begin <TICKET> --why "<the change, and why it is small>"\n' +
-  '                [--push yes|no --pr yes|no --ticket yes|no --who "<who answered>"] [--keep-context "<their reason>"]\n' +
+  '                [--push yes|no --pr yes|no --ticket yes|no --explain full|short|no --who "<who answered>"] [--keep-context "<their reason>"]\n' +
   '       quick.js contract <runDir> --files <glob>[,<glob>]\n' +
   '       quick.js check <runDir> --decision "<line>"... [--tokens <n> --ms <n>]\n' +
   '       quick.js finish <runDir> --summary "<what changed>" [--tokens <n> --ms <n>]\n' +
@@ -153,10 +154,13 @@ function begin(argv) {
   const who = (takeValue(argv, '--who') || '').trim();
   const keepContext = takeValue(argv, '--keep-context');
   const answers = Object.fromEntries(PUBLISH_ACTS.map((act) => [act, takeValue(argv, `--${act}`)]));
+  const explain = takeValue(argv, '--explain');
   const ticket = argv[0];
   if (!ticket || !TICKET_NAME.test(ticket)) usageError(`"${ticket || ''}" is not a ticket name: letters, digits, dot, dash and underscore`);
   if (why.replace(/[^a-z0-9]/gi, '').length < MIN_WHY_CHARS || why.startsWith('-')) usageError('--why needs a sentence: what the change is and why it is small');
   if (fullPath) notQuick(`${fullPath} is asked for`);
+  if (explain !== undefined && !walkthrough.MODES.includes(explain)) usageError(`--explain must be one of ${walkthrough.MODES.join(', ')}`);
+  if (explain !== undefined && !who) usageError('the walkthrough answer needs --who "<who answered>"');
 
   const cfg = resolveProfile();
   const problem = profileProblem(cfg);
@@ -187,6 +191,7 @@ function begin(argv) {
     ledger('init', ['init', baseSha, ...(keepContext ? ['--keep-context', keepContext] : [])]);
   }
   if (consent && !done(runDir, 'consent')) ledger('consent', ['consent', ...consent]);
+  if (explain !== undefined && !done(runDir, 'explain')) ledger('explain', ['explain', explain, who]);
   if (!done(runDir, 'quick')) ledger('quick', ['quick', why]);
   for (const stage of SKIPPED_STAGES) {
     if (!done(runDir, 'skip', (r) => r.payload.stage === stage)) ledger(`skip ${stage}`, ['skip', stage, `quick: ${why}`]);
@@ -380,6 +385,11 @@ function finish(argv) {
   const outgrown = closed ? null : boundsProblem(runDir);
   if (outgrown) {
     process.stderr.write(`quick: ${outgrown}\n`);
+    process.exit(1);
+  }
+  const walkthroughOwed = closed ? null : walkthrough.closeProblem(runDir);
+  if (walkthroughOwed) {
+    process.stderr.write(`quick: ${walkthroughOwed}\n  Then quick.js finish again.\n`);
     process.exit(1);
   }
   const open = closed ? [] : openDispatches(runDir);

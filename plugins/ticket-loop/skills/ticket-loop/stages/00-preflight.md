@@ -42,18 +42,18 @@ validator refuses one that drops any. The judge reviews the follow-up's diff fro
    When the person started the run with `--on <branch>` (this ticket builds on another that has
    not merged), the worktree comes from `<branch>` instead and step 5 passes `--stack-on <branch>`.
    Only the person names that branch; never pick one because the code you need is on it — ask;
-   `node <SKILL_DIR>/scripts/worktree_deps.js <wt>` prints `linked`, `present` or `install`,
-   and only `install` means run `{verify.pubGet}`; then `{verify.codegen}` (skip null values).
-   Any failure here → STOP. Never fall back to the user's tree.
+   `node <SKILL_DIR>/scripts/worktree_deps.js <wt>` prints `linked`, `present` or `install`; only `install`
+   means run `{verify.pubGet}`, then `{verify.codegen}` (skip nulls). Any failure → STOP, never the user's tree.
 5. If the write guard refuses `init` because the session already carries too much context, STOP:
    tell the person to start a new session (or `/clear`) and run the ticket again there. Add
    `--keep-context "<their reason>"` only when the person says to keep this session.
    `node <SKILL_DIR>/scripts/ledger.js init <runDir> <base-sha>` (add `--restart` after an
    archive; under `--dry-run` the base is `git rev-parse HEAD`; it refuses a base off the base branch
    unless the person gives `--off-base "<why>"`; with `--on <branch>` add `--stack-on <branch>`, and
-   it refuses a base that is not that branch's tip). If `publish.allowed` is not empty, ask the person
-   each allowed act SEPARATELY (push the branch? open the PR/MR? update the ticket?) and record the answers:
-   `ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>"`. It seals the profile hash,
-   writes `budget.json` and the `ledger.md` skeleton; if it warns there is no config to seal, STOP.
+   it refuses a base that is not that branch's tip); if it warns there is no config to seal, STOP. If
+   `publish.allowed` is not empty, ask each allowed act SEPARATELY (push the branch? open the PR/MR? update
+   the ticket?): `ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>"`. Ask
+   "Do you want a walkthrough of what was built and how it works? full, short or no" (default `explain.default`;
+   `--explain <answer>` answers it), never after the freeze: `ledger.js explain <runDir> <answer> "<who answered>"`.
 6. Unless `--dry-run` or the worktree holds work: `ledger.js baseline <runDir> --cwd <wt>` seals the
    whole suite and analyzer on the untouched base (slow suite: background it). Red goes in the report.

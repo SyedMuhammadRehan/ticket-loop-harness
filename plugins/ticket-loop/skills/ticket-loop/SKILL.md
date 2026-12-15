@@ -1,6 +1,6 @@
 ---
 name: ticket-loop
-description: Use when the user types /ticket-loop <TICKET-ID or task text>, optionally with --dry-run, --update-jira, --on <branch> (build on another ticket's unmerged branch) or --follow-up "<request>" (a change asked after the ticket's run closed), or asks to take a Jira, GitHub, GitLab or Trello ticket (or a pasted task) all the way to a reviewed branch with hook-enforced gates, adversarial QA and an evidence report. The target repo must carry .agents/ticket-loop.config.json.
+description: Use when the user types /ticket-loop <TICKET-ID or task text>, optionally with --dry-run, --update-jira, --on <branch> (build on another ticket's unmerged branch), --explain full|short|no or --follow-up "<request>" (a change asked after the ticket's run closed), or asks to take a Jira, GitHub, GitLab or Trello ticket (or a pasted task) all the way to a reviewed branch with hook-enforced gates, adversarial QA and an evidence report. The target repo must carry .agents/ticket-loop.config.json.
 ---
 
 # Ticket Loop
@@ -86,4 +86,4 @@ Each is `<SKILL_DIR>/stages/<file>`. `next` names the one to read; this list is 
 | 8 Verify | `08-verify.md` | gate `verify` |
 | 9 Adversarial QA | `09-adversarial-qa.md` | a sealed verdict and gate `qa`; the judge is `ticket-loop-qa` |
 | 10 Failure loop | `10-failure-loop.md` | the failing check or BLOCK is resolved |
-| 11 Report and close | `11-report-and-close.md` | `ledger.js close` |
+| 11 Report and close | `explain.md` when a walkthrough is owed, then `11-report-and-close.md` | gate `explain`, then `ledger.js close` |

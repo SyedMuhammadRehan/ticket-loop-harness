@@ -2,7 +2,7 @@
 
 1. Fill `<SKILL_DIR>/report-template.md` → `<runDir>/report.md`: every criterion as PASS,
    FAIL or SKIPPED(reason); assumptions verbatim; FLAKY and GOLDEN flags; toolchain line;
-   wall-clock; counters from `ledger.js status`; for each visual criterion the Figma PNG and
+   wall-clock; counters from `ledger.js status`; the walkthrough's path; for each visual criterion the Figma PNG and
    runtime capture paths. Paste verbatim, never summarise:
    `node <SKILL_DIR>/scripts/ledger.js cost <runDir> --worktree <wt>` into Cost and `node <SKILL_DIR>/scripts/ledger.js verify <runDir>` into
    Integrity. Exit 4 → `Integrity: TAMPERED`, problems verbatim, escalate. `Status:` is the

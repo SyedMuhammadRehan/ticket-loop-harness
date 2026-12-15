@@ -28,7 +28,7 @@ function firstRun({ close = true } = {}) {
   const root = mkTmpDir('tl-fu');
   spawnSync('git', ['init', '-q', '-b', 'main', root]);
   fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ verify: { test: 'node tests.js', analyze: 'node lint.js' }, hooks: { stopGate: { baseRef: 'main' } } }));
+  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: 'node tests.js', analyze: 'node lint.js' }, hooks: { stopGate: { baseRef: 'main' } } }));
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'a.txt'), '1\n');
   git(root, ['add', '-A']);

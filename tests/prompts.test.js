@@ -36,6 +36,10 @@ const TEMPLATES = {
     required: ['TICKET', 'RUN_DIR', 'SCRIPTS_DIR', 'WORKTREE_PATH', 'BASE_SHA', 'DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE'],
     perDispatch: ['DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE'],
   },
+  'explainer.md': {
+    required: ['TICKET', 'RUN_DIR', 'SCRIPTS_DIR', 'WORKTREE_PATH', 'BASE_SHA', 'STACK', 'FORM', 'MAX_EXCERPT_LINES', 'OUTPUT_PATH'],
+    perDispatch: ['FORM', 'OUTPUT_PATH'],
+  },
   'fixer_build.md': {
     required: ['TICKET', 'CHECK_ID', 'WORKTREE_PATH', 'VERIFY_ANALYZE', 'VERIFY_TEST', 'ERROR_OUTPUT', 'FILES', 'LEDGER_FORBIDDEN'],
     perDispatch: ['ERROR_OUTPUT', 'FILES', 'LEDGER_FORBIDDEN'],

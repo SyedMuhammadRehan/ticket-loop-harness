@@ -32,6 +32,7 @@
 //   ledger.js approval <runDir> --question .. --choice n ..   a person's answer from a notify channel
 //   ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> <reason> [--approval <seq>]  a person lifts the token ceiling or the judge cap
 //   ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who said so>"  per-run publish answers
+//   ledger.js explain <runDir> full|short|no "<who said so>"  per-run walkthrough answer
 //   ledger.js export <runDir> --out <file>         signed bundle of a closed run, for verify_bundle.js
 //   ledger.js protocol                             compatibility probe for the hooks
 'use strict';
@@ -79,6 +80,7 @@ const {
 const { dispatchCount, counters, tokenStats, mirrorBudget, cmdCost } = require('./budget.js');
 const { cmdQaScope } = require('./qa_scope.js');
 const { sameAgentType, dispatchPairs, openDispatches } = require('./dispatches.js');
+const walkthrough = require('./walkthrough.js');
 
 // Bumped when the contract between the hooks and this script changes (chain-backed counters,
 // --source de-duplication, the closed.json end-of-run marker). dispatch_guard refuses to trust
@@ -86,7 +88,7 @@ const { sameAgentType, dispatchPairs, openDispatches } = require('./dispatches.j
 // unenforced.
 const LEDGER_PROTOCOL = 3;
 
-const STAGES = ['intake', 'survey', 'design', 'approach', 'validate', 'freeze', 'implement', 'verify', 'qa', 'report'];
+const STAGES = ['intake', 'survey', 'design', 'approach', 'validate', 'freeze', 'implement', 'verify', 'qa', 'explain', 'report'];
 const DISPATCH_OUTCOMES = ['ok', 'died'];
 const MIN_REVISION_REASON = 8;
 
@@ -236,8 +238,40 @@ function cmdGate(runDir, stage, evidence) {
     process.exit(1);
   }
 
-  chain.append(runDir, 'gate', { stage, evidence: hashed });
+  if (stage === 'report') {
+    const owed = walkthrough.closeProblem(runDir);
+    if (owed) refuse(owed);
+  }
+  let explained = null;
+  if (stage === 'explain') {
+    if (!walkthrough.requiredMode(runDir)) refuse('this run owes no walkthrough: the person answered no, or the profile defaults to no');
+    const verdict = chain.last(runDir, 'verdict');
+    if (!verdict || !PASSING_VERDICTS.includes(verdict.payload.verdict)) refuse('the walkthrough describes code a judge passed, and the last verdict is not a pass');
+    const checked = walkthrough.check(runDir);
+    if (!checked.passed) refuse(`walkthrough.js check fails on ${checked.file}:\n${checked.problems.map((p) => `  - ${p}`).join('\n')}`);
+    explained = { file: checked.file, sha256: checked.sha256, mode: checked.mode, excerpts: checked.excerpts };
+  }
+
+  chain.append(runDir, 'gate', { stage, evidence: hashed, ...(explained ? { walkthrough: explained } : {}) });
   console.log(`ledger: gate "${stage}" recorded${hashed.length ? ` (${hashed.length} evidence file(s) sealed)` : ''}`);
+}
+
+// The person's answer to "do you want a walkthrough of what was built and how it works?", asked
+// once at the start. Recorded once, and not after the freeze, so it cannot be changed to "no"
+// once the work is known.
+function cmdExplain(runDir, mode, reason) {
+  requireChain(runDir);
+  requireOpen(runDir, 'explain');
+  const refuse = (why) => {
+    console.error(`ledger explain: ${why}`);
+    process.exit(1);
+  };
+  if (!walkthrough.MODES.includes(mode)) refuse(`the answer must be one of ${walkthrough.MODES.join(', ')}`);
+  if (chain.ofKind(runDir, 'explain').length) refuse('this run already recorded its walkthrough answer; it is asked once, at the start');
+  if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === 'freeze')) refuse('the contract is frozen; the walkthrough question is asked at the start of a run, not once the work is known');
+  if (!reason || !reason.trim()) refuse('need who answered, and where');
+  chain.append(runDir, 'explain', { mode, reason: reason.trim() });
+  console.log(`ledger: walkthrough answer recorded — ${mode}`);
 }
 
 // Receipts that sealed this file, oldest first.
@@ -678,6 +712,7 @@ function main() {
         '       ledger.js approval <runDir> --question <q> --choice <n> --channel <c> --sender <s> --nonce <x> [--forgeable]\n' +
         '       ledger.js raise <runDir> --tokens <n>|--qa-rounds <n> "<reason>" [--approval <seq>]\n' +
         '       ledger.js consent <runDir> --push yes|no --pr yes|no --ticket yes|no "<who answered>" [--approval <seq>]\n' +
+        '       ledger.js explain <runDir> full|short|no "<who answered>"  (the walkthrough question, asked at the start)\n' +
         '       ledger.js cost <runDir> [--worktree <path>] | clear <runDir> <glob> <reason>\n' +
         '       ledger.js revise <runDir> <file> --reason "<why>"\n' +
         '       ledger.js outcome <runDir> <dispatchSeq> <ok|died> [note] [--tokens <n>] [--ms <n>]\n' +
@@ -733,6 +768,8 @@ function main() {
       return cmdApproval(runDir, approvalArgs);
     case 'consent':
       return cmdConsent(runDir, consentAnswers, rest.join(' '), approvalSeq);
+    case 'explain':
+      return cmdExplain(runDir, rest[0], rest.slice(1).join(' '));
     case 'raise':
       return cmdRaise(runDir, tokens, rest.join(' '), approvalSeq, qaRounds);
     case 'revise':

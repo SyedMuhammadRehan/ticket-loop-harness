@@ -17,6 +17,7 @@ Duration: {WALL_CLOCK} | Dispatches: {N}/{MAX} ({N} died, {N} over prompt budget
 Toolchain: {TOOLCHAIN_LINE from stage 0}
 Profile: stack={STACK}, ticketSource={TICKET_SOURCE}, designSource={DESIGN_SOURCE}
 Verify commands: analyze=`{VERIFY_ANALYZE}` test=`{VERIFY_TEST}`
+Walkthrough: {the file in `completeness.explain` (full|short, check passed) | not asked for}
 
 ## Integrity
 

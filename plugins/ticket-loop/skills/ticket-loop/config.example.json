@@ -35,6 +35,8 @@
     "staleRunHours": 24,
     "//quick": "What a small ticket on the quick path (stages/quick.md) may change before it must be escalated to the full path: maxFiles changed files, maxLines added plus removed lines; a riskPaths file or a change to deps.lockfile always escalates. false = no quick path in this repo.",
     "quick": { "maxFiles": 6, "maxLines": 200 },
+    "//explain": "The walkthrough a run leaves for whoever takes the code over. default: the answer offered when the person is asked at the start of a run (full, short or no; a quick run owes at most short). path: null keeps it in the run dir as walkthrough.md; a path in the worktree (<TICKET> is filled in) must be gitignored. maxExcerptLines: the longest code excerpt the check accepts.",
+    "explain": { "default": "full", "path": null, "maxExcerptLines": 60 },
     "//publish": "What a finished run may publish, each act asked separately at the start of every run: push (the ticket branch only), pr (open the PR/MR), ticket (comment and move to review). Empty = hand off only. platform: github or gitlab when a self-hosted remote's URL does not say.",
     "publish": { "allowed": [] },
     "attribution": {

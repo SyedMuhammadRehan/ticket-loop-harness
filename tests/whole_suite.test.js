@@ -53,7 +53,7 @@ function setup({ files = {}, config = {}, legacy = false } = {}) {
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(
     path.join(root, '.agents', 'ticket-loop.config.json'),
-    JSON.stringify({ verify: { test: 'node suite.js', analyze: 'node lint.js' }, ...config })
+    JSON.stringify({ explain: { default: 'no' }, verify: { test: 'node suite.js', analyze: 'node lint.js' }, ...config })
   );
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'suite.js'), SUITE);

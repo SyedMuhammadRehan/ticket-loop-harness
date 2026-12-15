@@ -27,6 +27,7 @@ function whyIncomplete(done, verdict) {
   if (failing.length) return `not passed at the tip: ${failing.join(', ')}`;
   const suite = SUITE_PARTS.filter((part) => !['clean', 'none'].includes((done.wholeSuite || {})[part]));
   if ((done.wholeSuite || {}).required && suite.length) return `whole suite ${suite.map((p) => `${p} ${done.wholeSuite[p]}`).join(', ')}`;
+  if ((done.explain || {}).ok === false) return `the ${done.explain.required} walkthrough is not gated or is stale`;
   return `the verdict is ${verdict}, and ledger.js verify does not call the run passed`;
 }
 
@@ -50,6 +51,12 @@ function knownGaps({ done, criteria, skips }) {
   return gaps;
 }
 
+function walkthroughLine(done) {
+  const w = done && done.explain;
+  if (!w || !w.required) return 'not asked for';
+  return w.ok ? `${w.file} (${w.required}, check passed)` : `${w.file || 'not written'} (${w.required}, NOT passed: ${(w.problems || []).join('; ')})`;
+}
+
 function buildReport({ ticket, branch, worktree, duration, profile, verify, verifyText, costText, criteria = [], skips = [], assumptions, decisions, summary }) {
   const done = verify.completeness || null;
   const counters = verify.counters || {};
@@ -70,6 +77,7 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     `Profile: stack=${profile.stack}, ticketSource=${profile.ticketSource}, designSource=${profile.designSource}`,
     `Verify commands: analyze=\`${verifyCommands.analyze || 'none'}\` test=\`${verifyCommands.test || 'none'}\``,
     ...(done && done.quick ? ['Path: quick'] : []),
+    `Walkthrough: ${walkthroughLine(done)}`,
     '',
     '## Summary',
     '',

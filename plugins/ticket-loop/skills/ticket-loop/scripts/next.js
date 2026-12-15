@@ -26,6 +26,8 @@ const STAGE_FILES = {
 };
 // The whole procedure for a run sealed as quick, and the first file a ticket with no run reads.
 const QUICK_FILE = path.join(STAGES_DIR, 'quick.md');
+// Read before the report when the run owes a walkthrough.
+const EXPLAIN_FILE = path.join(STAGES_DIR, 'explain.md');
 // Stages a run may pass over, each only with a sealed reason.
 const SKIPPABLE = { survey: 3, design: 4, approach: 5 };
 const BLOCK = 'BLOCK';
@@ -71,6 +73,11 @@ function decide(state) {
       : step(9, 'the QA verdict was BLOCK and criteria were re-checked after it; dispatch the next judge');
   }
   if (!has('qa')) return step(9, `the verdict is ${verdict}; record the qa gate`);
+  const explain = state.explain || { ok: true };
+  if (!explain.ok) {
+    const why = `the person asked for a ${explain.required} walkthrough and it is ${explain.gated ? (explain.stale ? 'stale' : 'failing its check') : 'not written and gated yet'}`;
+    return { ...step(11, why), read: [EXPLAIN_FILE, path.join(STAGES_DIR, STAGE_FILES[11])] };
+  }
   if (!has('report')) return step(11, 'the report is not written and gated yet');
   return step(11, 'the report is gated; close the run');
 }
@@ -120,12 +127,13 @@ function nextStep(runDir, ledger, opts = {}) {
     wholeSuite: done.wholeSuite,
     verdict: c.verdict,
     verdictAfterLastCheck: !!lastVerdict && (!lastCheck || lastVerdict.seq > lastCheck.seq),
+    explain: done.explain,
   });
   const skipped = chain.ofKind(runDir, 'skip').map((r) => r.payload.stage);
   // `quick.js begin` ends with the three skips and the baseline; without them it did not finish.
   const begun = Object.keys(SKIPPABLE).every((s) => c.gates.includes(s) || skipped.includes(s)) && chain.ofKind(runDir, 'baseline').length > 0;
   const quickStep = isQuick(runDir) ? quickStepOf(decided.stage, c.verdict, begun) : null;
-  if (quickStep) decided.read = [QUICK_FILE];
+  if (quickStep) decided.read = [QUICK_FILE, ...decided.read.filter((f) => f === EXPLAIN_FILE)];
   // Work from Stage 7 on happens in the ticket worktree; a dry run stops before making one.
   const worktree = worktreeOf(runDir, ledger);
   const needsWorktree = decided.stage >= FIRST_WORKTREE_STAGE && !fs.existsSync(worktree);
@@ -175,7 +183,7 @@ function render(s) {
 }
 
 function stageFilesMissing() {
-  return [...Object.values(STAGE_FILES), path.basename(QUICK_FILE)].filter((f) => !fs.existsSync(path.join(STAGES_DIR, f)));
+  return [...Object.values(STAGE_FILES), path.basename(QUICK_FILE), path.basename(EXPLAIN_FILE)].filter((f) => !fs.existsSync(path.join(STAGES_DIR, f)));
 }
 
 module.exports = { nextStep, render, decide, STAGE_FILES, SKIPPABLE, stageFilesMissing };

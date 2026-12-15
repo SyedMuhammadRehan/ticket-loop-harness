@@ -101,6 +101,7 @@ test('models default to inherit everywhere — full power unless a repo opts out
       implementer: 'inherit',
       fixer: 'inherit',
       qa: 'inherit',
+      explainer: 'inherit',
     });
     assert.strictEqual(cfg.qaScope.smallDiffLines, 60);
   } finally {

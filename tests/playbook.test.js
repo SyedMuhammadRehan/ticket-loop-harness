@@ -28,7 +28,8 @@ const NUMBERED = /^[0-9][0-9]-/;
 const stageFiles = () => fs.readdirSync(STAGES).filter((f) => f.endsWith('.md') && NUMBERED.test(f)).sort();
 // The quick path is the whole procedure for a small ticket, in one file beside the stages.
 const QUICK = 'quick.md';
-const playbookFiles = () => [...stageFiles(), QUICK];
+const EXPLAIN = 'explain.md';
+const playbookFiles = () => [...stageFiles(), QUICK, EXPLAIN];
 const stageText = (file) => fs.readFileSync(path.join(STAGES, file), 'utf8');
 const playbook = () => [router(), ...playbookFiles().map(stageText)].join('\n');
 const stageNumbers = () => stageFiles().map((f) => (/^# Stage (\S+)/m.exec(stageText(f)) || [])[1]);
@@ -89,8 +90,8 @@ test('the router carries the loop near its top and fits inside what a compaction
   assert.ok(!/^## Stage \d/m.test(body), 'no stage procedure lives in the router');
 });
 
-test('every file in stages/ is a numbered stage or the quick path', () => {
-  const others = fs.readdirSync(STAGES).filter((f) => !NUMBERED.test(f) && f !== QUICK);
+test('every file in stages/ is a numbered stage, the quick path or the walkthrough step', () => {
+  const others = fs.readdirSync(STAGES).filter((f) => !NUMBERED.test(f) && f !== QUICK && f !== EXPLAIN);
   assert.deepStrictEqual(others, [], 'a file here that the playbook tests do not read is unchecked procedure');
 });
 

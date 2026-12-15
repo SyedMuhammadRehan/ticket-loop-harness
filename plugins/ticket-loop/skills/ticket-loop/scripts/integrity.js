@@ -10,6 +10,7 @@ const { modelProblems, openDispatches, describeOpen } = require('./dispatches.js
 const { counters } = require('./budget.js');
 const { decisionProblems } = require('./decisions.js');
 const { quickState } = require('./quick_bounds.js');
+const walkthrough = require('./walkthrough.js');
 
 const PASSING_VERDICTS = ['APPROVE', 'APPROVE_WITH_COMMENTS'];
 // Criteria whose command is a test that can be seen failing before the change.
@@ -37,6 +38,7 @@ const STAGE_PROOF = {
   },
   verify: { receipt: 'check', how: 'record each criterion result with "ledger.js check" first' },
   qa: { receipt: 'verdict', how: 'the judge records its own verdict with "ledger.js verdict"' },
+  explain: { receipt: 'verdict', how: 'write the walkthrough (stages/explain.md), then walkthrough.js fill and check; the gate runs the check again' },
   report: { artifact: 'report.md' },
 };
 
@@ -291,13 +293,15 @@ function completeness(runDir) {
   });
   const requireTestFirst = readConfig(runDir).requireTestFirst === true;
   const wholeSuite = regressionFor(runDir, head);
+  const explain = walkthrough.state(runDir);
   const passed =
     PASSING_VERDICTS.includes(verdict) &&
     (!wholeSuite.required || wholeSuite.passed) &&
+    explain.ok &&
     criteria.length > 0 &&
     criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false) &&
     (!requireTestFirst || criteria.every((c) => c.testFirst !== 'missing'));
-  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, head, ...quickState(runDir), passed };
+  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };
 }
 
 function cmdVerify(runDir) {

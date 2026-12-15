@@ -35,7 +35,7 @@ Then open a new session in your repo:
 |---|---|---|
 | **Enforced by code** | the frozen contract, the dispatch and token budgets, the stop gate's test run, risk-path edits, no push or merge mid-run, the sealed record | A hook or script refuses the violation, and a test fails if that code is removed. [INVARIANTS.md](INVARIANTS.md) lists every one. |
 | **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge that cannot edit files. It is a judgement, and it can be wrong. |
-| **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
+| **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), whether the walkthrough's prose is right, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
 **Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)):
 
@@ -162,9 +162,9 @@ plugins/ticket-loop/
     SKILL.md                         # /ticket-loop:setup: profile, health check, and both canaries
   skills/ticket-loop/
     SKILL.md                         # the playbook's router: the loop and the rules that hold in every stage
-    stages/                          # one file per stage (0–11) and quick.md, read when `ledger.js next` names it — STACK-AGNOSTIC
+    stages/                          # one file per stage (0–11), quick.md and explain.md, read when `ledger.js next` names it — STACK-AGNOSTIC
     report-template.md               # the evidence report's schema
-    prompts/                         # implementer / fixer / adversarial-QA subagent prompts
+    prompts/                         # implementer / fixer / adversarial-QA / walkthrough subagent prompts
     scripts/
       load_config.js                 # zero-dep profile resolver
       chain.js                       # HMAC-sealed receipt chain (lives OUTSIDE the run dir)
@@ -205,6 +205,7 @@ plugins/ticket-loop/
       notify.js                      # reach the person on every channel they set up; ask, and seal the answer
       quick.js                       # the quick path for a small ticket: begin, contract, check, finish, escalate
       quick_bounds.js                # what a quick run may change, held at the verify gate and at close
+      walkthrough.js                 # the walkthrough: fill pastes the excerpts, check proves them against the change
       judge_prompt.js                # the QA judge's prompt filled from the run's records
       report.js                      # report.md written from the sealed records, verify and cost output as printed
     config.example.json              # profiles for Flutter / Python / Go — copy ONE
@@ -226,7 +227,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `worktreePrefix` | where the isolated worktree is created |
 | `buildResolverAgent` | ignored with a warning since 0.20.0 — build failures go to the plugin's own `prompts/fixer_build.md` |
 | `memoryFile` | cross-run lessons file the loop reads at the start and appends to at the end (`null` disables) |
-| `models` | model per dispatch role (`survey` / `implementer` / `fixer` / `qa`), each defaulting to `inherit` = the session model. Opt-in cost tiering: downgrade `survey` first (read-only, caught downstream), `implementer` second (verification + QA backstop it), `qa` last or never — it is the backstop. `dispatch_guard` records the model each dispatch was handed and `verify` reports a role that ran on a tier the profile did not name |
+| `models` | model per dispatch role (`survey` / `implementer` / `fixer` / `qa` / `explainer`), each defaulting to `inherit` = the session model. Opt-in cost tiering: downgrade `survey` first (read-only, caught downstream), `implementer` second (verification + QA backstop it), `qa` last or never — it is the backstop. `dispatch_guard` records the model each dispatch was handed and `verify` reports a role that ran on a tier the profile did not name |
 | `qaScope.smallDiffLines` | a committed diff at or under this many changed lines (default 60) touching no `riskPaths` gets a *focused* QA read (changed files + their consumers + the contract) instead of a codebase sweep; `0` = always sweep. Scope never shrinks verdict authority, and risk-path touches always get the full read |
 | `hooks.postEdit` / `hooks.stopGate` | what the plugin's hooks format/analyze on each edit, and which tests must be green before a "done" claim — per stack, from the same profile. `stopGate` also takes `baseRef` (the branch point committed slices are diffed against), `worktrees` (`run`, the default from setup: only the worktrees of the runs in flight; `all`: every worktree of the repo, which with a worktree per ticket tests every other ticket at each stop; `ticket`; `cwd`), `incremental` (default on: mid-run, a stop tests only the files whose content changed since the gate last passed in this run; `false` tests the whole change at every stop), `requireMatchingTest` (block source changes no test covers), and `maxCommandChars` (targeted test files run in batches under this command length; the default keeps Windows under cmd.exe's limit) |
 | `dispatchPolicy` | `minSliceLines` (default 50) and `promptBudgetChars` (default 32000) are advisory and reported by `ledger.js cost`. `stallMinutes` (default 30) is how long a dispatch may stay out without returning before `status`, `verify` and the next dispatch call it STALLED |
@@ -238,6 +239,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `maxStartContext` | how much context a session may already carry when a run starts (default 200000 tokens; 0 turns the check off). Over it, the write guard refuses `ledger.js init` and says to start a new session, because every call in the run would re-send that earlier work. `--keep-context "<why>"` starts it anyway and records why |
 | `maxRunContext` | how much context a run's main session may reach (default 250000 tokens; 0 turns the check off). Past it the hooks refuse edits, commands and dispatches and Claude asks you: hand off with `ledger.js pause`, or keep going with `ledger.js keep-context --reason "<your answer>"`, which raises the run's limit by 100000. You are warned once at 80% |
 | `quick` | `{ "maxFiles": 6, "maxLines": 200 }` by default: what a small ticket on the quick path (`stages/quick.md`, four `quick.js` calls with the same sealed record) may change before `ledger.js gate verify` and `close` refuse it and it must be escalated to the full path. A `riskPaths` file or a lockfile change always escalates. `false` turns the quick path off; `/ticket-loop <TICKET> --full` skips it for one run |
+| `explain` | `{ "default": "full", "path": null, "maxExcerptLines": 60 }` by default. At the start of a run the person is asked whether they want a walkthrough of what was built and how it works (full, short or no; `default` is the answer offered, `--explain` gives it). When they say yes, a subagent writes it after the judge passes the change (`stages/explain.md`) and the report gate and `close` refuse until `walkthrough.js check` passes and the `explain` gate holds: every code excerpt is the file's own lines, pasted by `walkthrough.js fill`, inside the run's change; every changed file is named; an edit after the gate re-opens it. Whether the prose is right is not checked. `path: null` keeps it in the run dir; a worktree path must be gitignored. A quick run owes at most the short form |
 | `attribution.commitTrailer` | repo policy on AI attribution: a trailer string appended to every worktree commit (for teams that require disclosure), or `null` (default) for clean commits with none. The implementer is also barred from AI-style narration comments — new code must be indistinguishable from the code around it |
 
 Copy one profile out of `config.example.json` to `.agents/ticket-loop.config.json` and edit.
