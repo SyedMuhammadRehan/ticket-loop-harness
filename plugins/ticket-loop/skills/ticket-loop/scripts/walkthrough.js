@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const { DEFAULTS } = require('./load_config.js');
 const { contentOf } = require('./criterion_runner.js');
-const { caps, readConfig, runWorktree } = require('./run_core.js');
+const { caps, readConfig, runWorktree, ownBundle } = require('./run_core.js');
 const { isQuick } = require('./quick_bounds.js');
 
 const MODES = ['full', 'short', 'no'];
@@ -32,6 +32,7 @@ const PLACEHOLDERS = [/\bTODO\b/, /\bTBD\b/, /\{[A-Z][A-Z0-9_]{2,}\}/, /<[a-z][a
 const NOT_EXPLAINED = [/\.(md|mdx)$/i, /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|pubspec\.lock|Cargo\.lock|poetry\.lock|go\.sum|Gemfile\.lock|composer\.lock)$/];
 const LANGS = { js: 'js', mjs: 'js', cjs: 'js', ts: 'ts', tsx: 'tsx', jsx: 'jsx', dart: 'dart', py: 'python', go: 'go', rb: 'ruby', java: 'java', kt: 'kotlin', swift: 'swift', rs: 'rust', cs: 'csharp', php: 'php', sh: 'bash', json: 'json', yaml: 'yaml', yml: 'yaml', css: 'css', scss: 'scss', html: 'html', sql: 'sql' };
 const MAX_GIT_OUTPUT = 64 * 1024 * 1024;
+const GIT_TIMEOUT_MS = 120000;
 
 function settings(runDir) {
   const own = readConfig(runDir).explain;
@@ -104,16 +105,18 @@ function parse(lines) {
 }
 
 function git(wt, args) {
-  const res = spawnSync('git', ['-C', wt, ...args], { encoding: 'utf8', timeout: 120000, maxBuffer: MAX_GIT_OUTPUT });
+  const res = spawnSync('git', ['-C', wt, ...args], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_GIT_OUTPUT });
   return res.status === 0 ? res.stdout : null;
 }
 
-// The run's change, base to the worktree's files with new ones included: each changed file and
-// the line ranges its new side touches.
-function changeOf(runDir, wt) {
+// The worktree's files, new ones included and the run's own attestation bundle left out, as every
+// other tree a result is held against.
+const treeOf = (runDir, wt) => contentOf(wt, { untracked: true, without: [ownBundle(runDir)] });
+
+// The run's change, base to that tree: each changed file and the line ranges its new side touches.
+function changeOf(runDir, wt, tree) {
   const base = caps(runDir).baseSha;
-  const tree = base ? contentOf(wt, { untracked: true }) : null;
-  const names = tree ? git(wt, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', base, tree]) : null;
+  const names = base && tree ? git(wt, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', base, tree]) : null;
   if (names === null) return null;
   const files = new Map();
   for (const file of names.split('\0').filter(Boolean)) {
@@ -131,9 +134,21 @@ function changeOf(runDir, wt) {
 
 function readLines(wt, rel) {
   const abs = path.resolve(wt, rel);
-  if (path.relative(wt, abs).startsWith('..') || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return null;
+  const inside = path.relative(wt, abs);
+  if (!inside || path.isAbsolute(inside) || inside.split(/[\\/]/)[0] === '..' || !isFile(abs)) return null;
   return toLines(fs.readFileSync(abs, 'utf8'));
 }
+
+function isFile(p) {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// Named as a path of its own, so src/a.js is not found inside src/a.jsx or lib/src/a.js.
+const mentions = (text, file) => new RegExp(`(?<![\\w./-])${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`).test(text);
 
 function rangeProblem(x, lines, maxLines) {
   if (x.end < x.start || x.start < 1) return `the range ${x.start}-${x.end} is empty`;
@@ -150,11 +165,11 @@ function check(runDir) {
   const problems = [];
   const result = (extra = {}) => ({ passed: problems.length === 0, mode, file: doc ? doc.replace(/\\/g, '/') : null, problems, ...extra });
   if (!wt) return problems.push(`no worktree has ticket/${path.basename(path.resolve(runDir))} checked out`), result();
-  if (!doc || !fs.existsSync(doc) || !fs.readFileSync(doc, 'utf8').trim()) return problems.push(`the walkthrough ${doc} does not exist or is empty`), result();
+  if (!doc || !isFile(doc) || !fs.readFileSync(doc, 'utf8').trim()) return problems.push(`the walkthrough ${doc} does not exist or is empty`), result();
   if (opts.path) {
     const rel = path.relative(wt, doc);
     if (rel.startsWith('..') || path.isAbsolute(rel)) problems.push(`explain.path ${opts.path} is outside the worktree`);
-    else if (spawnSync('git', ['-C', wt, 'check-ignore', '-q', '--', rel.replace(/\\/g, '/')]).status !== 0) {
+    else if (spawnSync('git', ['-C', wt, 'check-ignore', '-q', '--', rel.replace(/\\/g, '/')], { timeout: GIT_TIMEOUT_MS }).status !== 0) {
       problems.push(`explain.path ${rel} is not ignored by git, so the walkthrough would become part of the change; add it to .gitignore`);
     }
   }
@@ -162,10 +177,11 @@ function check(runDir) {
   const lines = toLines(text);
   const { excerpts, prose } = parse(lines);
 
-  const headings = new Set(lines.filter((l) => /^## /.test(l)).map((l) => l.slice(3).trim().toLowerCase()));
+  const headings = new Set(prose.filter((p) => /^## /.test(p.text)).map((p) => p.text.slice(3).trim().toLowerCase()));
   for (const name of SECTIONS[mode]) if (!headings.has(name.toLowerCase())) problems.push(`the ${mode} form needs a "## ${name}" section`);
 
-  const change = changeOf(runDir, wt);
+  const tree = treeOf(runDir, wt);
+  const change = changeOf(runDir, wt, tree);
   if (!change) problems.push('the change from the base could not be read, so coverage and excerpt ranges cannot be checked');
   const hashes = new Map();
   for (const x of excerpts) {
@@ -207,7 +223,7 @@ function check(runDir) {
   })();
   const explained = change ? [...change.keys()].filter((f) => f !== docRel && !NOT_EXPLAINED.some((re) => re.test(f)) && !(exclude && exclude.test(f))) : [];
   if (explained.length && !excerpts.length) problems.push('the walkthrough has no code excerpt; show the change with "File: <path>:<a>-<b>" markers');
-  const missing = explained.filter((f) => !text.includes(f));
+  const missing = explained.filter((f) => !mentions(text, f));
   if (missing.length) problems.push(`changed files the walkthrough never mentions: ${missing.join(', ')}`);
 
   for (const p of prose) {
@@ -221,7 +237,7 @@ function check(runDir) {
       else if (last > source.length || Number(m[2]) < 1) problems.push(`line ${p.line}: ${m[0]} is past the end of ${m[1]} (${source.length} lines)`);
     }
   }
-  return result({ sha256: chain.sha256File(doc), excerpts: [...hashes].map(([file, sha256]) => ({ file, sha256 })) });
+  return result({ sha256: chain.sha256File(doc), tree, excerpts: [...hashes].map(([file, sha256]) => ({ file, sha256 })) });
 }
 
 // Where the run stands against the walkthrough it owes, for close, next and verify.
@@ -238,8 +254,16 @@ function state(runDir) {
     ...(hashOf(sealed.file) !== sealed.sha256 ? [path.basename(sealed.file)] : []),
     ...sealed.excerpts.filter((e) => !wt || hashOf(path.resolve(wt, e.file)) !== e.sha256).map((e) => e.file),
   ];
-  const stale = changed.length > 0;
-  const problems = [...(stale ? [`changed since the explain gate (seq ${gate.seq}): ${changed.join(', ')}`] : []), ...now.problems];
+  const treeMoved = !wt || treeOf(runDir, wt) !== sealed.tree;
+  const verdict = chain.last(runDir, 'verdict');
+  const ruledAfter = verdict && verdict.seq > gate.seq;
+  const stale = changed.length > 0 || treeMoved || !!ruledAfter;
+  const problems = [
+    ...(changed.length ? [`changed since the explain gate (seq ${gate.seq}): ${changed.join(', ')}`] : []),
+    ...(treeMoved && !changed.length ? [`the code changed since the explain gate (seq ${gate.seq})`] : []),
+    ...(ruledAfter ? [`a judge ruled again (seq ${verdict.seq}) after the explain gate (seq ${gate.seq})`] : []),
+    ...now.problems,
+  ];
   return { required, gated: true, stale, file: sealed.file, ok: !stale && now.passed, problems };
 }
 

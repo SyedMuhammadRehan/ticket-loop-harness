@@ -13,6 +13,7 @@ const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { decide } = require(path.join(SCRIPTS_DIR, 'next.js'));
 
 const WALKTHROUGH = path.join(SCRIPTS_DIR, 'walkthrough.js');
+const ATTESTATIONS = path.join('.agents', 'attestations');
 const LONG = Array.from({ length: 10 }, (_, i) => `const line${i + 1} = ${i + 1};`).join('\n') + '\n';
 const LONG_CHANGED = LONG.replace('const line9 = 9;', 'const line9 = 90;');
 
@@ -128,6 +129,13 @@ test('the check refuses drift, a shifted range, an unnamed file, a missing secti
     fails(good.replace('Math.round(n * 100)', 'Math.round(n * 10)'), /is not those lines of the file/, 'one character of drift');
     fails(good.replace('File: src/long.js:9-9', 'File: src/long.js:8-8'), /is not those lines of the file/, 'a range off by one');
     fails(good.replace('pass.flag marks the check as passing.', 'A flag file marks the check as passing.'), /never mentions: pass\.flag/, 'a changed file left out');
+    fails(good.replace('pass.flag marks', 'pass.flagged marks'), /never mentions: pass\.flag/, 'a changed file named only inside a longer name');
+    const bundleDir = path.join(env.wt, ATTESTATIONS);
+    fs.mkdirSync(bundleDir, { recursive: true });
+    fs.writeFileSync(path.join(bundleDir, `${TICKET}.bundle.json`), '{}\n');
+    env.write(good);
+    assert.deepStrictEqual(env.checkDoc(), { status: 0, problems: [] }, "the run's own attestation bundle is not part of the change");
+    fs.rmSync(path.dirname(bundleDir), { recursive: true, force: true });
     fails(good.replace('## Try it yourself', '## Try it'), /needs a "## Try it yourself" section/, 'a missing section');
     fails(good.replace('- None.', '- TODO'), /"TODO" is a placeholder/, 'a placeholder');
     fails(good.replace('- None.', '- <what is left>'), /placeholder/, 'a template token');
@@ -173,6 +181,22 @@ test('an edit to the walkthrough or to a file it excerpts after the gate makes c
     const codeMoved = ledger(env.root, ['close', env.runDir]);
     assert.notStrictEqual(codeMoved.status, 0);
     assert.match(codeMoved.stderr, /changed since the explain gate .*src\/long\.js/);
+
+    fs.writeFileSync(path.join(env.wt, 'src', 'long.js'), LONG_CHANGED);
+    assert.strictEqual(ledger(env.root, ['gate', env.runDir, 'explain']).status, 0);
+    fs.writeFileSync(path.join(env.wt, 'pass.flag'), 'made again\n');
+    const unexcerpted = ledger(env.root, ['close', env.runDir]);
+    assert.notStrictEqual(unexcerpted.status, 0, 'a change to a file the walkthrough names but does not excerpt is a change too');
+    assert.match(unexcerpted.stderr, /the code changed since the explain gate/);
+
+    fs.writeFileSync(path.join(env.wt, 'pass.flag'), 'made\n');
+    assert.strictEqual(ledger(env.root, ['gate', env.runDir, 'explain']).status, 0);
+    assert.strictEqual(judge(env.root, env.runDir, 'APPROVE').status, 0);
+    const reruled = ledger(env.root, ['close', env.runDir]);
+    assert.notStrictEqual(reruled.status, 0);
+    assert.match(reruled.stderr, /a judge ruled again .* after the explain gate/);
+    const { readinessProblems } = require(path.join(SCRIPTS_DIR, 'publish.js'));
+    assert.ok(readinessProblems(env.runDir).some((p) => /walkthrough the person asked for is not current/.test(p)), 'publish refuses it too');
   } finally {
     rmDir(env.parent);
   }

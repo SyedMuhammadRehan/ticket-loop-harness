@@ -249,7 +249,7 @@ function cmdGate(runDir, stage, evidence) {
     if (!verdict || !PASSING_VERDICTS.includes(verdict.payload.verdict)) refuse('the walkthrough describes code a judge passed, and the last verdict is not a pass');
     const checked = walkthrough.check(runDir);
     if (!checked.passed) refuse(`walkthrough.js check fails on ${checked.file}:\n${checked.problems.map((p) => `  - ${p}`).join('\n')}`);
-    explained = { file: checked.file, sha256: checked.sha256, mode: checked.mode, excerpts: checked.excerpts };
+    explained = { file: checked.file, sha256: checked.sha256, tree: checked.tree, mode: checked.mode, excerpts: checked.excerpts };
   }
 
   chain.append(runDir, 'gate', { stage, evidence: hashed, ...(explained ? { walkthrough: explained } : {}) });

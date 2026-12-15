@@ -408,6 +408,7 @@ module.exports = {
   shippedTree,
   commitsOff,
   runContent,
+  ownBundle,
   CHECK_METHODS,
   budgetPath,
   closedPath,

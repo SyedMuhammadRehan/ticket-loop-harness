@@ -479,8 +479,10 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   changed (unless marked `(unchanged)`), a changed file the walkthrough never names, a missing
   section of the form owed, a placeholder, a `path:line` past its file's end, and a worktree path
   git does not ignore. `ledger.js gate explain` runs the check, needs a passing verdict, and seals
-  the walkthrough's hash and each excerpted file's. The report gate, `close` and `quick.js finish`
-  refuse while it is owed, failing or stale, and `verify` does not call the run passed.
+  the walkthrough's hash, each excerpted file's and the tree of the run's files. Any change to
+  those, or a verdict recorded after the gate, makes it stale. The report gate, `close`,
+  `quick.js finish` and `publish.js` refuse while it is owed, failing or stale, and `verify` does
+  not call the run passed.
 
 ### Followed, not enforced — instructions in the prompts
 

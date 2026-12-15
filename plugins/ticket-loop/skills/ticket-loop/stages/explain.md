@@ -17,6 +17,6 @@ form owed; a quick run owes at most the short one.
    line and what to change. `walkthrough.js fill <runDir>` pastes the real lines under every
    `File: <path>:<a>-<b>` marker; never type code into an excerpt by hand.
 3. `node <SKILL_DIR>/scripts/ledger.js gate <runDir> explain`. The gate runs the check again and
-   seals the walkthrough's hash and every excerpted file's. An edit to any of them afterwards
-   makes the report gate and `close` refuse until the check passes and the gate is recorded again.
+   seals the walkthrough's hash, every excerpted file's and the tree of the run's files. An edit to
+   any of them, or a later verdict, makes the report gate and `close` refuse until it is gated again.
 4. Go on to Stage 11, or `quick.js finish` on a quick run. The report links the walkthrough.
