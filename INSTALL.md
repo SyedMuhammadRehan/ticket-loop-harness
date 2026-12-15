@@ -115,6 +115,10 @@ feeding each one a real violation in a throwaway repo, and once with a tool call
 guard has to refuse, which shows this session is running the hooks. The steps below are the
 same thing by hand, and the reference for what each one means.
 
+That proof holds for the session it ran in. Claude Code's cloud project threads do not apply a
+repo's hooks, so a ticket run there has no gates; run the loop locally. See
+[Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont).
+
 `<SKILL_DIR>` below is where the installed skill lives. As a plugin that is
 `~/.claude/plugins/cache/ticket-loop-harness/ticket-loop/<version>/skills/ticket-loop`
 (`claude plugin list` shows the version; use the newest folder). By hand it is
