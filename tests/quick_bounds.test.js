@@ -27,7 +27,7 @@ function setup({ config = {}, quick = 'one-line rounding fix in one module' } = 
   git(root, ['init', '-q']);
   fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src', 'auth'), { recursive: true });
-  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: PASSES, analyze: PASSES }, commits: false, ...config }));
+  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: PASSES, analyze: PASSES }, commits: false, ...config }));
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'const a = 1;\n');
   fs.writeFileSync(path.join(root, 'src', 'auth', 'session.js'), 'module.exports = 30;\n');
@@ -208,7 +208,7 @@ test('a quick record with no reason is refused, and a run is sealed as quick onc
   try {
     git(root, ['init', '-q']);
     fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: PASSES } }));
+    fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: PASSES } }));
     fs.writeFileSync(path.join(root, 'a.js'), '1;\n');
     git(root, ['add', '-A']);
     git(root, ['commit', '-qm', 'base']);
@@ -233,7 +233,7 @@ test('quick.maxFiles and quick.maxLines must be whole numbers of one or more', (
     for (const [dir, quick] of [[bad, { maxFiles: 0, maxLines: 'many' }], [off, false]]) {
       fs.mkdirSync(path.join(dir, '.git'));
       fs.mkdirSync(path.join(dir, '.agents'));
-      fs.writeFileSync(path.join(dir, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: 'x' }, quick }));
+      fs.writeFileSync(path.join(dir, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: 'x' }, quick }));
     }
     const cfg = resolve(bad);
     assert.deepStrictEqual(cfg.quick, { maxFiles: 6, maxLines: 200 });

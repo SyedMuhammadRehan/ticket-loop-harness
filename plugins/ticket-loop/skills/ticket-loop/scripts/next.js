@@ -44,7 +44,7 @@ function decide(state) {
   const unrun = wholeParts(['missing', 'stale']);
   // A suite already red on the base is the repo's, not this run's to fix: the run goes on, and
   // its completeness says it could not show it broke nothing.
-  const broken = wholeParts(['regression', 'red', 'new-issues']);
+  const broken = wholeParts(['regression', 'red', 'new-issues', 'tests-removed']);
   const wholeWhy = (parts) => parts.map((p) => regression.explain(p, whole[p])).join('; ');
   if (!has('intake')) return step(1, 'the ticket brief is not gated yet; decide fast-track before the gate', [2]);
   for (const [name, n] of Object.entries(SKIPPABLE)) {

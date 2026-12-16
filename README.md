@@ -34,7 +34,7 @@ Then open a new session in your repo:
 | | What it covers | How far to trust it |
 |---|---|---|
 | **Enforced by code** | the frozen contract, the dispatch and token budgets, the stop gate's test run, risk-path edits, no push or merge mid-run, the sealed record | A hook or script refuses the violation, and a test fails if that code is removed. [INVARIANTS.md](INVARIANTS.md) lists every one. |
-| **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge that cannot edit files. It is a judgement, and it can be wrong. |
+| **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge told not to edit files; it has Bash, so that is its instructions, not a fence. It is a judgement, and it can be wrong. |
 | **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), whether the walkthrough's prose is right, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
 **Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)):
@@ -70,7 +70,8 @@ Then open a new session in your repo:
 
 **It is not a sandbox.** An agent with a shell can get past the write guard on purpose. What
 the harness guarantees is that a careless or drifting run cannot produce a clean-looking
-report by accident, and that a deliberate one leaves marks. See
+report by accident. Against a deliberate one, a script that writes the receipt chain itself with
+the key on this machine leaves no mark but the session transcript: read it. See
 [Residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly).
 
 Something refused or stuck? [TROUBLESHOOTING.md](TROUBLESHOOTING.md) is indexed by the exact
@@ -119,7 +120,7 @@ flowchart TD
 
 - **Gates** pause for a human (no spec, risky path, design conflict) — these are the
   orchestrator's discipline, not a fence; see [what's mechanical](#how-the-loop-stays-honest).
-- **The loop** records every failure in a ledger and never repeats a dead approach; 3 strikes force a re-plan, 2 failed re-plans stop and escalate, a 25-dispatch budget caps the worst case (the dispatch cap is enforced by a hook, at the tool call; the re-plan cap only when the loop records the re-plan).
+- **The loop** records every failure in a ledger and is told not to repeat a dead approach (nothing checks that it does not); 3 strikes force a re-plan, 2 failed re-plans stop and escalate, a 25-dispatch budget caps the worst case (the dispatch cap is enforced by a hook, at the tool call; the re-plan cap only when the loop records the re-plan).
 - **Adversarial QA** is a fresh-context judge that reads the frozen spec and the diff, but is blind to the implementer's reasoning.
 - The loop **never merges, and never pushes mid-run** — a hook refuses `git push`, `merge`,
   `rebase`, other history rewrites and `gh pr create|merge` for the duration of a run, so this
@@ -231,7 +232,7 @@ per-repo profile at `.agents/ticket-loop.config.json`:
 | `qaScope.smallDiffLines` | a committed diff at or under this many changed lines (default 60) touching no `riskPaths` gets a *focused* QA read (changed files + their consumers + the contract) instead of a codebase sweep; `0` = always sweep. Scope never shrinks verdict authority, and risk-path touches always get the full read |
 | `hooks.postEdit` / `hooks.stopGate` | what the plugin's hooks format/analyze on each edit, and which tests must be green before a "done" claim — per stack, from the same profile. `stopGate` also takes `baseRef` (the branch point committed slices are diffed against), `worktrees` (`run`, the default from setup: only the worktrees of the runs in flight; `all`: every worktree of the repo, which with a worktree per ticket tests every other ticket at each stop; `ticket`; `cwd`), `incremental` (default on: mid-run, a stop tests only the files whose content changed since the gate last passed in this run; `false` tests the whole change at every stop), `requireMatchingTest` (block source changes no test covers), and `maxCommandChars` (targeted test files run in batches under this command length; the default keeps Windows under cmd.exe's limit) |
 | `dispatchPolicy` | `minSliceLines` (default 50) and `promptBudgetChars` (default 32000) are advisory and reported by `ledger.js cost`. `stallMinutes` (default 30) is how long a dispatch may stay out without returning before `status`, `verify` and the next dispatch call it STALLED |
-| `dispatchPolicy.maxRunTokens` | optional token ceiling per run (default none). At 80 percent the next dispatch is warned; at 100 percent `dispatch_guard` refuses it and messages the person; `ledger.js raise <runDir> --tokens <n> "<reason>"`, given on a person's word, lifts it. The org policy can cap it |
+| `dispatchPolicy.maxRunTokens` | optional token ceiling on what the run's subagent dispatches spend (default none); the main session's own tokens are not charged against it. At 80 percent the next dispatch is warned; at 100 percent `dispatch_guard` refuses it and messages the person; `ledger.js raise <runDir> --tokens <n> "<reason>"`, given on a person's word, lifts it. The org policy can cap it |
 | `publish.allowed` / `publish.platform` | what a finished run may publish: any of `push` (the ticket branch only), `pr` (open the PR/MR), `ticket` (comment and move to review). Empty by default, so the loop hands off and publishes nothing. Each allowed act is asked separately at the start of every run. `platform` names GitHub or GitLab for a self-hosted remote whose URL does not say which |
 | `approvalMinutes` | how long a phone answer stays usable to back a clearance or raise (default 60); each answer backs one act |
 | `staleRunHours` | how long an open run may sit idle before the hooks call it ABANDONED when another session meets it (default 24). The gates keep enforcing either way; this only decides the wording |
@@ -251,8 +252,8 @@ With no config, the loop degrades honestly (asks / logic-only) — it never sile
 > they are inert — they never guess a stack — **except** that the stop gate refuses to pass a
 > "done" claim while a run is active and its config is missing or unparsable, since that is
 > indistinguishable from disarming it. `freeze_guard` and `dispatch_guard` need no profile and
-> work everywhere. The stop gate checks the main repo AND every worktree, against each tree's
-> merge-base rather than its working tree.
+> work everywhere. The stop gate checks the run's own worktree by default (`hooks.stopGate.worktrees`:
+> `run`), against its merge-base rather than its working tree; `all` widens it to every worktree.
 
 > ⚠️ **The profile is executed, so it is as trusted as code.** The strings in `verify.*` and
 > `hooks.*` are run by hooks and by the ledger, and neither prompts for permission. So none of

@@ -40,6 +40,7 @@ function finishedRun(t, opts = {}) {
   const profile = {
     verify: { test: 'node check.js', analyze: 'node lint.js' },
     explain: { default: 'no' },
+    requireTestFirst: false,
     ticketSource: opts.ticketSource || 'manual',
     publish: { allowed: opts.allowed || ['push', 'pr', 'ticket'] },
     hooks: { stopGate: { extensions: ['.js'], mode: 'full', baseRef: 'main' } },

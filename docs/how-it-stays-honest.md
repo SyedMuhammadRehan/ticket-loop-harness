@@ -483,6 +483,30 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   those, or a verdict recorded after the gate, makes it stale. The report gate, `close`,
   `quick.js finish` and `publish.js` refuse while it is owed, failing or stale, and `verify` does
   not call the run passed.
+- **A red run proves test-first only if the test stayed the test** — `red` and every `check` by
+  command seal a git tree of the worktree, new files included. Between the red run and the pass,
+  none of the tests the change added before the red run, and none of the files the criterion's
+  command names, may change, and some file that is not a test must. Otherwise the criterion is
+  `test-changed` or `no-code-change`, and the run does not pass, whether or not test-first is
+  required. A run started from 0.67.0 requires test-first unless the profile says
+  `requireTestFirst: false`.
+- **The change itself is held to `riskPaths`** — `gate verify` and `close` refuse a change with a file
+  under a `riskPaths` glob no recorded clearance names, whatever wrote it: `git apply`, an archive,
+  a stash, a junction. Edit and Write are judged at the folder the write lands in, through
+  junctions and symlinks.
+- **Fewer tests is a failure, not a pass** — `ledger.js suite` counts the tests declared in every
+  test file the change touched, on the base and at the tip; fewer in total is `tests-removed`,
+  which does not pass. Tests moved between files cancel out. `init.js` puts the test runner's
+  config it finds (`jest.config.*`, `vitest.config.*`, `.mocharc*`, `pytest.ini`, `tox.ini`,
+  `conftest.py`, `dart_test.yaml`) under `riskPaths`, since a test excluded there passes by not
+  running.
+- **No second agent session during a run** — the write guard refuses `claude`, `codex`, `aider`,
+  `gemini` and similar agent CLIs, and their npm packages, while a run is active: such a session
+  runs outside the run's hooks, dispatch count and token ceiling.
+- **Publish consent is asked before the work is known** — `ledger.js consent`, like
+  `ledger.js explain`, is refused once the contract is frozen. `verify` accepts a `revise` record
+  only over a file `ledger.js revise` itself would take, an `addition` only over
+  `done-additions.md` and a `decision` only over `decisions.md`, however the record was written.
 
 ### Followed, not enforced — instructions in the prompts
 
@@ -551,6 +575,16 @@ breaches, and that is judgement.
   coverage check.
 - **That the walkthrough answer came from the person.** `ledger.js explain` seals an answer and
   who gave it, as `consent` does; nothing proves a person said "no" rather than the agent.
+- **That a test the change did not add was not weakened after the red run.** The red-to-pass rule
+  covers the tests the change added before its red run and the files the criterion's command
+  names. An existing test elsewhere, edited after the red run so it asserts less, is the judge's to
+  find; one removed outright is `tests-removed`.
+- **A test removed on purpose fails the run.** When a ticket really does retire a test, the run
+  ends `tests-removed`; commit the removal outside the run, or say why in the report.
+- **A nested agent is recognised by its command's name.** A renamed binary, or one started by a
+  script the guard does not read, is not.
+- **Runner config in an older profile.** `init.js` adds it to `riskPaths` for a new profile; a
+  profile written before 0.67.0 needs it added by hand.
 - **That no hook ran out of time.** Claude Code lets a tool call through when its hook times out,
   so a guard that never answered refused nothing. The write guard's verdicts are kept far under a
   second, and a test holds them there, but a machine stalled long enough (a frozen disk, a
@@ -729,10 +763,6 @@ Named limits, so they are not mistaken for guarantees:
   above the repo, a command that names no path inside it (`git push` after a `cd` in an earlier
   call, say) reaches no run, unless the session's project directory is the repo. Start the
   session in the repo or its worktree.
-- **A pass is not bound to the commit that ships.** A check seals the command, its exit code and
-  a fingerprint of the tree it ran against; nothing compares that tree with the branch head at
-  close, export or publish. Commits made after the last check are covered by the stop gate while
-  the run is open and by CI's rerun, not by the run's own `passed`.
 - **Raising the token ceiling is the loop's own word** unless it carries `--approval`. The org
   cap bounds it; below that cap, nothing proves a person agreed.
 - **The org policy reaches a machine only if it is put there.** The harness enforces the file it
@@ -740,6 +770,12 @@ Named limits, so they are not mistaken for guarantees:
 - **The merge check binds only if the platform requires it.** Branch protection that makes the
   check a required status is set in GitHub, GitLab or Bitbucket, not by this harness.
 
+- **An old copy of the chain restores an old history.** A script that keeps `chain.jsonl` and
+  `head.json` from earlier in the run and puts them back erases every record since, a BLOCK
+  verdict and its dispatch included, and `verify` reads the result as intact: the head anchor
+  stops records being dropped, not an earlier genuine anchor coming back. It needs no key, only
+  a script the guard does not read. CI's countersign and a reviewer comparing the session
+  transcript with the record are what catch it.
 - **The write policy denies on the path as *written*.** Normalisation, glob and escape handling
   catch the common disguises, but string concatenation, a `cd` into a parent followed by a
   relative path, or an NTFS 8.3 short name (`TICKET~1`) can still reach a file a literal path
@@ -759,8 +795,10 @@ Named limits, so they are not mistaken for guarantees:
   reports a record dated more than five minutes before the one ahead of it, so a record slipped
   into the past shows. A clock that was simply wrong, or a record dated in the future, does not,
   so a receipt's clock is evidence of order at most.
-- **Running the integrity check is still the loop's job.** Nothing forces `ledger.js verify` to
-  run, or forces its real output into `report.md`. Read the Integrity section knowing that.
+- **Running the integrity check is still the loop's job on the full path.** `quick.js finish` writes
+  `report.md` with `report.js`, which pastes the `verify` output as printed; on the full path nothing
+  forces `ledger.js verify` to run, or its real output into `report.md`. Read the Integrity section
+  knowing that.
 - **The chain lock is a lock directory, not a kernel lock.** Appends are serialized through it,
   so parallel dispatches do not corrupt the chain. A writer that cannot take it within 15s fails
   loudly (`CHAIN_LOCKED`) and its record is not written; a lock (directory or file) held past

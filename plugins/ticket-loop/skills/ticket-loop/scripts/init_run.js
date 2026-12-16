@@ -198,6 +198,7 @@ function cmdInit(runDir, baseSha, opts) {
     wholeSuite: true,
     judgePrompt: true,
     explain: true,
+    testFirstByDefault: true,
     ...(rotated ? { restartedFrom: rotated.retired, retiredSeal: rotated.retiredSeal, retiredRecords: rotated.retiredRecords } : {}),
   });
 

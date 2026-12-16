@@ -8,6 +8,7 @@ const regression = require('./regression.js');
 const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriteria, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
 const { RED_KINDS } = require('./integrity.js');
+const { isTestFile, changedBetween, declarationsIn } = require('./test_files.js');
 
 const CHECK_RESULTS = ['PASS', 'FAIL', 'SKIPPED'];
 
@@ -123,7 +124,7 @@ function cmdRed(runDir, id, opts = {}) {
         `(rung 1: say so in the slice return) or the test does not exercise the change.`
     );
   }
-  const rec = chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: treeOf(opts.cwd) });
+  const rec = chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: treeOf(opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
   console.log(`ledger: red run for ${criterion.id} sealed (seq ${rec.seq}): "${ran.command}" exited ${ran.exitCode} — now implement`);
 }
 
@@ -179,7 +180,7 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
     process.exit(1);
   }
   const ran =
-    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd) } : null;
+    by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) } : null;
   chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}) });
   const history = chain.ofKind(runDir, 'check').filter((r) => r.payload.id === criterion.id).map((r) => r.payload.result);
   console.log(
@@ -217,7 +218,7 @@ function cmdCheckAll(runDir, extra, opts = {}) {
     }
     const ran = suiteRunFor(runDir, criterion.run, opts.cwd) || runCriterion(criterion.run, opts.cwd, timeoutMs);
     const result = ran.exitCode === 0 ? 'PASS' : 'FAIL';
-    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd) });
+    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
     if (result === 'FAIL') failed.push(criterion.id);
     const how = ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`;
     console.log(`ledger: check ${criterion.id} ${result} ("${ran.command}" ${ran.reusedSuiteSeq ? `taken from the whole-suite run at seq ${ran.reusedSuiteSeq}` : how})`);
@@ -297,6 +298,19 @@ function cmdBaseline(runDir, opts = {}) {
   console.log(`ledger: baseline sealed (seq ${rec.seq}) on ${baseSha.slice(0, 12)} — ${said.join('; ')}`);
 }
 
+// A suite exits 0 just as well with the failing test deleted, so the tip is also held to the
+// number of tests the base declared in every test file the change touched. Tests moved between
+// files cancel out; fewer in total is a removal.
+function removedTests(cwd, baseTree, tipTree) {
+  const changed = (changedBetween(cwd, baseTree, tipTree) || []).filter((f) => isTestFile(f));
+  if (!changed.length) return [];
+  const before = declarationsIn(cwd, baseTree, changed);
+  const after = declarationsIn(cwd, tipTree, changed);
+  const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+  if (total(after) >= total(before)) return [];
+  return changed.filter((f) => after[f] < before[f]).map((file) => ({ file, before: before[file], after: after[file] }));
+}
+
 // The whole suite and analyzer at the tip, judged against the baseline. Sealed whatever the
 // outcome: a red suite is a fact about the run, and completeness reads it.
 function cmdSuite(runDir, opts = {}) {
@@ -308,7 +322,11 @@ function cmdSuite(runDir, opts = {}) {
   const tree = treeOf(opts.cwd);
   const test = run(commands.test);
   const analyze = run(commands.analyze);
-  const testPart = test ? { ...test.result, status: regression.testStatus(test.result.exitCode, base && base.test) } : null;
+  const removed = test && base && base.tree && content ? removedTests(opts.cwd, base.tree, content) : [];
+  const status = test ? regression.testStatus(test.result.exitCode, base && base.test) : null;
+  const testPart = test
+    ? { ...test.result, status: status === 'clean' && removed.length ? 'tests-removed' : status, ...(removed.length ? { removedTests: removed } : {}) }
+    : null;
   let analyzePart = null;
   if (analyze) {
     const fresh = regression.newIssues(analyze.output, base && base.analyze ? base.analyze.issues : null, roots);
@@ -328,7 +346,8 @@ function cmdSuite(runDir, opts = {}) {
     lines.push(`  ${describeRan(name === 'test' ? 'suite' : 'analyzer', part)} — ${part.status}`);
     const why = regression.explain(name, part.status);
     if (why) lines.push(`    ${why}`);
-    if (name === 'test' && part.status !== 'clean') lines.push(...part.outputTail.split('\n').map((l) => `    | ${l}`));
+    for (const r of part.removedTests || []) lines.push(`    - ${r.file}: ${r.before} test(s) on the base, ${r.after} now`);
+    if (name === 'test' && !['clean', 'tests-removed'].includes(part.status)) lines.push(...part.outputTail.split('\n').map((l) => `    | ${l}`));
     for (const issue of (part.newIssues || [])) lines.push(`    + ${issue}`);
     if (part.newCount > (part.newIssues || []).length && part.status === 'new-issues') lines.push(`    … ${part.newCount - part.newIssues.length} more`);
   }

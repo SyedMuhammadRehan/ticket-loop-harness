@@ -33,7 +33,7 @@ function frozenRun(profile = {}, c1, c2, text) {
   fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.agents', 'ticket-loop.config.json'),
-    JSON.stringify({ explain: { default: 'no' }, verify: { test: 'node tests.js', analyze: 'node lint.js' }, ...profile })
+    JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: 'node tests.js', analyze: 'node lint.js' }, ...profile })
   );
   fs.writeFileSync(path.join(root, 'README.md'), 'x\n');
   git(root, ['add', '-A']);

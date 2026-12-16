@@ -38,6 +38,17 @@ const home = mkTmpDir('tl-home');
 const run = (script, root, args = []) => runScript(script, args, { cwd: root, env: { HOME: home, USERPROFILE: home } });
 const doctor = (root) => JSON.parse(run(DOCTOR, root, ['--json']).stdout);
 
+test('init puts the test runner config it finds under riskPaths, since a test excluded there passes by not running', () => {
+  const root = repo({ ...NODE_REPO, 'jest.config.js': 'module.exports = {};\n', 'conftest.py': '' });
+  try {
+    assert.strictEqual(run(INIT, root).status, 0);
+    const cfg = JSON.parse(run(LOAD_CONFIG, root).stdout);
+    assert.deepStrictEqual(cfg.riskPaths, ['package.json', 'package-lock.json', 'conftest.py', 'jest.config.js']);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('init writes a profile the preflight accepts, with run state gitignored', () => {
   const root = repo(NODE_REPO);
   try {

@@ -72,6 +72,10 @@ function cmdConsent(runDir, answers, reason, approvalSeq) {
     console.error('ledger consent: this run already recorded its publish answers; they are asked once, at the start');
     process.exit(1);
   }
+  if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === 'freeze')) {
+    console.error('ledger consent: the contract is frozen; the publish questions are asked at the start of a run, before the work is known');
+    process.exit(1);
+  }
   if (!reason || !reason.trim()) {
     console.error('ledger consent: need a reason — who answered, and where');
     process.exit(1);

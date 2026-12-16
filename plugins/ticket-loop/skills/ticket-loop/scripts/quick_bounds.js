@@ -70,6 +70,25 @@ function boundsProblem(runDir) {
   return breach ? `this is a quick run, and ${breach}.\n  ${way}` : null;
 }
 
+// The guard judges a command by the paths it names; git apply, an archive or a junction write
+// files it never names. So the change itself is held to the fence: every changed file under a
+// riskPaths glob needs a recorded clearance for each glob it falls under.
+function riskProblem(runDir) {
+  const globs = riskPathsFromConfig(runDir);
+  if (!globs.length) return null;
+  const change = changeOf(runDir);
+  if (!change) return `riskPaths are set and the change cannot be read, so it cannot be held to them: no worktree has ticket/${path.basename(path.resolve(runDir))} checked out, or its files could not be read`;
+  const cleared = new Set(chain.ofKind(runDir, 'clearance').map((r) => r.payload.glob));
+  const uncleared = change.files
+    .map((file) => ({ file, glob: globs.find((g) => globToRegExp(g).test(file) && !cleared.has(g)) }))
+    .filter((x) => x.glob);
+  if (!uncleared.length) return null;
+  return (
+    `the change writes under riskPaths with no recorded clearance: ${uncleared.map((x) => `${x.file} ("${x.glob}")`).join(', ')}.\n` +
+    `  A person clears the area first; record it with "ledger.js clear ${runDir} <glob> <why>". Revert the files otherwise.`
+  );
+}
+
 // A judge that ruled before the run was escalated saw it as a small one.
 function escalatedAfterVerdict(runDir) {
   const end = quickEnd(runDir);
@@ -112,4 +131,4 @@ function quickState(runDir) {
   return { quick: true, quickEnded: end ? end.payload.why : null };
 }
 
-module.exports = { DEFAULT_BOUNDS, isQuick, changeOf, boundsProblem, escalatedAfterVerdict, cmdQuick, cmdEscalate, quickState };
+module.exports = { DEFAULT_BOUNDS, isQuick, changeOf, boundsProblem, riskProblem, escalatedAfterVerdict, cmdQuick, cmdEscalate, quickState };

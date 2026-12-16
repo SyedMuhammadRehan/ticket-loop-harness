@@ -23,6 +23,10 @@ function fenced(text) {
 function whyIncomplete(done, verdict) {
   if (!done) return 'the record could not be read';
   if (!verdict) return 'no judge has ruled';
+  const unproven = (done.criteria || []).filter((c) => ['test-changed', 'no-code-change'].includes(c.testFirst));
+  if (unproven.length) {
+    return unproven.map((c) => (c.testFirst === 'test-changed' ? `${c.id}'s test changed after its red run` : `${c.id} passed with only tests changed after its red run`)).join('; ');
+  }
   const failing = (done.criteria || []).filter((c) => c.result !== 'PASS' || c.atHead === false).map((c) => c.id);
   if (failing.length) return `not passed at the tip: ${failing.join(', ')}`;
   const suite = SUITE_PARTS.filter((part) => !['clean', 'none'].includes((done.wholeSuite || {})[part]));

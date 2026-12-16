@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.67.0 — 2026-12-16
+
+- Closes the holes a source-level red team reproduced. A test edited after its red run, or a pass where only tests changed, no longer proves test-first and fails the run (`test-changed`, `no-code-change`); test-first is required by default for new runs. `gate verify` and `close` hold the change itself to `riskPaths`, so `git apply`, archives, stashes and junctions no longer write past the fence, and Edit/Write are judged where the write lands. `ledger.js suite` fails a tip with fewer tests than the base (`tests-removed`), and `init.js` fences the test runner's config. Agent CLIs such as `claude` and `codex` are refused mid-run. `consent` is refused after the freeze, and `verify` no longer accepts a revision of the frozen contract however it was written. Seven doc lines that claimed more than the code does are corrected, and a restored old chain is listed as a residual risk.
+
 ## 0.66.0 — 2026-12-15
 
 - A run leaves a walkthrough when the person asks for one at the start (`ledger.js explain`, `--explain full|short|no`; `explain.default` otherwise, a quick run at most short). A subagent writes markers and prose after the judge passes the change; `walkthrough.js fill` pastes the code and `walkthrough.js check` holds every excerpt to the file's own lines inside the change and every changed file to a mention. The report gate, `close` and `quick.js finish` refuse until the `explain` gate holds and nothing it sealed has changed. Its cost per run is not yet measured.

@@ -443,6 +443,26 @@ const PUBLISHING = [
   { re: /\bglab\b(?:(?!\bglab\b|\bmr\b)[^|;&\n])*\bmr\b(?:(?!\bglab\b)[^|;&\n])*\b(merge|create)\b/, what: 'glab mr — opening or merging an MR publishes work the run has not finished proving' },
 ];
 
+// --- nested agent sessions ------------------------------------------------------------
+
+// Another agent started from the shell runs outside this run's hooks, its dispatch count and its
+// token ceiling, and can be told to load no hooks at all.
+const AGENT_CLIS = /^(claude|codex|aider|gemini|cursor-agent|opencode|goose|amp|qwen|crush|copilot)(\.exe|\.cmd|\.ps1)?$/i;
+const AGENT_PACKAGES = /@anthropic-ai\/claude-code|@openai\/codex|@google\/gemini-cli|@github\/copilot/i;
+// Words that run the next word as the command.
+const LAUNCHERS = new Set(['env', 'nohup', 'exec', 'command', 'sudo', 'time', 'nice', 'start', 'npx', 'pnpx', 'bunx', 'call', 'cmd']);
+
+function nestedAgent(cmd) {
+  for (const seg of segments(maskQuotedInterior(cmd))) {
+    if (AGENT_PACKAGES.test(seg)) return seg.match(AGENT_PACKAGES)[0];
+    const words = seg.split(/\s+/).filter(Boolean);
+    let i = 0;
+    while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]) || LAUNCHERS.has(baseName(words[i]).toLowerCase()) || /^-/.test(words[i]) || /^\/[a-z]$/i.test(words[i]))) i++;
+    if (i < words.length && AGENT_CLIS.test(baseName(words[i]))) return baseName(words[i]);
+  }
+  return null;
+}
+
 // --- history rewrite ------------------------------------------------------------------
 
 // The receipts are anchored to a base commit and the ticket branch; moving a ref under them
@@ -884,6 +904,13 @@ function commandVerdict(cmd, opts = {}) {
       if (pub.re.test(lower)) {
         return { reason: pub.what, hit: 'publishing command' };
       }
+    }
+    const nested = nestedAgent(raw);
+    if (nested) {
+      return {
+        reason: `${nested} starts another agent session, which runs outside this run's hooks, dispatch count and token ceiling; dispatch a subagent with the Agent tool instead`,
+        hit: 'nested agent session',
+      };
     }
     const rewrite = historyRewrite(raw);
     if (rewrite) return { reason: `${rewrite}; refused while a ticket run is active`, hit: 'history rewrite' };
