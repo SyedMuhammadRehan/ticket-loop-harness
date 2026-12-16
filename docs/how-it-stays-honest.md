@@ -469,6 +469,20 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   criterion; `finish` refuses without a passing verdict. The judge's prompt and the report are
   written by scripts (`judge_prompt.js`, `report.js`): the diff handed to the judge and the
   `verify` output in the report are what git and the ledger printed.
+- **A walkthrough the person asked for exists, and its code is the code** — at the start of a run
+  the person is asked whether they want a walkthrough of what was built (full, short or no); the
+  answer is sealed once (`ledger.js explain`), never after the freeze, and the profile's
+  `explain.default` stands in when nobody answered. A quick run owes at most the short form. The
+  explainer writes `File: <path>:<a>-<b>` markers and prose; `walkthrough.js fill` pastes the lines,
+  so it never types code. `walkthrough.js check` refuses an excerpt that is not those lines of the
+  file, one that is empty, longer than `explain.maxExcerptLines` or outside every range the run
+  changed (unless marked `(unchanged)`), a changed file the walkthrough never names, a missing
+  section of the form owed, a placeholder, a `path:line` past its file's end, and a worktree path
+  git does not ignore. `ledger.js gate explain` runs the check, needs a passing verdict, and seals
+  the walkthrough's hash, each excerpted file's and the tree of the run's files. Any change to
+  those, or a verdict recorded after the gate, makes it stale. The report gate, `close`,
+  `quick.js finish` and `publish.js` refuse while it is owed, failing or stale, and `verify` does
+  not call the run passed.
 
 ### Followed, not enforced — instructions in the prompts
 
@@ -531,6 +545,12 @@ breaches, and that is judgement.
   without it. A pass `--by human` or `--by observed` is not held to a commit at all: whether it
   still describes the tip after a later commit is the judge's question, and yours. A run whose
   branch is not `ticket/<TICKET>` has no tip to compare and is not held either.
+- **That the walkthrough's prose is right.** The check proves the code it shows is the code, inside
+  the change, and that every changed file is named. Whether the explanation of those lines is
+  true, complete or clear is the reader's judgement; a file named once in passing satisfies the
+  coverage check.
+- **That the walkthrough answer came from the person.** `ledger.js explain` seals an answer and
+  who gave it, as `consent` does; nothing proves a person said "no" rather than the agent.
 - **That no hook ran out of time.** Claude Code lets a tool call through when its hook times out,
   so a guard that never answered refused nothing. The write guard's verdicts are kept far under a
   second, and a test holds them there, but a machine stalled long enough (a frozen disk, a

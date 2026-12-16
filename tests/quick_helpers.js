@@ -27,6 +27,7 @@ function profileOf(over = {}) {
   return {
     verify: { test: PASSES, analyze: PASSES },
     hooks: { stopGate: { extensions: ['.js'], mode: 'full', baseRef: 'main' } },
+    explain: { default: 'no' },
     ...over,
   };
 }

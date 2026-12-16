@@ -13,7 +13,8 @@ failing command's output: fix that and run the same step again; it skips what is
 1. **Begin.** Fetch the ticket as `01-intake.md` step 1 says for the `ticketSource`. Then
    `node <SKILL_DIR>/scripts/quick.js begin <TICKET> --why "<the one sentence, and why all four hold>"`
    If the profile's `publish.allowed` is not empty, first ask the person each allowed act
-   separately and add `--push yes|no --pr yes|no --ticket yes|no --who "<who answered>"`.
+   separately and add `--push yes|no --pr yes|no --ticket yes|no --who "<who answered>"`. Ask whether
+   they want a walkthrough of what was built (full, short or no) and add `--explain <answer>` with `--who`.
    Exit 3 means it is not a run to open alone: read the file it names. It prints `runDir`,
    `worktree`, the verify commands and any lessons.
 2. **Contract.** Write `<runDir>/ticket-brief.md`: `**Summary:** <the ticket's title>`, the ACs
@@ -46,9 +47,9 @@ failing command's output: fix that and run the same step again; it skips what is
 5. **Finish**, once the judge has sealed its verdict, with the token and time figures from
    the judge's result:
    `node <SKILL_DIR>/scripts/quick.js finish <runDir> --tokens <n> --ms <n> --summary "<what changed; what was not verified>"`
-   It writes the report, closes the run and prints what is left for the person. After a BLOCK
-   it prints the findings instead: fix them, run step 4 with `--tokens <n> --ms <n>` added,
-   dispatch the judge it prints, then finish. A comment that asks the person something: ask,
+   While a walkthrough is owed it refuses, before recording anything: do `explain.md`, then finish again.
+   It writes the report, closes the run and prints what is left for the person; after a BLOCK, the
+   findings: fix them, run step 4 with `--tokens <n> --ms <n>` added, dispatch the judge it prints, then finish. A comment that asks the person something: ask,
    then `ledger.js decision <runDir> "C<n>: <their choice> | why: <reason>" --by-person "<who>"`.
 
 **Leave the quick path** when a step names a bound (files, lines, a risk path, the lockfile),

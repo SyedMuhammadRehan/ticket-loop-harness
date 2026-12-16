@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.66.0 — 2026-12-15
+
+- A run leaves a walkthrough when the person asks for one at the start (`ledger.js explain`, `--explain full|short|no`; `explain.default` otherwise, a quick run at most short). A subagent writes markers and prose after the judge passes the change; `walkthrough.js fill` pastes the code and `walkthrough.js check` holds every excerpt to the file's own lines inside the change and every changed file to a mention. The report gate, `close` and `quick.js finish` refuse until the `explain` gate holds and nothing it sealed has changed. Its cost per run is not yet measured.
+
 ## 0.65.0 — 2026-12-13
 
 - Stage 6 says an acceptance criterion holds for every input it covers, and a case that would leave one unmet is a criterion, never an out-of-scope line. The judge tests every out-of-scope line and blocks one that leaves an AC unmet, even when it names another ticket. On the bench, the three loop runs that missed a defect had each put it out of scope, as another ticket's or as a product decision, and their judges approved against that contract. (0.64.0, two judges in a row, was measured and not shipped.)

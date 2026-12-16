@@ -8,6 +8,7 @@ const { judgeFindings } = require('./findings.js');
 const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
 const { boundsProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
+const walkthrough = require('./walkthrough.js');
 
 const VERDICTS = ['BLOCK', 'APPROVE_WITH_COMMENTS', 'APPROVE'];
 // The judge's subagent type, as the dispatch hook records it at the head of the label.
@@ -144,6 +145,11 @@ function cmdClose(runDir) {
   const outgrown = boundsProblem(runDir);
   if (outgrown) {
     console.error(`ledger close: refusing to close ${runDir} — ${outgrown}`);
+    process.exit(3);
+  }
+  const owed = walkthrough.closeProblem(runDir);
+  if (owed) {
+    console.error(`ledger close: refusing to close ${runDir} — ${owed}`);
     process.exit(3);
   }
   if (escalatedAfterVerdict(runDir)) {

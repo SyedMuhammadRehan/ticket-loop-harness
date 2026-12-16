@@ -33,6 +33,7 @@ const DEFAULTS = {
     implementer: 'inherit',
     fixer: 'inherit',
     qa: 'inherit',
+    explainer: 'inherit',
   },
   // Changed-line count at or under which the QA judge reads focused; 0 = always sweep.
   qaScope: {
@@ -76,6 +77,10 @@ const DEFAULTS = {
   commits: true,
   // What a run on the quick path may change before it must be escalated; false = no quick path.
   quick: { maxFiles: 6, maxLines: 200 },
+  // The walkthrough a run leaves: the answer the person is offered at the start (full, short or
+  // no), where it is written (null = the run dir; else a gitignored path in the worktree, with
+  // <TICKET> filled in), and the longest excerpt the check accepts.
+  explain: { default: 'full', path: null, maxExcerptLines: 60 },
 };
 
 const VALID_DESIGN_SOURCES = ['none', 'figma', 'openapi'];
@@ -274,6 +279,20 @@ function resolve(start = process.cwd()) {
       warnings.push(`invalid quick.${key} "${cfg.quick[key]}" — must be a whole number of one or more; forcing ${DEFAULTS.quick[key]}`);
       cfg.quick[key] = DEFAULTS.quick[key];
     }
+  }
+  if (!cfg.explain || typeof cfg.explain !== 'object' || Array.isArray(cfg.explain)) cfg.explain = { ...DEFAULTS.explain };
+  if (!['full', 'short', 'no'].includes(cfg.explain.default)) {
+    warnings.push(`invalid explain.default "${cfg.explain.default}" — must be full, short or no; forcing ${DEFAULTS.explain.default}`);
+    cfg.explain.default = DEFAULTS.explain.default;
+  }
+  if (!Number.isInteger(cfg.explain.maxExcerptLines) || cfg.explain.maxExcerptLines < 1) {
+    warnings.push(`invalid explain.maxExcerptLines "${cfg.explain.maxExcerptLines}" — must be a whole number of one or more; forcing ${DEFAULTS.explain.maxExcerptLines}`);
+    cfg.explain.maxExcerptLines = DEFAULTS.explain.maxExcerptLines;
+  }
+  const explainPath = cfg.explain.path;
+  if (explainPath !== null && (typeof explainPath !== 'string' || path.isAbsolute(explainPath) || explainPath.split(/[\\/]/).includes('..'))) {
+    warnings.push(`invalid explain.path ${JSON.stringify(explainPath)} — must be a path inside the worktree, or null for the run dir; forcing null`);
+    cfg.explain.path = null;
   }
   if (typeof cfg.commits !== 'boolean') {
     warnings.push(`invalid commits "${cfg.commits}" — must be true or false; forcing true (the loop commits in its worktree)`);

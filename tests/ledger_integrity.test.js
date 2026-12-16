@@ -239,6 +239,7 @@ test('verify says whether the run passed: an intact record of failure or of noth
       criteria: [],
       requireTestFirst: false,
       wholeSuite: { required: true, test: 'missing', analyze: 'none', passed: false },
+      explain: { required: null, ok: true },
       head: null,
       passed: false,
     });

@@ -95,6 +95,11 @@ function runScript(scriptPath, args = [], opts = {}) {
   return { ...res, stderr: `${res.stderr || ''}\n${note}\n` };
 }
 
+// A fixture owes no walkthrough unless it names one, so a test of another mechanism can close its run.
+function withoutWalkthrough(config) {
+  return config && typeof config === 'object' && !Array.isArray(config) && !('explain' in config) ? { ...config, explain: { default: 'no' } } : config;
+}
+
 // Create a fake repo root (a `.git` dir is all the resolvers look for), optionally
 // with a ticket-loop config.
 function mkFakeRepo(config) {
@@ -104,7 +109,7 @@ function mkFakeRepo(config) {
     fs.mkdirSync(path.join(dir, '.agents'), { recursive: true });
     fs.writeFileSync(
       path.join(dir, '.agents', 'ticket-loop.config.json'),
-      typeof config === 'string' ? config : JSON.stringify(config, null, 2)
+      typeof config === 'string' ? config : JSON.stringify(withoutWalkthrough(config), null, 2)
     );
   }
   return dir;

@@ -56,6 +56,7 @@ function readinessProblems(runDir) {
     else if (c.by === 'asserted') problems.push(`${c.id} passed only by ${c.by}`);
   }
   problems.push(...wholeSuiteProblems(done.wholeSuite));
+  if (done.explain && !done.explain.ok) problems.push(`the ${done.explain.required} walkthrough the person asked for is not current: ${done.explain.problems.join('; ')}`);
   return problems;
 }
 
