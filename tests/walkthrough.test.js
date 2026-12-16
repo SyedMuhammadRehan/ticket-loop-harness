@@ -1,7 +1,7 @@
 'use strict';
 // A run the person asked to explain cannot close until its walkthrough exists, every excerpt in
 // it is the file's own lines inside the run's change, every changed file is named, and nothing
-// it excerpts has moved since the gate. Each test names the mechanism it would catch removed.
+// it excerpts has moved since the gate.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -57,7 +57,7 @@ function ruled(env, { verdict = 'APPROVE' } = {}) {
   return { ...env, file, write, tool, checkDoc };
 }
 
-// Every fixture below starts from a repo whose base already holds src/long.js.
+// The base holds src/long.js, so a changed line in it is a hunk, not a new file.
 function fixture(opts = {}) {
   const env = helpers.setupRepo({ profile: profileOf({ explain: opts.explain || { default: 'full' } }), files: { 'src/long.js': LONG } });
   const res = env.begin([TICKET, '--why', 'round the tax line to two places, one function in one module', ...(opts.beginArgs || [])]);

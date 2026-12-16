@@ -4,9 +4,7 @@
 //   walkthrough.js fill <runDir>    paste the real lines under every "File: <path>:<a>-<b>" marker
 //   walkthrough.js check <runDir>   prove the doc against the worktree: JSON, exit 0 pass, 1 fail, 2 usage
 //
-// The explainer writes markers and prose; the code under a marker is copied by `fill`, so an
-// excerpt is the file's own lines by construction and `check` holds it there. What `check` cannot
-// see is whether the prose is right.
+// Whether the prose is right is not checked.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -66,7 +64,7 @@ const toLines = (text) => {
 };
 const same = (a, b) => a.length === b.length && a.every((line, i) => line.trimEnd() === b[i].trimEnd());
 
-// Every marker with the fenced block under it; `open`/`close` are line indexes, null when absent.
+// `open`/`close` are line indexes, null when absent.
 function parse(lines) {
   const excerpts = [];
   const prose = [];
@@ -240,7 +238,6 @@ function check(runDir) {
   return result({ sha256: chain.sha256File(doc), tree, excerpts: [...hashes].map(([file, sha256]) => ({ file, sha256 })) });
 }
 
-// Where the run stands against the walkthrough it owes, for close, next and verify.
 function state(runDir) {
   const required = requiredMode(runDir);
   if (!required) return { required: null, ok: true };
@@ -267,7 +264,6 @@ function state(runDir) {
   return { required, gated: true, stale, file: sealed.file, ok: !stale && now.passed, problems };
 }
 
-// Why this run cannot report or close yet, or null.
 function closeProblem(runDir) {
   const s = state(runDir);
   if (s.ok) return null;

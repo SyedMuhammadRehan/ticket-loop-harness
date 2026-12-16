@@ -256,9 +256,7 @@ function cmdGate(runDir, stage, evidence) {
   console.log(`ledger: gate "${stage}" recorded${hashed.length ? ` (${hashed.length} evidence file(s) sealed)` : ''}`);
 }
 
-// The person's answer to "do you want a walkthrough of what was built and how it works?", asked
-// once at the start. Recorded once, and not after the freeze, so it cannot be changed to "no"
-// once the work is known.
+// Asked once, before the freeze, so the answer cannot become "no" once the work is known.
 function cmdExplain(runDir, mode, reason) {
   requireChain(runDir);
   requireOpen(runDir, 'explain');

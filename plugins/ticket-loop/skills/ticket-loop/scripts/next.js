@@ -26,7 +26,6 @@ const STAGE_FILES = {
 };
 // The whole procedure for a run sealed as quick, and the first file a ticket with no run reads.
 const QUICK_FILE = path.join(STAGES_DIR, 'quick.md');
-// Read before the report when the run owes a walkthrough.
 const EXPLAIN_FILE = path.join(STAGES_DIR, 'explain.md');
 // Stages a run may pass over, each only with a sealed reason.
 const SKIPPABLE = { survey: 3, design: 4, approach: 5 };
