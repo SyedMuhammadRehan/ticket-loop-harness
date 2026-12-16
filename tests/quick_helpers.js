@@ -28,6 +28,7 @@ function profileOf(over = {}) {
     verify: { test: PASSES, analyze: PASSES },
     hooks: { stopGate: { extensions: ['.js'], mode: 'full', baseRef: 'main' } },
     explain: { default: 'no' },
+    requireTestFirst: false,
     ...over,
   };
 }
@@ -47,7 +48,10 @@ function setupRepo({ profile = profileOf(), files = {} } = {}) {
   }
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\ndeps-*.txt\n');
   fs.writeFileSync(path.join(root, 'src', 'tax.js'), 'module.exports = (n) => n;\n');
-  for (const [rel, text] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), text);
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
   git(root, ['add', '-A']);
   git(root, ['commit', '-qm', 'base']);
   const runDir = path.join(root, '.agents', 'ticket-runs', TICKET);

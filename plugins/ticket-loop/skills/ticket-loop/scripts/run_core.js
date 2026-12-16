@@ -156,6 +156,21 @@ function realOrResolved(p) {
 // done-additions.md. A wrapped bullet is one criterion, as validate_done reads it, since the
 // `| run:` tag often lands on a continuation line.
 const FROZEN_CONTRACT = ['done.approved.md', 'done-additions.md'];
+
+// Files a revision receipt may never cover: the frozen contract, and control-plane state whose
+// own checks in `verify` a reason string would launder. Everything else a gate seals is a
+// document the playbook goes on writing.
+const UNREVISABLE = [
+  /(^|\/)done\.md$/,
+  /\.approved\.md$/,
+  // Writable on purpose (criteria may be ADDED mid-run), but the verdict seals it, so a
+  // revision over it would launder a criterion removed after the judge read it.
+  /(^|\/)done-additions\.md$/,
+  /(^|\/)budget\.json$/,
+  /(^|\/)closed\.json$/,
+  /(^|\/)clearances\.json$/,
+  /(^|\/)ticket-loop\.config\.json$/,
+];
 const CRITERION_HEAD = /^-\s*\[[ xX]\]\s*(C\d+)\b/i;
 
 function frozenCriteria(runDir) {
@@ -435,6 +450,7 @@ module.exports = {
   runWorktree,
   globToRegExp,
   FROZEN_CONTRACT,
+  UNREVISABLE,
   CRITERION_HEAD,
   frozenCriteria,
   frozenCriterion,

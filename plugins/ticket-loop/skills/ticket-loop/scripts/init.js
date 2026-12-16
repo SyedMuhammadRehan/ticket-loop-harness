@@ -29,6 +29,18 @@ function findRoot(start) {
   return null;
 }
 
+// A test excluded in the runner's config passes by not running, so that config needs a person's
+// clearance as a manifest does.
+const RUNNER_CONFIG = /^((jest|vitest|playwright)\.config\.[cm]?[jt]s|\.mocharc(\.[a-z]+)?|pytest\.ini|tox\.ini|conftest\.py|dart_test\.yaml)$/;
+
+function runnerConfigs(root) {
+  try {
+    return fs.readdirSync(root).filter((f) => RUNNER_CONFIG.test(f)).sort();
+  } catch {
+    return [];
+  }
+}
+
 function read(root, rel) {
   try {
     return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -178,7 +190,7 @@ function buildProfile(root) {
     ticketSource: ticket.source,
     designSource: 'none',
     verify: s.verify,
-    riskPaths: s.riskPaths,
+    riskPaths: [...s.riskPaths, ...runnerConfigs(root)],
     worktreePrefix: `../${path.basename(root)}-ticket-`,
     memoryFile: '.agents/ticket-loop-memory.md',
     deps: s.deps,
@@ -194,7 +206,7 @@ function buildProfile(root) {
   review.push('commit the profile and the .gitignore change to your default branch: runs work in a worktree cut from it, and the team shares one profile');
   if (ticket.note) review.push(ticket.note);
   review.push(`baseRef is ${base}; change it if tickets branch from somewhere else`);
-  review.push('riskPaths holds only dependency manifests; add auth, API contracts and migrations for this repo');
+  review.push('riskPaths holds only dependency manifests and test-runner config; add auth, API contracts and migrations for this repo');
   return { profile, review };
 }
 

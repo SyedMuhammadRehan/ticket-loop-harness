@@ -27,7 +27,7 @@ function setup(config = {}) {
   git(root, ['init', '-q']);
   fs.mkdirSync(path.join(root, '.agents'), { recursive: true });
   fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: PASSES, analyze: PASSES }, ...config }));
+  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: PASSES, analyze: PASSES }, ...config }));
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'const a = 1;\n');
   fs.writeFileSync(path.join(root, 'src', 'old.js'), 'module.exports = 0;\n');
@@ -132,7 +132,7 @@ test('commits must be true or false, and anything else falls back to committing 
   const root = mkTmpDir('tl-nocommit-cfg');
   try {
     fs.mkdirSync(path.join(root, '.agents'));
-    fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, verify: { test: PASSES }, commits: 'no' }));
+    fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ explain: { default: 'no' }, requireTestFirst: false, verify: { test: PASSES }, commits: 'no' }));
     const loaded = resolve(root);
     assert.strictEqual(loaded.commits, true);
     assert.ok(loaded._meta.warnings.some((w) => /commits/.test(w)), JSON.stringify(loaded._meta.warnings));

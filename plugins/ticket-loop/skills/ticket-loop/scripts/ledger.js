@@ -51,6 +51,7 @@ const {
   requireOpen,
   readConfig,
   samePath,
+  UNREVISABLE,
 } = require('./run_core.js');
 const { runCriterion } = require('./criterion_runner.js');
 const { cmdInit } = require('./init_run.js');
@@ -59,7 +60,7 @@ const { cmdDecision } = require('./decisions.js');
 const { cmdRed, cmdCheck, cmdCheckAll, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const { cmdKeepContext } = require('./run_context.js');
-const { boundsProblem, cmdQuick, cmdEscalate } = require('./quick_bounds.js');
+const { boundsProblem, riskProblem, cmdQuick, cmdEscalate } = require('./quick_bounds.js');
 const {
   PASSING_VERDICTS,
   STAGE_PROOF,
@@ -92,20 +93,6 @@ const STAGES = ['intake', 'survey', 'design', 'approach', 'validate', 'freeze', 
 const DISPATCH_OUTCOMES = ['ok', 'died'];
 const MIN_REVISION_REASON = 8;
 
-// Files a revision receipt may never cover: the frozen contract, and control-plane state whose
-// own checks in `verify` a reason string would launder. Everything else a gate seals is a
-// document the playbook goes on writing.
-const UNREVISABLE = [
-  /(^|\/)done\.md$/,
-  /\.approved\.md$/,
-  // Writable on purpose (criteria may be ADDED mid-run), but the verdict seals it, so a
-  // revision over it would launder a criterion removed after the judge read it.
-  /(^|\/)done-additions\.md$/,
-  /(^|\/)budget\.json$/,
-  /(^|\/)closed\.json$/,
-  /(^|\/)clearances\.json$/,
-  /(^|\/)ticket-loop\.config\.json$/,
-];
 
 function sealJudgePrompt(runDir, text) {
   const sha256 = crypto.createHash('sha256').update(text).digest('hex');
@@ -226,7 +213,7 @@ function cmdGate(runDir, stage, evidence) {
     const whole = regressionFor(runDir);
     const unrun = whole.required ? ['test', 'analyze'].filter((part) => ['missing', 'stale'].includes(whole[part])) : [];
     if (unrun.length) refuse(regression.explain(unrun[0], whole[unrun[0]]));
-    const outgrown = boundsProblem(runDir);
+    const outgrown = boundsProblem(runDir) || riskProblem(runDir);
     if (outgrown) refuse(outgrown);
   }
   if (stage === 'verify' && !chain.ofKind(runDir, 'decision').length) {

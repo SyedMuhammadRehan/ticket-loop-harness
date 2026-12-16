@@ -7,7 +7,7 @@ const { closedPath, sealedFile, requireChain, requireOpen, samePath, caps, runWo
 const { judgeFindings } = require('./findings.js');
 const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
-const { boundsProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
+const { boundsProblem, riskProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
 const walkthrough = require('./walkthrough.js');
 
 const VERDICTS = ['BLOCK', 'APPROVE_WITH_COMMENTS', 'APPROVE'];
@@ -142,7 +142,7 @@ function cmdClose(runDir) {
     );
     process.exit(3);
   }
-  const outgrown = boundsProblem(runDir);
+  const outgrown = boundsProblem(runDir) || riskProblem(runDir);
   if (outgrown) {
     console.error(`ledger close: refusing to close ${runDir} — ${outgrown}`);
     process.exit(3);

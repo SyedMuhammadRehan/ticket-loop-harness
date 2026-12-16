@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
 const regression = require('./regression.js');
-const { shippedTree, budgetPath, closedPath, sealedFile, caps, readConfig, samePath, clearancesPath, closedRunControlPlane, frozenCriteria } = require('./run_core.js');
+const { shippedTree, budgetPath, closedPath, sealedFile, caps, readConfig, samePath, clearancesPath, closedRunControlPlane, frozenCriteria, repoRootOf, UNREVISABLE } = require('./run_core.js');
+const { isTestFile, namedIn, changedBetween } = require('./test_files.js');
 const { modelProblems, openDispatches, describeOpen } = require('./dispatches.js');
 const { counters } = require('./budget.js');
 const { decisionProblems } = require('./decisions.js');
@@ -47,14 +48,32 @@ function judgePromptPath(runDir, sha256) {
   return path.join(chain.resolveChainDir(runDir).dir, 'judge-prompts', `${sha256}.md`);
 }
 
-// Proven when a red run for the criterion precedes its latest PASS by command and the worktree
-// changed in between.
-function testFirstOf(criterion, lastCheck, reds) {
+// Proven when a red run for the criterion precedes its latest PASS by command, code other than
+// tests changed in between, and the tests that red run failed did not: the tests the change
+// brought in before it and the files the criterion's command names. Editing the failing test
+// until it passes changes the tree as much as fixing the code does.
+function redToPass(runDir, criterion, redTree, passTree) {
+  const repo = repoRootOf(runDir);
+  const between = changedBetween(repo, redTree, passTree);
+  if (!between) return 'missing';
+  const base = caps(runDir).baseSha;
+  const named = namedIn(criterion.run);
+  const before = base ? changedBetween(repo, base, redTree) : [];
+  if (!before) return 'missing';
+  const sealed = new Set([...before.filter((f) => isTestFile(f, named)), ...named]);
+  if (between.some((f) => sealed.has(f))) return 'test-changed';
+  return between.some((f) => !isTestFile(f, named)) ? 'proven' : 'no-code-change';
+}
+
+function testFirstOf(criterion, lastCheck, reds, runDir) {
   if (!RED_KINDS.includes(criterion.kind)) return null;
   const passed = lastCheck && lastCheck.payload.result === 'PASS' && lastCheck.payload.tree;
   if (!passed) return 'missing';
-  const proof = reds.some((r) => r.payload.id === criterion.id && r.seq < lastCheck.seq && r.payload.tree && r.payload.tree !== lastCheck.payload.tree);
-  return proof ? 'proven' : 'missing';
+  const candidates = reds.filter((r) => r.payload.id === criterion.id && r.seq < lastCheck.seq && r.payload.tree && r.payload.tree !== lastCheck.payload.tree);
+  if (!candidates.length) return 'missing';
+  // Records sealed before snapshots were kept hold no git tree to compare, and are judged as they were.
+  const found = candidates.map((r) => (r.payload.snapshot && lastCheck.payload.snapshot ? redToPass(runDir, criterion, r.payload.snapshot, lastCheck.payload.snapshot) : 'proven'));
+  return ['proven', 'test-changed', 'no-code-change'].find((s) => found.includes(s)) || 'missing';
 }
 
 // What `completeness` and the verify gate read: whether this run is held to the whole-suite
@@ -206,7 +225,14 @@ function integrityReport(runDir) {
 
     // Every sealed evidence file must still hash to what its receipt recorded, unless a later
     // `revise` or `addition` receipt names exactly the content now on disk.
-    const reviseRecords = v.records.filter((r) => r.kind === 'revise' || r.kind === 'addition' || r.kind === 'decision');
+    // Each kind may account only for the file its command writes, read here as well as where the
+    // record is written, so a record appended by other means cannot launder a frozen file.
+    const accounts = {
+      revise: (file) => !UNREVISABLE.some((re) => re.test(file)),
+      addition: (file) => /(^|\/)done-additions\.md$/.test(file),
+      decision: (file) => /(^|\/)decisions\.md$/.test(file),
+    };
+    const reviseRecords = v.records.filter((r) => accounts[r.kind] && accounts[r.kind](String(r.payload.file || '').replace(/\\/g, '/')));
     const counted = new Set();
     for (const r of v.records) {
       for (const e of (r.payload && (r.payload.evidence || r.payload.inputs)) || []) {
@@ -280,7 +306,7 @@ function completeness(runDir) {
   const head = shippedTree(runDir);
   const criteria = frozenCriteria(runDir).map((c) => {
     const last = checks.filter((r) => r.payload.id === c.id).pop();
-    const testFirst = testFirstOf(c, last, reds);
+    const testFirst = testFirstOf(c, last, reds, runDir);
     // Only a pass by command saw files; one recorded before content was sealed has nothing to compare.
     const bound = head && last && last.payload.result === 'PASS' && last.payload.by === 'command' && last.payload.content;
     return {
@@ -291,7 +317,9 @@ function completeness(runDir) {
       ...(bound ? { atHead: last.payload.content === head.tree } : {}),
     };
   });
-  const requireTestFirst = readConfig(runDir).requireTestFirst === true;
+  const asked = readConfig(runDir).requireTestFirst;
+  const init = chain.first(runDir, 'init');
+  const requireTestFirst = asked === true || (asked !== false && !!(init && init.payload.testFirstByDefault));
   const wholeSuite = regressionFor(runDir, head);
   const explain = walkthrough.state(runDir);
   const passed =
@@ -300,7 +328,8 @@ function completeness(runDir) {
     explain.ok &&
     criteria.length > 0 &&
     criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false) &&
-    (!requireTestFirst || criteria.every((c) => c.testFirst !== 'missing'));
+    criteria.every((c) => c.testFirst !== 'test-changed') &&
+    (!requireTestFirst || criteria.every((c) => !c.testFirst || c.testFirst === 'proven'));
   return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };
 }
 

@@ -61,6 +61,22 @@ function armingRuns(root, runs, sessionId, staleHours) {
 
 // The refused command on one line, so a papercut can quote what was actually run.
 const REPORTED_COMMAND_CHARS = 300;
+// Where a write to `abs` lands: the nearest existing folder resolved through junctions and
+// symlinks, with the rest of the path appended. A junction names one folder and writes another.
+function landsAt(abs, realpath) {
+  const rest = [];
+  for (let dir = abs; ; ) {
+    try {
+      return path.join(realpath(dir), ...rest);
+    } catch {
+      const parent = path.dirname(dir);
+      if (parent === dir) return abs;
+      rest.unshift(path.basename(dir));
+      dir = parent;
+    }
+  }
+}
+
 function quoteForReport(command) {
   const flat = String(command).replace(/\s+/g, ' ').trim();
   return flat.length > REPORTED_COMMAND_CHARS ? `${flat.slice(0, REPORTED_COMMAND_CHARS)}…` : flat;
@@ -136,12 +152,16 @@ function main() {
     if (verdict) deny(`${target} is a ${verdict.reason}.`, arming());
 
     if (runActive) {
-      const risk = policy.riskVerdict(target, {
-        runActive,
-        riskPaths: config.riskPaths || [],
-        cleared: policy.clearedAt(path.resolve(input.cwd || process.cwd(), target), { clearances: cleared, realpath }),
-      });
-      if (risk) deny(`${target} is a ${risk.reason}.`, arming());
+      const cwd = input.cwd || process.cwd();
+      const landing = landsAt(path.resolve(cwd, target), realpath);
+      for (const spelled of new Set([target, landing])) {
+        const risk = policy.riskVerdict(spelled, {
+          runActive,
+          riskPaths: config.riskPaths || [],
+          cleared: policy.clearedAt(path.resolve(cwd, spelled), { clearances: cleared, realpath }),
+        });
+        if (risk) deny(`${target} is a ${risk.reason}.`, arming());
+      }
     }
   }
 

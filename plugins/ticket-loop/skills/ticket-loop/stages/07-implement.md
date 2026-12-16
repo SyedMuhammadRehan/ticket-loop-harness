@@ -8,7 +8,7 @@ One slice per AC, or per criterion when finer, in `approach.md`'s `## Slice orde
 Stage 9 lists every changed file outside all declared scopes; needing one is allowed and
 recorded, not hidden.
 
-**Red run** (a `(test)` criterion, its test written, nothing implemented): `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id> --cwd <wt>`.
+**Red run** (a `(test)` criterion, its test written, nothing implemented): `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id> --cwd <wt>`. After it, change the code, not that test: a test edited after its red run proves nothing (`test-changed`), so fix a broken test before the red run, or revert, run red again, and re-apply. A test removed is `tests-removed`.
 **Inline or dispatch.** Do a slice yourself, with the same TDD discipline and red run, the implementer
 prompt's ladder, and the same ledger entry, when it is test-only or a one-file change expected
 under `dispatchPolicy.minSliceLines` (default 50). Inline work follows the implementer prompt's

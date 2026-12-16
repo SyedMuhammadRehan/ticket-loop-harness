@@ -118,6 +118,7 @@ const EXPLAIN = {
   red: 'fails at the tip, and no baseline was sealed to say whether it failed before',
   'new-issues': 'reports findings the base did not have',
   unmeasured: 'printed more than can be compared, so new findings cannot be told from old ones',
+  'tests-removed': 'passes, with fewer tests than the base declared in the files this change touched: a removed test passes by not running',
 };
 
 function explain(part, status) {
