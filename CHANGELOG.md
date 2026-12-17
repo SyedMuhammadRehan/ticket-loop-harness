@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.68.0 — 2026-12-17
+
+- A runtime criterion a command decides names the files it leaves as proof (`| evidence: <glob>`). `ledger.js check` runs it afresh, clears the glob first, refuses a pass unless the run left a non-empty file there, and seals copies in `<runDir>/evidence/`; a pass without sealed evidence does not count. Phase 1 of the runtime verifier (docs/superpowers/specs/2026-12-16-runtime-verifier-design.md).
+
 ## 0.67.0 — 2026-12-16
 
 - Closes the holes a source-level red team reproduced. A test edited after its red run, or a pass where only tests changed, no longer proves test-first and fails the run (`test-changed`, `no-code-change`); test-first is required by default for new runs. `gate verify` and `close` hold the change itself to `riskPaths`, so `git apply`, archives, stashes and junctions no longer write past the fence, and Edit/Write are judged where the write lands. `ledger.js suite` fails a tip with fewer tests than the base (`tests-removed`), and `init.js` fences the test runner's config. Agent CLIs such as `claude` and `codex` are refused mid-run. `consent` is refused after the freeze, and `verify` no longer accepts a revision of the frozen contract however it was written. Seven doc lines that claimed more than the code does are corrected, and a restored old chain is listed as a residual risk.

@@ -27,7 +27,7 @@ function whyIncomplete(done, verdict) {
   if (unproven.length) {
     return unproven.map((c) => (c.testFirst === 'test-changed' ? `${c.id}'s test changed after its red run` : `${c.id} passed with only tests changed after its red run`)).join('; ');
   }
-  const failing = (done.criteria || []).filter((c) => c.result !== 'PASS' || c.atHead === false).map((c) => c.id);
+  const failing = (done.criteria || []).filter((c) => c.result !== 'PASS' || c.atHead === false || c.evidence === 0).map((c) => c.id);
   if (failing.length) return `not passed at the tip: ${failing.join(', ')}`;
   const suite = SUITE_PARTS.filter((part) => !['clean', 'none'].includes((done.wholeSuite || {})[part]));
   if ((done.wholeSuite || {}).required && suite.length) return `whole suite ${suite.map((p) => `${p} ${done.wholeSuite[p]}`).join(', ')}`;
@@ -44,6 +44,7 @@ function knownGaps({ done, criteria, skips }) {
     if (c.result === 'SKIPPED') gaps.push(`${named} SKIPPED${c.by ? ` by ${c.by}` : ''}: ${fact.note || 'no reason recorded'}`);
     else if (c.result !== 'PASS') gaps.push(`${named} ${c.result}`);
     else if (c.atHead === false) gaps.push(`${named} passed on files the tip has moved past`);
+    else if (c.evidence === 0) gaps.push(`${named} passed with none of the evidence its contract names sealed`);
   }
   const whole = done.wholeSuite || {};
   if (whole.required === false) gaps.push('whole suite: the profile does not hold the run to it');

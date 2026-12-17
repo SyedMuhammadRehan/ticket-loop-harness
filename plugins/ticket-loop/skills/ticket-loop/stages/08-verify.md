@@ -34,7 +34,9 @@ and runs nothing a second time. On a large suite that halves the time and the me
    by hand as well; this is that run. Goldens or snapshots excluded from `{verify.test}` are
    SKIPPED (local-only convention) and go under "not verified", never inside COMPLETE.
 3. Token criteria (when `designSource != none`): run their named test files.
-4. Runtime criteria (SKIPPED when LOGIC-ONLY or Playwright is down): launch the app per the
+4. A runtime criterion with a command (`| evidence: <glob>`) is checked `--by command` like any other: the
+   ledger clears what the glob matches, runs it, and refuses a pass unless the run left that evidence.
+   Runtime criteria with `playwright:` (SKIPPED when LOGIC-ONLY or Playwright is down): launch the app per the
    repo's run conventions, in a desktop browser context (set the viewport, and check the user
    agent is not a mobile one: some apps render a touch layout that ignores clicks); per
    criterion navigate to the route, require a clean

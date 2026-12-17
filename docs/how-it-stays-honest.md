@@ -500,6 +500,13 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   config it finds (`jest.config.*`, `vitest.config.*`, `.mocharc*`, `pytest.ini`, `tox.ini`,
   `conftest.py`, `dart_test.yaml`) under `riskPaths`, since a test excluded there passes by not
   running.
+- **A runtime criterion a command decides passes on the evidence it leaves** — such a criterion names
+  its files (`| evidence: <glob>`), and `validate_done.js` refuses one without. `ledger.js check`
+  runs it afresh, never from the whole-suite record, deletes what the glob matches first, and
+  refuses a pass unless the run left a non-empty file there; on a pass it copies the files into
+  `<runDir>/evidence/<id>/` and seals their hashes with the check, so `verify` reports one changed
+  later and a worktree removed after the merge still leaves them. A recorded pass without sealed
+  evidence does not count towards `passed`.
 - **No second agent session during a run** — the write guard refuses `claude`, `codex`, `aider`,
   `gemini` and similar agent CLIs, and their npm packages, while a run is active: such a session
   runs outside the run's hooks, dispatch count and token ceiling.
@@ -581,6 +588,9 @@ breaches, and that is judgement.
   find; one removed outright is `tests-removed`.
 - **A test removed on purpose fails the run.** When a ticket really does retire a test, the run
   ends `tests-removed`; commit the removal outside the run, or say why in the report.
+- **What runtime evidence shows.** A sealed screenshot proves the criterion's command wrote it on
+  that run, not that it shows what the criterion asks: the judge reads it. A `playwright:` runtime
+  criterion is still driven and recorded `--by observed` by the orchestrator, on its own word.
 - **A nested agent is recognised by its command's name.** A renamed binary, or one started by a
   script the guard does not read, is not.
 - **Runner config in an older profile.** `init.js` adds it to `riskPaths` for a new profile; a
