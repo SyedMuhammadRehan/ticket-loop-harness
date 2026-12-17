@@ -37,7 +37,9 @@ Then open a new session in your repo:
 | **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge told not to edit files; it has Bash, so that is its instructions, not a fence. It is a judgement, and it can be wrong. |
 | **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), whether the walkthrough's prose is right, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
 
-**Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)):
+**Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)). The bench
+tickets are the ones the harness was tuned on, with one to three runs per cell: read them as a
+development set, not as a measured rate against plain Claude Code on new work.
 
 - **Small tickets, against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
   sample per cell): no difference in the result, on Opus or Haiku, at 6 to 20 times the cost. The
@@ -63,6 +65,14 @@ Then open a new session in your repo:
   passed 3 of 3 and closed every run, against plain's 1 of 3; on the refunds ticket the loop
   passed 2 of 3, against plain's 0 of 3. The loop's misses came from contracts that put the
   defect out of scope, which 0.65.0 now pushes back on.
+- **A real ticket, unattended, on 0.70.0** (Kameti T7, a CSV export with Urdu names, quoting and
+  formula-injection cases): closed COMPLETE in 21 minutes for $7.22, every criterion passed by command
+  and the record intact. It also logged two false refusals by the write guard (fixed in 0.70.1),
+  stalled on a test fixed after its red run (`red --at-base` since 0.71.0), and stopped to ask about
+  a conflict between two of the ticket's own criteria.
+- **Bookkeeping cut** (0.69.0 and 0.70.0, measured on the saved transcripts of 24 full runs):
+  batching per-criterion calls and handing the judge its brief as a file come to about $0.53 less
+  per full run, before the smaller context every later call then carries.
 - **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
   that could start twice and a deleted test that held a feature's only coverage.
 - **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the

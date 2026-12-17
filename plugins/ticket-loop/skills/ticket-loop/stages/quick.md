@@ -38,7 +38,7 @@ failing command's output: fix that and run the same step again; it skips what is
    `node <SKILL_DIR>/scripts/quick.js contract <runDir> --files "<glob>[,<glob>]"`
 3. **Build**, inline, in the worktree. Write the failing test first, named for the behaviour;
    `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id>[,<C-id>...] --cwd <wt>` must see each fail; then
-   make the change, leaving that test as it was (an edit to it is `test-changed`). Do not commit: `check` does. An edit the hook denies under a `riskPaths`
+   make the change, leaving that test as it was (an edit to it is `test-changed`; `red ... --at-base` re-proves it on the base code). Do not commit: `check` does. An edit the hook denies under a `riskPaths`
    glob is GATE C: stop and ask the person; never record a clearance to get past it.
 4. **Check.** One `--decision` per choice the contract left open, or `--decision none`:
    `node <SKILL_DIR>/scripts/quick.js check <runDir> --decision "C<n>: <what was chosen> | why: <reason>"`

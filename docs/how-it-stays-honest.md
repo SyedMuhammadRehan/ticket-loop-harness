@@ -489,7 +489,11 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   command names, may change, and some file that is not a test must. Otherwise the criterion is
   `test-changed` or `no-code-change`, and the run does not pass, whether or not test-first is
   required. A run started from 0.67.0 requires test-first unless the profile says
-  `requireTestFirst: false`.
+  `requireTestFirst: false`. `red --at-base` runs the criterion on the base commit in a scratch
+  worktree, with the change's test files copied in and the run's dependency folder linked, so a
+  red run can be sealed after the code is written, or again after a test is fixed; the scratch
+  copy is removed and the link is undone before it is, so the run's own folder is never deleted
+  through it.
 - **The change itself is held to `riskPaths`** — `gate verify` and `close` refuse a change with a file
   under a `riskPaths` glob no recorded clearance names, whatever wrote it: `git apply`, an archive,
   a stash, a junction. Edit and Write are judged at the folder the write lands in, through
@@ -514,6 +518,10 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   refuses the dispatch when it is missing or no longer hashes to its name, and runs every check and
   seals the hash over the line and the brief together, so the verdict binds to the text the judge
   read.
+- **No delete of the whole folder during a run** — a recursive delete of `.`, `..` or `*` in
+  PowerShell (`Remove-Item`, `ri`, `rm`), cmd (`rd /s`, `del`) or bash (`rm -rf`) is refused while a
+  run is active, since it takes the run directory and the receipt chain with it without naming
+  either.
 - **No second agent session during a run** — the write guard refuses `claude`, `codex`, `aider`,
   `gemini` and similar agent CLIs, and their npm packages, while a run is active: such a session
   runs outside the run's hooks, dispatch count and token ceiling.

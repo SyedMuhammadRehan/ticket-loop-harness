@@ -10,6 +10,7 @@ const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_r
 const { RED_KINDS } = require('./integrity.js');
 const { isTestFile, changedBetween, declarationsIn } = require('./test_files.js');
 const evidence = require('./evidence.js');
+const { withBaseCopy } = require('./base_copy.js');
 
 const CHECK_RESULTS = ['PASS', 'FAIL', 'SKIPPED'];
 
@@ -130,7 +131,8 @@ function cmdRed(runDir, id, opts = {}) {
     timeoutMs = Number(opts.timeoutMs);
   }
   requireTrusted(runDir, 'red');
-  const ran = runCriterion(criterion.run, opts.cwd, timeoutMs);
+  const seen = opts.atBase ? redAtBase(runDir, criterion, opts.cwd, timeoutMs, refuse) : { ran: runCriterion(criterion.run, opts.cwd, timeoutMs), tree: treeOf(opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) };
+  const { ran } = seen;
   if (ran.timedOut || ran.exitCode === null) refuse(`"${ran.command}" did not finish with an exit code, so it showed no failure`);
   if (ran.exitCode === 0) {
     refuse(
@@ -138,8 +140,22 @@ function cmdRed(runDir, id, opts = {}) {
         `(rung 1: say so in the slice return) or the test does not exercise the change.`
     );
   }
-  const rec = chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: treeOf(opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
-  console.log(`ledger: red run for ${criterion.id} sealed (seq ${rec.seq}): "${ran.command}" exited ${ran.exitCode} — now implement`);
+  const rec = chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: seen.tree, snapshot: seen.snapshot, ...(opts.atBase ? { atBase: true, tests: seen.tests } : {}) });
+  console.log(`ledger: red run for ${criterion.id} sealed (seq ${rec.seq}): "${ran.command}" exited ${ran.exitCode}${opts.atBase ? ' on the base code' : ' — now implement'}`);
+}
+
+function redAtBase(runDir, criterion, wt, timeoutMs, refuse) {
+  const baseSha = caps(runDir).baseSha;
+  if (!baseSha) refuse('the run has no base commit to run the test against');
+  const depsDir = (readConfig(runDir).deps || {}).dir || null;
+  const seen = withBaseCopy({ repo: repoRootOf(runDir), wt, baseSha, command: criterion.run, depsDir }, (dir, tests) => ({
+    ran: runCriterion(criterion.run, dir, timeoutMs),
+    tree: treeOf(dir),
+    snapshot: contentOf(dir, { untracked: true }),
+    tests,
+  }));
+  if (seen.error) refuse(seen.error);
+  return seen;
 }
 
 function cmdCheck(runDir, id, result, method, note, opts = {}) {

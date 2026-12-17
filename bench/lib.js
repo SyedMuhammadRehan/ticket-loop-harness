@@ -84,10 +84,11 @@ function forSuite(name = 'depot') {
 
   // The repo the agent under test works in: the app, its tickets and a profile. The oracle, the
   // solutions and the expected behaviour stay behind in this directory.
-  function makeRepo(dest) {
+  // A headless run gets only its own ticket: a sibling ticket is a scope an agent can hand a defect to.
+  function makeRepo(dest, { only } = {}) {
     if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) throw new Error(`${dest} already exists and is not empty`);
     fs.cpSync(APP, dest, { recursive: true });
-    fs.cpSync(TICKETS, path.join(dest, 'tickets'), { recursive: true });
+    fs.cpSync(TICKETS, path.join(dest, 'tickets'), { recursive: true, filter: (src) => !only || fs.statSync(src).isDirectory() || path.basename(src) === `${only}.md` });
     fs.mkdirSync(path.join(dest, '.agents'), { recursive: true });
     const profile = { ...suite.profile, worktreePrefix: worktreePrefixFor(dest) };
     fs.writeFileSync(path.join(dest, '.agents', 'ticket-loop.config.json'), JSON.stringify(profile, null, 2) + '\n');

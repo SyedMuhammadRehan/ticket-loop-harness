@@ -174,7 +174,7 @@ async function main() {
   fs.mkdirSync(runRoot, { recursive: true });
   const repo = path.join(runRoot, suiteName);
   const head = given ? commitGivenWork(bench, path.resolve(given), repo, ticket) : null;
-  if (!given) bench.makeRepo(repo);
+  if (!given) bench.makeRepo(repo, { only: ticket });
   if (WITH_PLUGIN.includes(arm)) {
     const approved = require('child_process').spawnSync(process.execPath, [TRUST, '--approve', repo], { encoding: 'utf8' });
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
