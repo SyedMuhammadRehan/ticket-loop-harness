@@ -56,7 +56,7 @@ const {
 const { runCriterion } = require('./criterion_runner.js');
 const { cmdInit } = require('./init_run.js');
 const { VERDICTS, cmdVerdict, cmdClose, cmdArchive } = require('./verdict_close.js');
-const { cmdDecision } = require('./decisions.js');
+const { cmdDecision, parseDecision } = require('./decisions.js');
 const { cmdRed, cmdCheck, cmdCheckAll, cmdBaseline, cmdSuite, cmdPatch } = require('./checks.js');
 const { cmdKeygen, cmdExport } = require('./export_run.js');
 const { cmdKeepContext } = require('./run_context.js');
@@ -593,6 +593,23 @@ function cmdStatus(runDir) {
   process.stdout.write(JSON.stringify(counters(runDir), null, 2) + '\n');
 }
 
+// Several criteria in one call, `C1,C3` or `C1 C3`: one model turn instead of one per criterion.
+// Each is recorded exactly as a call of its own would record it, in order, stopping at the first refused.
+function idsOf(rest) {
+  const ids = rest.flatMap((r) => String(r).split(',')).map((s) => s.trim()).filter(Boolean);
+  return ids.length ? ids : [undefined];
+}
+
+// Every line is checked before any is written, so a bad one leaves none of them half-recorded.
+function decide(runDir, lines, byPerson) {
+  const bad = lines.find((l) => !parseDecision(l));
+  if (bad !== undefined && lines.length > 1) {
+    console.error(`ledger decision: "${bad}" is not one decision on one line ("C<n>|AC#<n>: <choice> | why: <reason>", or "none"); nothing was recorded`);
+    process.exit(1);
+  }
+  for (const line of lines) cmdDecision(runDir, line, byPerson);
+}
+
 // Collect repeated "--flag value" pairs and strip them from the positional args.
 function takeFlag(argv, flag) {
   const values = [];
@@ -653,6 +670,7 @@ function main() {
   const outFile = takeFlag(argv, '--out')[0];
   const sliceFiles = takeFlag(argv, '--files');
   const repoRoot = takeFlag(argv, '--repo')[0];
+  const decisionLines = takeFlag(argv, '--decision');
   const asJson = argv.includes('--json');
   if (asJson) argv.splice(argv.indexOf('--json'), 1);
   const [cmd, runDir, ...rest] = argv;
@@ -682,7 +700,7 @@ function main() {
         '       ledger.js next <runDir> [--json]  (the stage the run is at and the stage file to read)\n' +
         '       ledger.js gate <runDir> <stage> [--evidence <file>]... | require <runDir> <stage>\n' +
         '       ledger.js skip <runDir> <survey|design|approach> "<why it does not apply>"\n' +
-        '       ledger.js red <runDir> <id> --cwd <worktree>  (before implementing: the test must fail)\n' +
+        '       ledger.js red <runDir> <id>[,<id>...] --cwd <worktree>  (before implementing: the test must fail)\n' +
         '       ledger.js check <runDir> <id> <PASS|FAIL|SKIPPED> --by <command|observed|human|asserted> [note]\n' +
         '                 --by command also takes --cwd <dir> [--timeout-ms <n>]: the ledger runs the frozen run: command\n' +
         '       ledger.js baseline <runDir> --cwd <worktree>  (before any change: the whole suite and analyzer on the base)\n' +
@@ -702,9 +720,10 @@ function main() {
         '       ledger.js revise <runDir> <file> --reason "<why>"\n' +
         '       ledger.js outcome <runDir> <dispatchSeq> <ok|died> [note] [--tokens <n>] [--ms <n>]\n' +
         '       ledger.js returned <runDir> [--agent <id>] [--type <agentType>] [--message-chars <n>] [--session <id>]\n' +
-        '       ledger.js slice <runDir> <id> --files <glob>[,<glob>]...\n' +
+        '       ledger.js slice <runDir> <id>[,<id>...] --files <glob>[,<glob>]...\n' +
         '       ledger.js addition <runDir> "- [ ] C<n> (kind): <criterion> | run: <command>"\n' +
-        '       ledger.js decision <runDir> "C<n>|AC#<n>: <what was chosen> | why: <reason>" [--by-person "<who answered>"] | decision <runDir> none'
+        '       ledger.js decision <runDir> "C<n>|AC#<n>: <what was chosen> | why: <reason>" [--by-person "<who answered>"] | decision <runDir> none\n' +
+        '       ledger.js decision <runDir> --decision "<line>" --decision "<line>"...  (several in one call)'
     );
     process.exit(1);
   }
@@ -727,7 +746,8 @@ function main() {
     case 'next':
       return cmdNext(runDir, asJson, argv.includes('--full'));
     case 'red':
-      return cmdRed(runDir, rest[0], { cwd: checkCwd, timeoutMs });
+      for (const id of idsOf(rest)) cmdRed(runDir, id, { cwd: checkCwd, timeoutMs });
+      return;
     case 'baseline':
       return cmdBaseline(runDir, { cwd: checkCwd, timeoutMs });
     case 'suite':
@@ -764,9 +784,10 @@ function main() {
     case 'returned':
       return cmdReturned(runDir, { agentId, agentType, messageChars, session });
     case 'slice':
-      return cmdSlice(runDir, rest[0], sliceFiles);
+      for (const id of idsOf(rest)) cmdSlice(runDir, id, sliceFiles);
+      return;
     case 'decision':
-      return cmdDecision(runDir, rest.join(' '), byPerson);
+      return decide(runDir, decisionLines.length ? decisionLines : [rest.join(' ')], byPerson);
     case 'addition':
       return cmdAddition(runDir, rest.join(' '));
     case 'verify':

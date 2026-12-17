@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.69.0 — 2026-12-17
+
+- `ledger.js red` and `ledger.js slice` take several criteria in one call (`C1,C3`), and `ledger.js decision` several `--decision` lines; Stage 7 says to batch them. These three were the largest bookkeeping items in 24 saved full runs (about 140 turns each); collapsing only the back-to-back ones would have removed 200 turns, about $0.30 a run, before counting the smaller context every later call then carries.
+
 ## 0.68.0 — 2026-12-17
 
 - A runtime criterion a command decides names the files it leaves as proof (`| evidence: <glob>`). `ledger.js check` runs it afresh, clears the glob first, refuses a pass unless the run left a non-empty file there, and seals copies in `<runDir>/evidence/`; a pass without sealed evidence does not count. Phase 1 of the runtime verifier (docs/superpowers/specs/2026-12-16-runtime-verifier-design.md).
