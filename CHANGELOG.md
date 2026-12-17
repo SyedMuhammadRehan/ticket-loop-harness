@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.70.1 — 2026-12-17
+
+- Two false refusals from the first real run on 0.70.0 (Kameti T7): the write guard reads a Bash command's escaped quotes inside double quotes as Bash does (only for the Bash tool; PowerShell keeps the stricter reading), and holds `memory.js` to the file it writes rather than to the lesson's text.
+
 ## 0.70.0 — 2026-12-17
 
 - The judge's brief is written to `<runDir>/judge/<hash>.md` by `ledger.js brief` (full path) and `quick.js check`, and the main session dispatches one line naming it instead of re-typing it. The dispatch hook seals the brief, not the line, and refuses one missing or changed since it was written. On 24 saved full runs the typed briefs and the qascope and template turns it replaces came to about $0.23 a run, $0.08 on the quick path, before the context each typed brief added to every later call.
