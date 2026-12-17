@@ -82,6 +82,7 @@ const { dispatchCount, counters, tokenStats, mirrorBudget, cmdCost } = require('
 const { cmdQaScope } = require('./qa_scope.js');
 const { sameAgentType, dispatchPairs, openDispatches } = require('./dispatches.js');
 const walkthrough = require('./walkthrough.js');
+const { cmdBrief } = require('./judge_prompt.js');
 
 // Bumped when the contract between the hooks and this script changes (chain-backed counters,
 // --source de-duplication, the closed.json end-of-run marker). dispatch_guard refuses to trust
@@ -697,6 +698,7 @@ function main() {
     console.error(
       'usage: ledger.js init <runDir> [baseSha] [--restart] | dispatch <runDir> [label] | replan <runDir> [reason]\n' +
         '       ledger.js qascope <runDir> | qascope --base <ref> [--worktree <path>]\n' +
+        '       ledger.js brief <runDir> [--worktree <path>]  (writes the judge\'s brief and prints the dispatch)\n' +
         '       ledger.js next <runDir> [--json]  (the stage the run is at and the stage file to read)\n' +
         '       ledger.js gate <runDir> <stage> [--evidence <file>]... | require <runDir> <stage>\n' +
         '       ledger.js skip <runDir> <survey|design|approach> "<why it does not apply>"\n' +
@@ -767,6 +769,8 @@ function main() {
       return cmdCost(runDir, worktree);
     case 'qascope':
       return cmdQaScope(runDir, worktree, baseRef);
+    case 'brief':
+      return cmdBrief(runDir, worktree);
     case 'clear':
       return cmdClear(runDir, rest[0], rest.slice(1).join(' '), approvalSeq);
     case 'approval':

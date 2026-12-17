@@ -507,6 +507,13 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   `<runDir>/evidence/<id>/` and seals their hashes with the check, so `verify` reports one changed
   later and a worktree removed after the merge still leaves them. A recorded pass without sealed
   evidence does not count towards `passed`.
+- **The judge's brief is the text sealed, not a retyped copy** — `ledger.js brief` (and `quick.js
+  check`) fills `prompts/qa_agent.md` from the run's records and writes it to
+  `<runDir>/judge/<hash>.md`, named by the start of its own sha256. The main session dispatches a
+  line naming that file instead of re-typing the brief. The dispatch hook reads the named brief,
+  refuses the dispatch when it is missing or no longer hashes to its name, and runs every check and
+  seals the hash over the line and the brief together, so the verdict binds to the text the judge
+  read.
 - **No second agent session during a run** — the write guard refuses `claude`, `codex`, `aider`,
   `gemini` and similar agent CLIs, and their npm packages, while a run is active: such a session
   runs outside the run's hooks, dispatch count and token ceiling.
@@ -591,6 +598,9 @@ breaches, and that is judgement.
 - **What runtime evidence shows.** A sealed screenshot proves the criterion's command wrote it on
   that run, not that it shows what the criterion asks: the judge reads it. A `playwright:` runtime
   criterion is still driven and recorded `--by observed` by the orchestrator, on its own word.
+- **That the judge read the brief it was named.** The hook seals the brief as it stood at the
+  dispatch; a brief edited in the seconds before the judge opens it is read unsealed, and nothing
+  notices.
 - **A nested agent is recognised by its command's name.** A renamed binary, or one started by a
   script the guard does not read, is not.
 - **Runner config in an older profile.** `init.js` adds it to `riskPaths` for a new profile; a

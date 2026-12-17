@@ -12,10 +12,11 @@ const { unfilledPlaceholders } = require(path.join(HOOKS_DIR, 'dispatch_guard.js
 
 const PLACEHOLDER = /\{[A-Z][A-Z0-9_]{2,}\}/;
 
+// The brief the printed dispatch names, as the judge will read it.
 function promptOf(stdout) {
-  const at = stdout.indexOf('\nprompt:\n');
-  assert.notStrictEqual(at, -1, `no prompt block in:\n${stdout}`);
-  return stdout.slice(at + '\nprompt:\n'.length);
+  const m = /\nprompt: Your whole task is the judge brief at (\S+\.md)\./.exec(stdout);
+  assert.ok(m, `no brief named in:\n${stdout}`);
+  return fs.readFileSync(m[1], 'utf8');
 }
 
 test('contract gates the brief, validates, freezes and scopes every criterion in one call', () => {
@@ -296,7 +297,7 @@ test('check with nothing to commit but an excluded golden still prints the promp
     env.edit('pixels\n', 'test/golden/a.txt');
     const again = env.check();
     assert.strictEqual(again.status, 0, again.stdout + again.stderr);
-    assert.match(again.stdout, /\nprompt:\n/);
+    assert.match(again.stdout, /\nprompt: Your whole task is the judge brief at /);
   } finally {
     rmDir(env.parent);
   }

@@ -241,7 +241,7 @@ test('finish refuses a change checked after the verdict until a judge rules on i
     env.edit(`${FIX}// the name says cents\n`);
     const checked = env.check(['--decision', 'C1: renamed for the comment | why: the judge asked', '--tokens', '900', '--ms', '2100']);
     assert.strictEqual(checked.status, 0, checked.stdout + checked.stderr);
-    assert.match(checked.stdout, /\nprompt:\n/, 'the change still goes to a judge');
+    assert.match(checked.stdout, /\nprompt: Your whole task is the judge brief at /, 'the change still goes to a judge');
     assert.match(checked.stderr, /not recorded/);
     assert.strictEqual(env.count('decision'), 1, 'the ledger takes no decision after a passing verdict');
 

@@ -14,7 +14,7 @@ const { isQuick, boundsProblem } = require('./quick_bounds.js');
 const { PASSING_VERDICTS } = require('./integrity.js');
 const attest = require('./attest.js');
 const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./dispatches.js');
-const { fillJudgePrompt } = require('./judge_prompt.js');
+const { writeBrief } = require('./judge_prompt.js');
 const walkthrough = require('./walkthrough.js');
 const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, runContent, CRITERION_HEAD } = require('./run_core.js');
 
@@ -37,7 +37,6 @@ const SKIPPED_STAGES = ['survey', 'design', 'approach'];
 const MIN_WHY_CHARS = 8;
 // Each asks the person something or starts from somewhere a script may not choose.
 const FULL_PATH_FLAGS = ['--on', '--follow-up', '--dry-run'];
-const JUDGE_AGENT = 'ticket-loop:ticket-loop-qa';
 // A person's look or a driven browser; a script supplies neither.
 const KINDS_NEEDING_A_PERSON = /\((manual|runtime)\)/i;
 
@@ -329,8 +328,8 @@ function check(argv) {
   }
   const scope = JSON.parse(ledger('qascope', ['qascope', '--worktree', wt]));
   const baseSha = chain.first(runDir, 'init').payload.baseSha;
-  const prompt = fillJudgePrompt({ runDir, worktree: wt, scriptsDir: __dirname, baseSha, scope });
-  process.stdout.write(`dispatch the judge with exactly this, then quick.js finish:\nsubagent_type: ${JUDGE_AGENT}\ndescription: ${scope.label}\nprompt:\n${prompt}`);
+  const brief = writeBrief({ runDir, worktree: wt, scriptsDir: __dirname, baseSha, scope });
+  process.stdout.write(`dispatch the judge with exactly this, then quick.js finish:\n${brief.dispatch}`);
 }
 
 // What a closed run leaves for the person: the patch when they commit, else the signed bundle
