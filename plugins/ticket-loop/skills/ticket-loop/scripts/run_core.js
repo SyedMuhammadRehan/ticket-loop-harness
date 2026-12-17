@@ -172,6 +172,8 @@ const UNREVISABLE = [
   /(^|\/)ticket-loop\.config\.json$/,
 ];
 const CRITERION_HEAD = /^-\s*\[[ xX]\]\s*(C\d+)\b/i;
+// `| run: <command>`, and for a runtime criterion `| evidence: <glob>` after it.
+const RUN_TAG = /\|\s*run:\s*(.+?)(?:\s*\|\s*evidence:\s*(.+))?$/;
 
 function frozenCriteria(runDir) {
   const out = [];
@@ -199,11 +201,12 @@ function frozenCriteria(runDir) {
   }
   return out.map(({ text }) => {
     const kind = /\((test|analyzer|runtime|token|manual)\)/i.exec(text);
-    const run = /\|\s*run:\s*(.+)$/.exec(text);
+    const run = RUN_TAG.exec(text);
     return {
       id: CRITERION_HEAD.exec(text)[1].toUpperCase(),
       kind: kind ? kind[1].toLowerCase() : null,
       run: run ? run[1].trim().replace(/^`(.+)`$/, '$1') : null,
+      evidence: run && run[2] ? run[2].trim().replace(/^`(.+)`$/, '$1') : null,
     };
   });
 }
@@ -452,6 +455,7 @@ module.exports = {
   FROZEN_CONTRACT,
   UNREVISABLE,
   CRITERION_HEAD,
+  RUN_TAG,
   frozenCriteria,
   frozenCriterion,
   frozenKindOf,

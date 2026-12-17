@@ -10,7 +10,8 @@
    - [ ] C2 (analyzer): zero analyzer errors | run: {verify.analyze}
    - [ ] C3 (token): <element> uses <value> | run: {verify.test} <token test file>
    - [ ] C4 (runtime): no overflow/console errors on <route> at 1440px and 768px | run: playwright:<check-id>
-   - [ ] C5 (manual): <at most one eyeball check>
+   - [ ] C5 (runtime): <flow> works on a device | run: <the repo's integration/e2e command> | evidence: <glob of the screenshots it writes>
+   - [ ] C6 (manual): <at most one eyeball check>
    ## Tokens
    - <name>: <value> (source: design-spec.md#<section>)
    - none (<why>)          ← when designSource is none / LOGIC-ONLY

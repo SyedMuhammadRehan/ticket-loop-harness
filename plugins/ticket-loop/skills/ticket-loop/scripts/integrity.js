@@ -315,6 +315,8 @@ function completeness(runDir) {
       by: last ? last.payload.by : null,
       ...(testFirst ? { testFirst } : {}),
       ...(bound ? { atHead: last.payload.content === head.tree } : {}),
+      // A pass of a criterion the contract gave evidence to counts only with that evidence sealed.
+      ...(c.evidence ? { evidence: last && last.payload.result === 'PASS' ? ((last.payload.evidence || []).length) : 0 } : {}),
     };
   });
   const asked = readConfig(runDir).requireTestFirst;
@@ -327,7 +329,7 @@ function completeness(runDir) {
     (!wholeSuite.required || wholeSuite.passed) &&
     explain.ok &&
     criteria.length > 0 &&
-    criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false) &&
+    criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false && c.evidence !== 0) &&
     criteria.every((c) => c.testFirst !== 'test-changed') &&
     (!requireTestFirst || criteria.every((c) => !c.testFirst || c.testFirst === 'proven'));
   return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };

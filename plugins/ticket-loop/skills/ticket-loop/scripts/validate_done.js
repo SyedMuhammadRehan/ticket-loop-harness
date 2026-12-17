@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const chain = require('./chain.js');
 const { resolve: resolveConfig } = require('./load_config.js');
-const { idFilterOf } = require('./run_core.js');
+const { idFilterOf, RUN_TAG } = require('./run_core.js');
 
 const KINDS = ['test', 'analyzer', 'runtime', 'token', 'manual'];
 const MIN_OUT_OF_SCOPE_REASON = 8;
@@ -89,8 +89,12 @@ const idOf = (l) => {
   return m ? m[1].toUpperCase() : null;
 };
 const runOf = (l) => {
-  const m = l.match(/\|\s*run:\s*(.+)$/);
+  const m = RUN_TAG.exec(l);
   return m ? m[1].trim() : null;
+};
+const evidenceOf = (l) => {
+  const m = RUN_TAG.exec(l);
+  return m && m[2] ? m[2].trim() : null;
 };
 
 const nonManual = criteria.filter((l) => kindOf(l) && kindOf(l) !== 'manual');
@@ -131,6 +135,21 @@ if (preTicked.length) {
 
 for (const l of nonManual) {
   if (!/\|\s*run:\s*\S/.test(l)) errors.push(`non-manual criterion missing "| run:" command: ${l}`);
+}
+
+// A runtime criterion a command decides passes only on the files that command leaves behind, so
+// the contract names them; on any other kind the tag would be read by nothing.
+for (const l of criteria) {
+  const evidence = evidenceOf(l);
+  const run = runOf(l);
+  const id = idOf(l) || '?';
+  if (evidence && kindOf(l) !== 'runtime') errors.push(`criterion ${id} names evidence, which only a (runtime) criterion carries: ${l}`);
+  else if (evidence && (path.isAbsolute(evidence) || evidence.split(/[\\/]/).includes('..'))) errors.push(`criterion ${id} evidence "${evidence}" must be a path inside the worktree`);
+  else if (kindOf(l) === 'runtime' && run && !NON_COMMAND_RUNNERS.test(run) && !evidence) {
+    errors.push(
+      `criterion ${id} is a (runtime) criterion run by a command, so it names the files that command leaves as proof it ran the app: "| evidence: <glob>", e.g. build/screenshots/*.png`
+    );
+  }
 }
 
 // `run:` must name the command the repo actually verifies with, so a criterion cannot

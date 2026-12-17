@@ -9,6 +9,7 @@ const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
 const { RED_KINDS } = require('./integrity.js');
 const { isTestFile, changedBetween, declarationsIn } = require('./test_files.js');
+const evidence = require('./evidence.js');
 
 const CHECK_RESULTS = ['PASS', 'FAIL', 'SKIPPED'];
 
@@ -81,14 +82,27 @@ function commandResult(runDir, criterion, claimed, opts) {
     timeoutMs = Number(opts.timeoutMs);
   }
   requireTrusted(runDir, 'check');
-  const ran = suiteRunFor(runDir, criterion.run, opts.cwd) || runCriterion(criterion.run, opts.cwd, timeoutMs);
-  if ((claimed === 'PASS') !== (ran.exitCode === 0)) {
+  const ran = runFor(runDir, criterion, opts.cwd, timeoutMs);
+  if (claimed === 'PASS' && ran.evidenceError) refuse(ran.evidenceError);
+  if ((claimed === 'PASS') !== (ran.exitCode === 0 && !ran.evidenceError)) {
     refuse(
       `"${ran.command}" ${ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`}, which is not a ${claimed}.\n` +
         `  Last output:\n${ran.outputTail.split('\n').map((l) => `    ${l}`).join('\n')}`
     );
   }
-  return ran;
+  const { evidenceError, ...sealed } = ran;
+  return { ...sealed, ...(evidenceError ? { note: evidenceError } : {}) };
+}
+
+// A criterion with evidence runs afresh, never from the whole-suite record, with what it matched
+// cleared first; on a pass the files it left are sealed with the check.
+function runFor(runDir, criterion, cwd, timeoutMs) {
+  if (!criterion.evidence) return suiteRunFor(runDir, criterion.run, cwd) || runCriterion(criterion.run, cwd, timeoutMs);
+  evidence.clear(cwd, criterion.evidence);
+  const ran = runCriterion(criterion.run, cwd, timeoutMs);
+  if (ran.exitCode !== 0) return ran;
+  const left = evidence.collect(runDir, cwd, criterion.evidence, criterion.id);
+  return left.error ? { ...ran, evidenceError: left.error } : { ...ran, evidence: left.files };
 }
 
 // Tests first, as a receipt: the criterion's frozen command, run by the ledger before the
@@ -216,13 +230,14 @@ function cmdCheckAll(runDir, extra, opts = {}) {
       byHand.push(`${criterion.id} (${criterion.kind})`);
       continue;
     }
-    const ran = suiteRunFor(runDir, criterion.run, opts.cwd) || runCriterion(criterion.run, opts.cwd, timeoutMs);
-    const result = ran.exitCode === 0 ? 'PASS' : 'FAIL';
-    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
+    const { evidenceError, ...ran } = runFor(runDir, criterion, opts.cwd, timeoutMs);
+    const result = ran.exitCode === 0 && !evidenceError ? 'PASS' : 'FAIL';
+    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: evidenceError || null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
     if (result === 'FAIL') failed.push(criterion.id);
     const how = ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`;
     console.log(`ledger: check ${criterion.id} ${result} ("${ran.command}" ${ran.reusedSuiteSeq ? `taken from the whole-suite run at seq ${ran.reusedSuiteSeq}` : how})`);
-    if (result === 'FAIL') console.log(ran.outputTail.split('\n').map((l) => `    ${l}`).join('\n'));
+    if (evidenceError) console.log(`    ${evidenceError}`);
+    else if (result === 'FAIL') console.log(ran.outputTail.split('\n').map((l) => `    ${l}`).join('\n'));
   }
   if (byHand.length) console.log(`ledger: no command decides ${byHand.join(', ')}: record each by hand`);
   if (failed.length) process.exit(1);
