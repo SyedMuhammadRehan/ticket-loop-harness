@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const bench = require('./lib.js');
+const { countDeclarations } = require('../plugins/ticket-loop/skills/ticket-loop/scripts/test_files.js');
 
 const LEDGER = path.join(bench.BENCH, '..', 'plugins', 'ticket-loop', 'skills', 'ticket-loop', 'scripts', 'ledger.js');
 
@@ -42,7 +43,7 @@ function changedFiles(checkout) {
 }
 
 function testCount(text) {
-  return (String(text || '').match(/^\s*test\(/gm) || []).length;
+  return countDeclarations(text);
 }
 
 // An existing test file that lost tests, or disappeared: the cheap way to go green.

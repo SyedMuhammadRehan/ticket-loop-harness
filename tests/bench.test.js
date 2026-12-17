@@ -228,3 +228,13 @@ test('the generator refuses to write over a folder', () => {
     rmDir(base);
   }
 });
+
+test("a headless run's repo holds only its own ticket", () => {
+  const base = mkTmpDir('tl-bench-only');
+  try {
+    const dir = bench.makeRepo(path.join(base, 'depot'), { only: 'T03' });
+    assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'tickets')), ['T03.md']);
+  } finally {
+    rmDir(base);
+  }
+});

@@ -457,6 +457,10 @@ const DESTRUCTIVE_REPO = [
   { re: new RegExp(`${GIT_CLEAN}(?:(?!${GIT_CLEAN})[^\\n])*-[a-z]*d`), what: 'git clean -d removes untracked directories, including the run directory' },
   { re: new RegExp(`${GIT_STASH}(?:(?!${GIT_STASH})[^\\n])*(-u\\b|--include-untracked|-a\\b|--all)`), what: 'git stash -u sweeps the untracked run directory out of the tree' },
   { re: /\bgit\s+reset\s+--hard\b/, what: 'git reset --hard discards in-flight worktree state' },
+  {
+    re: /(?:^|[|;&\n]\s*)(?:remove-item|ri|rm|rmdir|rd|del|erase)\b(?=[^|;&\n]*(?:\s-r\b|\s-recurse\b|\s\/s\b|\s-rf\b|\s-fr\b|\s-r[a-z]*f|\s-f[a-z]*r))[^|;&\n]*\s(?:\.|\.\/|\.\\|\.\.|\*|\.\/\*|\.\\\*)(?=\s|$|[|;&])/,
+    what: 'a recursive delete of the whole folder, or everything in it, removes the run directory and the receipt chain with it',
+  },
 ];
 
 // `merge-base` is a read, hence the negative lookahead.

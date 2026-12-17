@@ -639,6 +639,8 @@ function main() {
   const checkMethod = takeFlag(argv, '--by')[0];
   const checkCwd = takeFlag(argv, '--cwd')[0];
   const timeoutMs = takeFlag(argv, '--timeout-ms')[0];
+  const atBase = argv.includes('--at-base');
+  if (atBase) argv.splice(argv.indexOf('--at-base'), 1);
   const worktree = takeFlag(argv, '--worktree')[0];
   const baseRef = takeFlag(argv, '--base')[0];
   const evidence = takeFlag(argv, '--evidence');
@@ -702,7 +704,7 @@ function main() {
         '       ledger.js next <runDir> [--json]  (the stage the run is at and the stage file to read)\n' +
         '       ledger.js gate <runDir> <stage> [--evidence <file>]... | require <runDir> <stage>\n' +
         '       ledger.js skip <runDir> <survey|design|approach> "<why it does not apply>"\n' +
-        '       ledger.js red <runDir> <id>[,<id>...] --cwd <worktree>  (before implementing: the test must fail)\n' +
+        '       ledger.js red <runDir> <id>[,<id>...] --cwd <worktree> [--at-base]  (the test must fail; --at-base runs it on the base code)\n' +
         '       ledger.js check <runDir> <id> <PASS|FAIL|SKIPPED> --by <command|observed|human|asserted> [note]\n' +
         '                 --by command also takes --cwd <dir> [--timeout-ms <n>]: the ledger runs the frozen run: command\n' +
         '       ledger.js baseline <runDir> --cwd <worktree>  (before any change: the whole suite and analyzer on the base)\n' +
@@ -748,7 +750,7 @@ function main() {
     case 'next':
       return cmdNext(runDir, asJson, argv.includes('--full'));
     case 'red':
-      for (const id of idsOf(rest)) cmdRed(runDir, id, { cwd: checkCwd, timeoutMs });
+      for (const id of idsOf(rest)) cmdRed(runDir, id, { cwd: checkCwd, timeoutMs, atBase });
       return;
     case 'baseline':
       return cmdBaseline(runDir, { cwd: checkCwd, timeoutMs });
