@@ -1,7 +1,6 @@
 'use strict';
-// Criteria-at-a-time calls were the largest share of a full run's bookkeeping turns (red, slice and
-// decision, about 140 turns each over 24 runs). Each takes several in one call now, and records each
-// exactly as a call of its own would.
+// red, slice and decision take several criteria in one call, and record each exactly as a call of
+// its own would.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
