@@ -1,23 +1,14 @@
 # Stage 9 — ADVERSARIAL QA
 
-1. `node <SKILL_DIR>/scripts/ledger.js qascope <runDir> --worktree <wt>` prints `scope`
-   (FOCUSED, FULL, or DELTA after a verdict when the fix stayed inside the files that judge
-   read), `why`, `outsideScope`, `consumerFiles` and `label`. Use the label verbatim in `ledger.js dispatch`.
-2. Dispatch ONE judge with **`subagent_type: ticket-loop-qa`** (no Write or Edit; a verdict
-   binds to no other type) using `prompts/qa_agent.md`. Fill `{TICKET}`,
-   `{RUN_DIR}`, `{SCRIPTS_DIR}` (`<SKILL_DIR>/scripts`), `{WORKTREE_PATH}` (`<wt>`), all absolute,
-   `{BASE_SHA}` (`baseSha` in `ledger.js status`), `{DIFF}` (`git -C <wt> diff <base>..HEAD`,
-   `git -C <wt> status --porcelain`, `git -C <wt> diff HEAD`;
-   say when status is non-empty; past `dispatchPolicy.promptBudgetChars`, give the `--stat`
-   plus those commands for the judge to run itself), `{CHECK_RESULTS}` (from `ledger.js status`),
-   `{CONVENTIONS}` (codebase-map.md plus `stack`, or "the conventions evident in the
-   surrounding code"), `{QA_SCOPE}` (FOCUSED: "read the changed files, these importers of them:
-   <consumerFiles>, and the contract artifacts; skip the wider sweep" / FULL: "sweep as widely
-   as the contract and diff warrant" / DELTA: "a judge ruled at verdict seq <n>; the prior
-   findings and the change since <since> are below; confirm each finding is resolved and
-   nothing regressed", with `{DIFF}` then being those findings verbatim plus
-   `git -C <wt> diff <since>`). When `outsideScope` is non-empty, append "Changed outside every
-   declared slice scope: <files>" to `{QA_SCOPE}`. Do NOT paste the contract files.
+1. `node <SKILL_DIR>/scripts/ledger.js brief <runDir> --worktree <wt>` seals the review scope
+   (FOCUSED, FULL, or DELTA after a verdict when the fix stayed inside the files that judge read)
+   and why, writes the judge's brief from `prompts/qa_agent.md` and the run's records (the diff, or
+   the commands to read it past `dispatchPolicy.promptBudgetChars`; the check results; the reading
+   scope; files changed outside every declared slice) to `<runDir>/judge/<hash>.md`, and prints
+   `subagent_type`, `description` and `prompt`.
+2. Dispatch ONE judge with exactly those three: **`subagent_type: ticket-loop-qa`** (no Write or
+   Edit; a verdict binds to no other type). Do not paste, retype or edit the brief: the prompt names
+   it, and the dispatch hook seals its text and refuses one changed since it was written.
 3. The judge seals its own verdict. `ledger.js status` must show it; without a sealed verdict
    the QA pass did not happen. Then `node <SKILL_DIR>/scripts/ledger.js gate <runDir> qa`, and
    `node <SKILL_DIR>/scripts/ledger.js require <runDir> qa` must pass.

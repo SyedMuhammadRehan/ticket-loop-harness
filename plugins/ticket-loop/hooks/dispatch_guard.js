@@ -10,6 +10,7 @@
 // enforcement path. `--source hook` lets ledger.js de-duplicate against the skill's own
 // bookkeeping call (it takes the max of the two, never the sum).
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -159,6 +160,26 @@ function isBuiltInHelper(type, projectDirs) {
   return !dirs.some((d) => definesAgent(path.join(d, 'agents'), type));
 }
 
+// A judge brief `ledger.js brief` wrote, named in the prompt by its path and the start of its hash.
+// What this hook checks and seals is the brief's text, which the judge reads, not the line naming it.
+const BRIEF_POINTER = /([^\s`'"]*[\\/]judge[\\/]([0-9a-f]{12})\.md)/;
+const BRIEF_HASH_CHARS = 12;
+
+function withBrief(toolInput) {
+  const m = typeof toolInput.prompt === 'string' ? BRIEF_POINTER.exec(toolInput.prompt) : null;
+  if (!m) return { toolInput };
+  let text;
+  try {
+    text = fs.readFileSync(m[1], 'utf8');
+  } catch {
+    return { error: `the judge brief ${m[1]} named in the prompt does not exist` };
+  }
+  if (crypto.createHash('sha256').update(text).digest('hex').slice(0, BRIEF_HASH_CHARS) !== m[2]) {
+    return { error: `the judge brief ${m[1]} changed after ledger.js brief wrote it` };
+  }
+  return { toolInput: { ...toolInput, prompt: `${toolInput.prompt}\n\n${text}` } };
+}
+
 function carriesJudgePrompt(toolInput) {
   return ['prompt', 'description'].some((k) => typeof toolInput[k] === 'string' && JUDGE_SEAL.test(toolInput[k]));
 }
@@ -273,6 +294,12 @@ async function main() {
     process.exit(2);
   }
   const runDir = records[0].dir;
+  const briefed = withBrief(input.tool_input || {});
+  if (briefed.error) {
+    console.error(`BLOCKED: ${briefed.error}. Run "ledger.js brief <runDir> --worktree <wt>" again and dispatch what it prints; this dispatch was not counted.`);
+    process.exit(2);
+  }
+  input.tool_input = briefed.toolInput;
   const ledger = findLedger(root);
   // Past this point a run IS active (checked above), so "I cannot enforce" must not mean
   // "carry on". Failing open here would make hiding ledger.js a one-command way to buy
@@ -405,4 +432,4 @@ if (require.main === module) {
     process.exit(2);
   });
 }
-module.exports = { activeRuns, findLedger, labelFor, sessionTouchedRun, spoofedJudge, isJudge, ledgerProtocol, unresolvedContext, dispatchContext, unfilledPlaceholders, budgetRefusal, MAX_QA_BLOCKS, REQUIRED_LEDGER_PROTOCOL };
+module.exports = { withBrief, activeRuns, findLedger, labelFor, sessionTouchedRun, spoofedJudge, isJudge, ledgerProtocol, unresolvedContext, dispatchContext, unfilledPlaceholders, budgetRefusal, MAX_QA_BLOCKS, REQUIRED_LEDGER_PROTOCOL };

@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.70.0 — 2026-12-17
+
+- The judge's brief is written to `<runDir>/judge/<hash>.md` by `ledger.js brief` (full path) and `quick.js check`, and the main session dispatches one line naming it instead of re-typing it. The dispatch hook seals the brief, not the line, and refuses one missing or changed since it was written. On 24 saved full runs the typed briefs and the qascope and template turns it replaces came to about $0.23 a run, $0.08 on the quick path, before the context each typed brief added to every later call.
+
 ## 0.69.0 — 2026-12-17
 
 - `ledger.js red` and `ledger.js slice` take several criteria in one call (`C1,C3`), and `ledger.js decision` several `--decision` lines; Stage 7 says to batch them. These three were the largest bookkeeping items in 24 saved full runs (about 140 turns each); collapsing only the back-to-back ones would have removed 200 turns, about $0.30 a run, before counting the smaller context every later call then carries.

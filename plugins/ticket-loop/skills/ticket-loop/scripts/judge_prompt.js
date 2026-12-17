@@ -1,12 +1,13 @@
 'use strict';
 // The QA judge's prompt, filled from the run's records: prompts/qa_agent.md with every
 // placeholder as stages/09-adversarial-qa.md says to fill it.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const { completeness } = require('./integrity.js');
-const { readConfig } = require('./run_core.js');
+const { readConfig, requireChain, requireOpen, runWorktree, caps } = require('./run_core.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'prompts', 'qa_agent.md');
 // The dispatch hook refuses a prompt holding what it reads as an unfilled placeholder, and a diff can hold one.
@@ -96,4 +97,36 @@ function fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope }) {
   return fs.readFileSync(TEMPLATE, 'utf8').replace(PLACEHOLDER, (whole, name) => (name in values ? values[name] : whole));
 }
 
-module.exports = { fillJudgePrompt };
+const JUDGE_AGENT = 'ticket-loop:ticket-loop-qa';
+const BRIEF_HASH_CHARS = 12;
+
+// Named by the start of its own hash, so the line that names the brief names its content too.
+function writeBrief({ runDir, worktree, scriptsDir, baseSha, scope }) {
+  const text = fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope });
+  const hash = crypto.createHash('sha256').update(text).digest('hex').slice(0, BRIEF_HASH_CHARS);
+  const file = path.join(path.resolve(runDir), 'judge', `${hash}.md`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  const prompt = `Your whole task is the judge brief at ${shown(file)}. Read it in full with the Read tool first, then follow it.`;
+  return { file, prompt, dispatch: `subagent_type: ${JUDGE_AGENT}\ndescription: ${scope.label}\nprompt: ${prompt}\n` };
+}
+
+function cmdBrief(runDir, worktree) {
+  requireChain(runDir);
+  requireOpen(runDir, 'brief');
+  const wt = worktree || runWorktree(runDir);
+  if (!wt) {
+    console.error(`ledger brief: no worktree has ticket/${path.basename(path.resolve(runDir))} checked out; pass --worktree <wt>`);
+    process.exit(1);
+  }
+  const res = spawnSync(process.execPath, [path.join(__dirname, 'ledger.js'), 'qascope', runDir, '--worktree', wt], { encoding: 'utf8' });
+  if (res.status !== 0) {
+    process.stderr.write(res.stderr || 'ledger brief: qascope failed\n');
+    process.exit(res.status || 1);
+  }
+  const scope = JSON.parse(res.stdout);
+  const brief = writeBrief({ runDir, worktree: wt, scriptsDir: __dirname, baseSha: caps(runDir).baseSha, scope });
+  process.stdout.write(`scope: ${scope.scope} — ${scope.why.join('; ')}\ndispatch ONE judge with exactly this:\n${brief.dispatch}`);
+}
+
+module.exports = { fillJudgePrompt, writeBrief, cmdBrief, JUDGE_AGENT };
