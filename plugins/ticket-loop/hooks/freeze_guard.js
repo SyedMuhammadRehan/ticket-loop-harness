@@ -77,6 +77,11 @@ function landsAt(abs, realpath) {
   }
 }
 
+// The Bash tool runs bash; PowerShell quotes differently, and an unknown tool is read the stricter way.
+function shellOf(input) {
+  return input.tool_name === 'Bash' ? 'bash' : 'other';
+}
+
 function quoteForReport(command) {
   const flat = String(command).replace(/\s+/g, ' ').trim();
   return flat.length > REPORTED_COMMAND_CHARS ? `${flat.slice(0, REPORTED_COMMAND_CHARS)}…` : flat;
@@ -143,7 +148,7 @@ function main() {
   if (runActive) {
     const full = runContextVerdict(input, config, runs);
     const handingOff =
-      typeof toolInput.command === 'string' && policy.isSanctioned(toolInput.command, { runActive, harnessDirs: harnessDirs(), cwd: input.cwd || process.cwd(), realpath });
+      typeof toolInput.command === 'string' && policy.isSanctioned(toolInput.command, { runActive, harnessDirs: harnessDirs(), cwd: input.cwd || process.cwd(), realpath, shell: shellOf(input) });
     if (full && !handingOff) deny(full);
   }
 
@@ -168,6 +173,7 @@ function main() {
   if (typeof toolInput.command === 'string') {
     const verdict = policy.commandVerdict(toolInput.command, {
       runActive,
+      shell: shellOf(input),
       cwd: input.cwd || process.cwd(),
       repoDirs: worktrees.length ? [root, ...worktrees.map((w) => w.path)] : [],
       harnessDirs: harnessDirs(),

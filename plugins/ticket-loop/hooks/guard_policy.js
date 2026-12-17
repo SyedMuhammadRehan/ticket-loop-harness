@@ -287,8 +287,34 @@ function baseName(p) {
   return String(p).replace(/^.*[\/\\]/, '');
 }
 
+// Bash ends a double-quoted string only at an unescaped quote, and inside one a backslash escapes
+// only " \ $ and a backtick; PowerShell does not escape with a backslash at all, so only a Bash
+// command is read this way.
+const ESCAPED = '\u0001\u0001';
+const BASH_ESCAPABLE = new Set(['"', '\\', '$', '`']);
+function withoutBashEscapes(s) {
+  let out = '';
+  let inDouble = false;
+  let inSingle = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inDouble && c === '\\' && BASH_ESCAPABLE.has(s[i + 1])) {
+      out += ESCAPED;
+      i++;
+      continue;
+    }
+    if (c === '"' && !inSingle) inDouble = !inDouble;
+    else if (c === "'" && !inDouble) inSingle = !inSingle;
+    out += c;
+  }
+  return out;
+}
+
+// memory.js writes only to the file it is given; the lesson after it is text, and may name a script.
+const MEMORY_PATH_ARGS = 2;
+
 function isSanctioned(statement, opts = {}) {
-  const s = stripNullRedirection(statement);
+  const s = stripNullRedirection(opts.shell === 'bash' ? withoutBashEscapes(String(statement)) : statement);
   if (/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ''))) return false;
   if (SHELL_META.test(maskQuoted(s))) return false;
   const words = shellWords(s);
@@ -297,7 +323,8 @@ function isSanctioned(statement, opts = {}) {
   const name = baseName(script).toLowerCase();
   if (!RUN_SCRIPTS.has(name) && !TOOL_SCRIPTS.has(name)) return false;
   const args = words.slice(2).map((w) => w.toLowerCase());
-  if (TOOL_SCRIPTS.has(name) && protectedRefs(args.join(' '), !!opts.runActive).length > 0) return false;
+  const scanned = name === 'memory.js' ? args.slice(0, MEMORY_PATH_ARGS) : args;
+  if (TOOL_SCRIPTS.has(name) && protectedRefs(scanned.join(' '), !!opts.runActive).length > 0) return false;
   if (name === 'ledger.js' && HARNESS_ONLY_SUBCOMMANDS.has(args[0])) return false;
   if (args.some((a) => a === '--source' || a.startsWith('--source='))) return false;
   const dirs = opts.harnessDirs || [];
