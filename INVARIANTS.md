@@ -661,3 +661,12 @@ uphold" and must stay there rather than migrating into this table:
 | 460 | A pass seals copies of the evidence in the run dir, and `verify` reports one changed afterwards | `evidence.js` → `collect` | `runtime_evidence.test.js` :: `a pass seals copies of the evidence in the run dir, and verify reports one changed after` | The worktree is removed after the merge, and a file left there can be swapped |
 | 461 | `check --all` records a criterion whose command left no evidence as a FAIL with the reason | `checks.js` → `cmdCheckAll` | `runtime_evidence.test.js` :: `check --all records a criterion whose command left no evidence as a FAIL, and says why` | The batch check decides by exit code; exit 0 with no evidence is not a pass |
 | 462 | A runtime pass with no sealed evidence does not count towards `passed`, however it was recorded | `integrity.js` → `completeness` | `runtime_evidence.test.js` :: `a runtime pass with no evidence sealed does not count, however it was recorded; the real one does` | A check record appended by a script would otherwise skip the evidence rule |
+
+## Fewer bookkeeping turns
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 463 | `ledger.js red` takes several criteria in one call, sealing a red run for each as a call of its own would, and stops at the first refused | `ledger.js` → `idsOf` | `batch.test.js` :: `one red call seals a red run for every criterion it names` | One call per criterion was the largest bookkeeping item in full runs: 142 turns over 24 runs |
+| 464 | A red call over several criteria keeps the red runs before the first refused one and records none after it | `ledger.js` → `idsOf` | `batch.test.js` :: `a red call over several criteria stops at the first one that is refused, keeping those before it` | A batch must not hide which criterion failed to fail |
+| 465 | `ledger.js slice` declares the same files for several criteria in one call | `ledger.js` → `idsOf` | `batch.test.js` :: `one slice call declares the same files for every criterion it names` | 138 slice turns over 24 runs |
+| 466 | `ledger.js decision --decision <line>...` records each line in order, and none when one is malformed | `ledger.js` → `decide` | `batch.test.js` :: `one decision call records each line in order, and records none of them when one is malformed` | 135 decision turns over 24 runs; a half-recorded batch would read as the build deciding less than it did |

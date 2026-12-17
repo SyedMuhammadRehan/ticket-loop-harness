@@ -4,11 +4,11 @@ One slice per AC, or per criterion when finer, in `approach.md`'s `## Slice orde
 (riskiest first; any sensible order without an approach). All work happens in `<wt>`.
 **Before each slice**, dispatched or inline, declare the files it is expected to touch (from
 `## Boundary` and the map; globs allowed, every layer the slice crosses):
-`node <SKILL_DIR>/scripts/ledger.js slice <runDir> <C-id> --files <glob>[,<glob>]`
+`node <SKILL_DIR>/scripts/ledger.js slice <runDir> <C-id>[,<C-id>...] --files <glob>[,<glob>]` (criteria that share files in one call)
 Stage 9 lists every changed file outside all declared scopes; needing one is allowed and
 recorded, not hidden.
 
-**Red run** (a `(test)` criterion, its test written, nothing implemented): `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id> --cwd <wt>`. After it, change the code, not that test: a test edited after its red run proves nothing (`test-changed`), so fix a broken test before the red run, or revert, run red again, and re-apply. A test removed is `tests-removed`.
+**Red run** (a `(test)` criterion, its test written, nothing implemented): `node <SKILL_DIR>/scripts/ledger.js red <runDir> <C-id>[,<C-id>...] --cwd <wt>`, every criterion whose test is written in one call. After it, change the code, not that test: a test edited after its red run proves nothing (`test-changed`), so fix a broken test before the red run, or revert, run red again, and re-apply. A test removed is `tests-removed`.
 **Inline or dispatch.** Do a slice yourself, with the same TDD discipline and red run, the implementer
 prompt's ladder, and the same ledger entry, when it is test-only or a one-file change expected
 under `dispatchPolicy.minSliceLines` (default 50). Inline work follows the implementer prompt's
@@ -19,7 +19,7 @@ Exit 2 means the dispatch budget is spent: do not dispatch; go to Stage 11 as IN
 `dispatch_guard` hook counts the tool call either way and also refuses it at the token ceiling
 or the QA cap; this call labels it for the report.
 **Decisions:** record each line of an implementer's `DECISIONS:`, and each choice you make
-on an inline slice, with `node <SKILL_DIR>/scripts/ledger.js decision <runDir> "C<n>: <choice> | why: <reason>"`
+on an inline slice, all in one call: `node <SKILL_DIR>/scripts/ledger.js decision <runDir> --decision "C<n>: <choice> | why: <reason>" --decision "..."`
 (or `decision <runDir> none`). The verify gate refuses a run with none recorded, and the judge
 reads them.
 **When a dispatch returns**, seal what it cost, using the total tokens and duration the Agent

@@ -79,6 +79,12 @@ history, and it arrives in four shapes, all of which have shipped here at least 
 
 Never add AI-attribution markers.
 
+**Never push an agent-written comment that adds nothing.** Before every commit, and again before
+every push, read each added comment in the diff (`git diff <base>... | grep '^+.*//'`, and `#` for
+shell). Cut any that restates the code, narrates the change, defends itself, or talks to a
+reviewer; keep only the constraint the code cannot express. A diff with no comment is better
+than one with a comment nobody needs.
+
 `tests/comments.test.js` enforces the two a machine can judge without guessing: attribution
 markers, and a trailing comment repeated three times in one file. The other two are review's
 job — "used to" and "no longer" have legitimate uses here ("the branch point used to detect
