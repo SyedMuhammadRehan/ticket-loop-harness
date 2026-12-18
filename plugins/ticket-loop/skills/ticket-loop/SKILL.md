@@ -46,10 +46,10 @@ usage, a refusal you believe is wrong, a stage step that does not fit), add an e
 `## <what got in the way>`, then `- trying:`, `- ran:`, `- expected:`, `- happened:`, `- instead:`,
 `- fix:`. Then still do what the gate asks: a papercut never excuses skipping a check, a
 clearance or a stage. It is for the harness, not the ticket's own code.
-**Hand-off.** Past `maxRunContext` ASK the person. Hand off (also at a plan part's end): `ledger.js
+**Hand-off.** Past `maxRunContext` ask the person. Hand off (also at a plan part's end): `ledger.js
 pause <runDir> --note "<in flight, next>"`, then a new session runs `/ticket-loop <TICKET>` → RESUME.
 Keep going only on their answer: `ledger.js keep-context <runDir> --reason "<their words>"`.
-**Asking the person.** When `_meta.notify.canReply`, ask in the session AND with
+**Asking the person.** When `_meta.notify.canReply`, ask in the session and with
 `notify.js ask "<q naming the glob>" --option .. --option .. --run <runDir>` (approval seq →
 `ledger.js clear ... --approval <seq>`); no answer means park that slice and do the rest.
 **Constants:** STRIKES_PER_CLASS=3, MAX_REPLANS=2, MAX_DISPATCHES=25. **Failure classes:** BUILD, TEST, TOKEN, RUNTIME, QA_BLOCK, GOLDEN_UPDATE_REQUIRED, FLAKY_VERIFIER.

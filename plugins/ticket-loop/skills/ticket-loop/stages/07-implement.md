@@ -13,7 +13,7 @@ recorded, not hidden.
 prompt's ladder, and the same ledger entry, when it is test-only or a one-file change expected
 under `dispatchPolicy.minSliceLines` (default 50). Inline work follows the implementer prompt's
 rules too, including naming tests by behaviour with no ticket or criterion id in them. Dispatch when the slice is feature-sized,
-needs a fresh context, or is the QA judge. **Before EVERY dispatch** (survey, implementer,
+needs a fresh context, or is the QA judge. **Before every dispatch** (survey, implementer,
 fixer, QA): `node <SKILL_DIR>/scripts/ledger.js dispatch <runDir> "<kind>: <slice-or-check> [<model>]"`
 Exit 2 means the dispatch budget is spent: do not dispatch; go to Stage 11 as INCOMPLETE. The
 `dispatch_guard` hook counts the tool call either way and also refuses it at the token ceiling
@@ -29,7 +29,7 @@ tool reports on completion and never an estimate:
 **Implementer dispatch:** `prompts/implementer.md`, filling `{TICKET}`, `{WORKTREE_PATH}`, `{RUN_DIR}`, `{SCRIPTS_DIR}`,
 `{SLICE}` (the criterion text), `{SLICE_ID}` (e.g. C3), `{DONE_LIST}` (done.md plus
 done-additions.md), `{DESIGN_EXCERPT}`, `{CODEBASE_MAP}` (the outline lines for the slice's
-files, re-run when HEAD moved past the stamp, plus the map lines that bear on THIS slice) and
+files, re-run when HEAD moved past the stamp, plus the map lines that bear on this slice) and
 `{APPROACH}` (`## Chosen` + `## Boundary` + relevant failure modes; both `n/a — trivial
 change` when skipped), `{LEDGER_FORBIDDEN}` (every `forbidden-now` line from `ledger.md`).
 Fill the sections where they are; do not reorder them or prepend a preamble.

@@ -3,7 +3,7 @@
 Skip when the survey was skipped, sealed:
 `node <SKILL_DIR>/scripts/ledger.js skip <runDir> approach "<why: trivial change, survey skipped>"`. When
 `codebase-map.md` exists, `validate_done.js` refuses the freeze until `approach.md` exists.
-YOU write `<runDir>/approach.md`; it costs no dispatch. Exactly these sections:
+You write `<runDir>/approach.md`; it costs no dispatch. Exactly these sections:
 
 ```markdown
 # Approach — <TICKET>

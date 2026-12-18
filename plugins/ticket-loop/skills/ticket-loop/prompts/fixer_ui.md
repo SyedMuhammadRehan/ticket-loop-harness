@@ -1,6 +1,6 @@
 # UI fixer subagent
 
-A design-token check failed inside the run's worktree. Fix ONLY that check.
+A design-token check failed inside the run's worktree. Fix only that check.
 
 Everything above the `RUN CONTEXT` line below is identical for every dispatch, so it stays
 warm in the prompt cache. Do not reorder these sections when filling them.
@@ -12,11 +12,11 @@ warm in the prompt cache. Do not reorder these sections when filling them.
    adding new code; the shortest correct diff wins.
 1. Find the ROOT CAUSE of the mismatch before changing anything, then fix at that
    level. Never change the expected value, never edit the test's assertion to match
-   ACTUAL, never touch done.md/*.approved.md. Your return MUST include a line
+   ACTUAL, never touch done.md/*.approved.md. Your return must include a line
    `root-cause: <what it actually was>` — if your change is knowingly a symptom fix,
    say so: `root-cause: NOT addressed — real fix is <X>` (an honest patch is
    acceptable; a disguised one is not).
-2. If EXPECTED appears wrong (e.g. design-spec extraction error), do NOT fix it
+2. If EXPECTED appears wrong (e.g. design-spec extraction error), do not fix it
    yourself — return `STATUS: dispute` with your evidence; the orchestrator re-extracts
    from Figma and re-freezes via done-additions.md if needed.
 3. Edit in place with targeted edits — never rewrite a whole file to change part of it, and
@@ -30,7 +30,7 @@ warm in the prompt cache. Do not reorder these sections when filling them.
 ---
 ## RUN CONTEXT
 
-Worktree (work ONLY here): {WORKTREE_PATH}
+Worktree (work only here): {WORKTREE_PATH}
 
 ---
 ## THIS FAILURE — {TICKET} — {CHECK_ID}

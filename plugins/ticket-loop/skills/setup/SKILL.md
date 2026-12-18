@@ -36,7 +36,7 @@ Never approve on their behalf.
 It reads the setup and then tries each gate against a real violation in a throwaway repo under
 the temp directory: an edit to a frozen contract, an edit under a risk path, a `git push`, an
 uncounted dispatch, and a "done" claim over a red suite. Show the user every line it prints.
-Any `problem` line means NOT ready: give the user its `fix` line and stop.
+Any `problem` line means not ready: give the user its `fix` line and stop.
 
 ## 3. The live check — that Claude Code is calling the hooks
 
@@ -47,7 +47,7 @@ Run exactly this one Bash command, and nothing else with it:
 
 - **Refused with a message starting `BLOCKED:`** naming the ticket-loop plugin: the write guard
   is live. This is the result you want.
-- **Anything else** (a "No such file or directory" error, or success): the hooks are NOT
+- **Anything else** (a "No such file or directory" error, or success): the hooks are not
   running in this session. Tell the user so plainly, and the usual causes: the plugin was
   installed or updated after this session started (open a new session); the plugin is
   disabled; or an organisation setting allows managed hooks only. Do not report ready.

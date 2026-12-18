@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.71.1 — 2026-12-18
+
+- The playbook and the subagent prompts say their rules in plain case: 77 emphasis capitals (ONE, ONLY, NEVER, MUST, STOP and the like) are ordinary words now, with the same meaning, since current models apply a capitalised rule more widely than intended. Verdicts, statuses, failure classes and section headers keep their capitals.
+
 ## 0.71.0 — 2026-12-17
 
 - `ledger.js red --at-base` runs a criterion's tests on the base code in a scratch worktree, with the run's dependency folder linked, so a red run is sealed after the code is written or after a test is fixed without undoing anything. A recursive delete of the whole folder is refused during a run in PowerShell, cmd and bash. Headless bench runs get only their own ticket, and the bench counts tests the way the harness does. The README labels the bench as a development set and records the first unattended real run.

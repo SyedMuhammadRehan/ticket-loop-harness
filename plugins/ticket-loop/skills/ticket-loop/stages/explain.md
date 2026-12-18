@@ -5,7 +5,7 @@ Read when `ledger.js next` names this file: the person asked for a walkthrough a
 the change, and the report cannot be gated until the walkthrough is. `ledger.js next` names the
 form owed; a quick run owes at most the short one.
 
-1. Dispatch ONE general-purpose subagent with `prompts/explainer.md`, label
+1. Dispatch one general-purpose subagent with `prompts/explainer.md`, label
    `explain: walkthrough [<model>]` (`models.explainer`). Fill `{TICKET}`, `{RUN_DIR}`,
    `{SCRIPTS_DIR}` (`<SKILL_DIR>/scripts`), `{WORKTREE_PATH}` (`<wt>`), all absolute, `{BASE_SHA}`
    (`baseSha` in `ledger.js status`), `{STACK}` (the profile's), `{FORM}` (full or short, as
