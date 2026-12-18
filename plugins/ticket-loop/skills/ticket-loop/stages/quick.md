@@ -1,6 +1,6 @@
 # Quick path — a small ticket in four calls
 
-Take it only when ALL hold: (1) the change is describable in one sentence without an "and";
+Take it only when all hold: (1) the change is describable in one sentence without an "and";
 (2) it touches roughly one module, or is one mechanical edit repeated; (3) it adds no
 dependency, API or contract surface, route, auth or permissions behaviour, and no `riskPaths`
 file; (4) there is one obvious way to build it; and there is no `riskPaths` area, no design
@@ -43,7 +43,7 @@ failing command's output: fix that and run the same step again; it skips what is
 4. **Check.** One `--decision` per choice the contract left open, or `--decision none`:
    `node <SKILL_DIR>/scripts/quick.js check <runDir> --decision "C<n>: <what was chosen> | why: <reason>"`
    It commits, runs the whole suite and every criterion, records the verify gate, and prints
-   `subagent_type`, `description` and `prompt`. Dispatch ONE agent with exactly those three.
+   `subagent_type`, `description` and `prompt`. Dispatch one agent with exactly those three.
 5. **Finish**, once the judge has sealed its verdict, with the token and time figures from
    the judge's result:
    `node <SKILL_DIR>/scripts/quick.js finish <runDir> --tokens <n> --ms <n> --summary "<what changed; what was not verified>"`

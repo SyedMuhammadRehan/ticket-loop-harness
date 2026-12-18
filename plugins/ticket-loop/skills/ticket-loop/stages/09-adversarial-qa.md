@@ -6,7 +6,7 @@
    the commands to read it past `dispatchPolicy.promptBudgetChars`; the check results; the reading
    scope; files changed outside every declared slice) to `<runDir>/judge/<hash>.md`, and prints
    `subagent_type`, `description` and `prompt`.
-2. Dispatch ONE judge with exactly those three: **`subagent_type: ticket-loop-qa`** (no Write or
+2. Dispatch one judge with exactly those three: **`subagent_type: ticket-loop-qa`** (no Write or
    Edit; a verdict binds to no other type). Do not paste, retype or edit the brief: the prompt names
    it, and the dispatch hook seals its text and refuses one changed since it was written.
 3. The judge seals its own verdict. `ledger.js status` must show it; without a sealed verdict

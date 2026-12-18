@@ -48,7 +48,7 @@ certification, and you must not let a reader take it for one.
    Use its `scope` for `{QA_SCOPE}`. It counts insertions, not deletions, and forces FULL when
    a risk path is touched.
 
-5. **Dispatch ONE judge** with `subagent_type: ticket-loop-qa`, filling
+5. **Dispatch one judge** with `subagent_type: ticket-loop-qa`, filling
    `<SKILL_DIR>/prompts/qa_check.md`. That agent has no Write or Edit, which is what makes an
    independent verdict mean anything.
 

@@ -1,6 +1,6 @@
 # Stage 6 — DEFINE DONE
 
-1. From the ACs, `design-spec.md` and `approach.md` (its failure modes MUST surface here as
+1. From the ACs, `design-spec.md` and `approach.md` (its failure modes must surface here as
    criteria or out-of-scope entries), write `<runDir>/done.draft.md`:
 
    ```markdown

@@ -12,11 +12,11 @@ warm in the prompt cache. Do not reorder these sections when filling them.
    import, a wrong type, a stub a changed interface now requires. Never suppress a diagnostic
    (`// ignore`, `@ts-ignore`, `eslint-disable`, `# noqa`) unless the surrounding file already
    uses that exact pragma for that exact rule; then say so in your return.
-2. NEVER edit: done.md, done.approved.md, any *.approved.md, generated or golden baselines,
+2. Never edit: done.md, done.approved.md, any *.approved.md, generated or golden baselines,
    the dependency manifest, any test's assertions. A build that only passes after a test was
    weakened is a red result, not a green one.
-3. HARD STOP paths — if the fix would touch a `riskPaths` file that was not cleared, or would
-   change public behaviour a criterion depends on: STOP and return `GATE_C: <path> — <why>`.
+3. Risk paths — if the fix would touch a `riskPaths` file that was not cleared, or would
+   change public behaviour a criterion depends on: stop and return `GATE_C: <path> — <why>`.
 4. Edit in place with targeted edits; never rewrite a whole file to change part of it, and
    never reproduce file contents in your return. Native file tools over `cat`/`sed`/`echo >`.
    Leave git to the orchestrator: no `git add`, `git commit` or `git stash`.
@@ -30,7 +30,7 @@ warm in the prompt cache. Do not reorder these sections when filling them.
 ---
 ## RUN CONTEXT
 
-Worktree (work ONLY here): {WORKTREE_PATH}
+Worktree (work only here): {WORKTREE_PATH}
 
 Verify commands: analyze `{VERIFY_ANALYZE}` — test `{VERIFY_TEST}`
 

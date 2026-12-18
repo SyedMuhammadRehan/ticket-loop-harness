@@ -8,7 +8,7 @@
 2. Write `<runDir>/ticket-brief.md`: numbered verbatim ACs, design links, screens and routes,
    and a RISK SCAN naming every `riskPaths` area the ticket implies, plus the always-on risk
    of deleting or weakening an existing test.
-3. **STOP, do not scope, when the ticket is several tickets:** it bundles pieces of work that
+3. **Stop, do not scope, when the ticket is several tickets:** it bundles pieces of work that
    would each ship on their own (a rewrite, a migration, a new framework, a service split, a
    new UI in one ticket). Write the pieces into the brief as proposed sub-tickets, each with a
    one-line goal, show the human that list, and end here: no intake gate, no code. Do not offer
@@ -16,7 +16,7 @@
    started by the human, so this ticket is never reported COMPLETE for a part of itself.
 4. **GATE A (ask the human) if any of:** no acceptance criteria and no design link; only
    subjective goals with no measurable anchor; the RISK SCAN found a risk-tier area (name it,
-   ask for clearance). Ask everything foreseeable in ONE batch, before work starts. When the
+   ask for clearance). Ask everything foreseeable in one batch, before work starts. When the
    criteria are missing, ask what was observed or complained about and what would show it is
    fixed; do not offer improvements you thought of as choices, because picking one turns your
    guess into the contract. With no answer that can be measured, park the run: no intake gate,
