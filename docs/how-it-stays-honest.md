@@ -609,6 +609,10 @@ breaches, and that is judgement.
 - **That the judge read the brief it was named.** The hook seals the brief as it stood at the
   dispatch; a brief edited in the seconds before the judge opens it is read unsealed, and nothing
   notices.
+- **What the repo's own trust setup holds.** `harden.js` writes deny rules, CODEOWNERS and a
+  REVIEW.md, but a Bash deny rule matches the command's text only (`git checkout .` is not
+  `git checkout -- *`), CODEOWNERS binds only once branch protection requires the review, and the
+  sandbox is off until you turn it on in your own settings. On native Windows there is no sandbox.
 - **A nested agent is recognised by its command's name.** A renamed binary, or one started by a
   script the guard does not read, is not.
 - **Runner config in an older profile.** `init.js` adds it to `riskPaths` for a new profile; a

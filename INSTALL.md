@@ -174,14 +174,16 @@ accepts harness commands only from the scripts beside its own hooks.
    `node <SKILL_DIR>/scripts/notify.js test`. Claude Code's own Remote Control works alongside.
 7. **Requirements:** Claude Code, Node ≥ 18, your stack's toolchain on PATH. Ticket/design/
    browser tools (Jira/Figma/Playwright) are optional and degrade gracefully.
-8. **Optional: the deny list.** `settings.example.json` also carries a `permissions.deny`
-   block. It is not part of the harness and nothing here depends on it. It exists because the
-   guard hooks refuse destructive and publishing commands **only while a ticket run is
-   active** — outside one this is just your repo, and the harness deliberately gets out of the
-   way. If you want the same floor in ordinary sessions, merge the block; it denies reads and
-   writes of `.env*` and `secrets/**`, plus `rm -rf`, `git push --force` and `git reset
-   --hard`. Drop any entry that fights how you work: a rule you disable in irritation protects
-   nothing, and a deny list you have stopped reading is worse than none.
+8. **The repo's own trust setup.** The guard hooks refuse destructive and publishing commands
+   only while a ticket run is active; outside one this is just your repo. `node <SKILL_DIR>/scripts/harden.js`
+   reports what the repo has for itself: deny rules in `.claude/settings.json` for commands that
+   cannot be undone and for secret files it finds by name, CODEOWNERS over the profile, the
+   Claude Code settings and the risk paths, a REVIEW.md, and the sandbox in your own settings.
+   `--write` merges the deny rules and keeps what is there; `--owner <@team>` adds CODEOWNERS
+   and `--failure "<what a bug here can cause>"` a REVIEW.md. Your own ~/.claude/settings.json
+   and branch protection are left to you: it prints the snippet and says what to require.
+   `/ticket-loop:setup` asks you each of these. Drop a rule that fights how you work: a deny list
+   you have stopped reading is worse than none.
 
 ## Test it first (do not skip)
 

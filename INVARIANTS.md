@@ -690,3 +690,12 @@ uphold" and must stay there rather than migrating into this table:
 | 479 | The scratch worktree is deleted and pruned, and the delete removes the link to the run's dependency folder, never the folder | `base_copy.js` → `withBaseCopy` | `red_at_base.test.js` :: `the scratch copy is removed and the run worktree's dependency folder is left as it was` | A recursive delete that followed the link would empty the run worktree's node_modules |
 | 480 | A recursive delete of the whole folder, or everything in it, is refused during a run in PowerShell, cmd and bash spellings | `guard_policy.js` → `commandVerdict` | `guard_wipe.test.js` :: `a recursive delete of the whole folder is refused during a run, in PowerShell, cmd and bash spellings` | It removes the run directory and the receipt chain without naming either |
 | 481 | Deleting a named folder or file is not read as a delete of the whole folder | `guard_policy.js` → `commandVerdict` | `guard_wipe.test.js` :: `deleting a named folder or file is not a delete of the whole folder` | `rm -rf dist` and `git rm -r --cached .` are ordinary work |
+
+## The repo's own trust setup
+
+| # | Invariant | Enforced by | Killed by | Why it exists |
+|---|---|---|---|---|
+| 482 | `harden.js` reports every missing deny rule, including the ignored secret files it finds by name, and prints no secret | `harden.js` → `report` | `harden.test.js` :: `the report names every missing deny rule and the secret files it found by name, and prints no secret` | A setup that reads a key to list it has put the key in the transcript |
+| 483 | `harden.js --write` merges the deny rules into the repo settings, keeps everything already there, and adds nothing twice | `harden.js` → `write` | `harden.test.js` :: `--write merges the deny rules into the repo settings, keeps what was there, and adds nothing twice` | A setup that clobbers a team's settings is one nobody runs twice |
+| 484 | CODEOWNERS is written only with an owner and REVIEW.md only with what failure means, never over an existing one | `harden.js` → `write` | `harden.test.js` :: `CODEOWNERS is written only with an owner, and REVIEW.md only with what failure means and never over one` | Both say something only the person knows |
+| 485 | Settings that are not valid JSON are left untouched, and the refusal says why | `harden.js` → `write` | `harden.test.js` :: `settings that are not valid JSON are left alone, and a one-word failure is refused` | Rewriting a file it could not parse would lose what was in it |
