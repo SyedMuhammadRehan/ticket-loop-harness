@@ -86,10 +86,27 @@ act, and never merges. Then write the answers in one call, for example:
 Run nothing when they keep what is there. Never choose for them, and never widen a choice
 later because a run would be easier with it.
 
-## 5. Tell the user where they stand
+## 5. The repo's own trust setup
+
+The loop's gates hold during a run. Outside one, and for what a rule in a prompt cannot hold, the
+repo needs its own: deny rules for commands that cannot be undone and for secret files,
+CODEOWNERS over what decides a pass, a REVIEW.md, and the sandbox. `node <SCRIPTS>/harden.js`
+reports each as ok, missing or check. Show the user its lines, then ask: may it write the deny
+rules into .claude/settings.json; who owns the files that decide a pass (a team or user handle);
+and what is the worst a bug in this repo can cause, in one sentence. Write only what they agree
+to, in one call, for example:
+
+`node <SCRIPTS>/harden.js --write --owner @acme/core --failure "an organiser sees another group's payments"`
+
+Leave out `--owner` or `--failure` when they decline. It never writes the person's own
+settings: give them the snippet it prints for ~/.claude/settings.json, and say that branch
+protection is set in GitHub, not here. On native Windows the sandbox is not available, which the
+report says.
+
+## 6. Tell the user where they stand
 
 In a few lines: the stack and test command the profile holds; the model and publishing choices
-as they now stand; what doctor and both canaries showed; anything from the review list still
+as they now stand; what harden.js wrote and what it left for them; what doctor and both canaries showed; anything from the review list still
 unanswered; and that the profile and the `.gitignore` change should be committed to the
 default branch so teammates and the CI merge check have them. Then the next command: `/ticket-loop <ticket> --dry-run` on a small ticket,
 which plans without touching code.

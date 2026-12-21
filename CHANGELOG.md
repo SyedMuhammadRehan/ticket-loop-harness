@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.72.0 — 2026-12-21
+
+- `harden.js` and a new setup step give the repo its own trust setup, outside any run: deny rules in `.claude/settings.json` for commands that cannot be undone and for secret files found by name, CODEOWNERS over the profile, Claude Code's settings and the risk paths, a REVIEW.md, and the sandbox snippet for the person's own settings. It merges and never overwrites, writes CODEOWNERS and REVIEW.md only with what only the person knows, and never reads a secret.
+
 ## 0.71.1 — 2026-12-18
 
 - The playbook and the subagent prompts say their rules in plain case: 77 emphasis capitals (ONE, ONLY, NEVER, MUST, STOP and the like) are ordinary words now, with the same meaning, since current models apply a capitalised rule more widely than intended. Verdicts, statuses, failure classes and section headers keep their capitals.
