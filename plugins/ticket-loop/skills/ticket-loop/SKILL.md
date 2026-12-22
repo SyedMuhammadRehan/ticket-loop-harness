@@ -56,8 +56,7 @@ Keep going only on their answer: `ledger.js keep-context <runDir> --reason "<the
 
 **What is mechanical, and what is yours.** Hooks and scripts enforce the caps, the freeze, the
 risk-path fence, the gates, the sealed record and publishing; README.md lists each and gives
-the reason for every rule. Yours, and visible in the report when missed: pasting
-`ledger.js verify` verbatim; GATE B; honest failure classes; keeping additions additive;
+the reason for every rule. Yours, and visible in the report when missed: GATE B; honest failure classes; keeping additions additive;
 recording dead dispatches; never recording a clearance, raise, consent or skip a human would
 not stand behind.
 

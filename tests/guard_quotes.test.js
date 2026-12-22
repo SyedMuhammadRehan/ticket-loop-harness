@@ -46,3 +46,14 @@ test('the hook reads a Bash command with Bash quoting and a PowerShell one with 
     rmDir(root);
   }
 });
+
+test('a dollar sign no shell expands is text in a sanctioned call, and one that expands is refused', () => {
+  for (const shell of ['bash', 'other']) {
+    for (const text of ['"C7: pages matching ^tools/[^/]+/index.html$; the rest stay | why: AC3"', '"C7: ends with $ | why: AC3"', '"C7: ends with x$"']) {
+      assert.strictEqual(verdict(decision(text), shell), null, `${shell}: ${text}`);
+    }
+    for (const text of ['"C7: $(whoami)"', '"C7: $HOME"', '"C7: ${HOME}"', '"C7: x$" $(whoami)', `"C7: x$" ; ${RM} ${RUN}`]) {
+      assert.notStrictEqual(verdict(decision(text), shell), null, `${shell}: ${text}`);
+    }
+  }
+});

@@ -195,6 +195,13 @@ function judge(root, runDir, verdict = 'APPROVE', label = 'ticket-loop:ticket-lo
   return ledger(root, ['verdict', runDir, verdict, ...inputs, ...findingsFor(verdict)]);
 }
 
+// The report as Stage 11 writes it, ready for its gate. Returns its path.
+function writeReport(root, runDir, { worktree = root, env, args = [] } = {}) {
+  const res = runScript(path.join(SCRIPTS_DIR, 'report.js'), [runDir, '--worktree', worktree, '--summary', 'fixture change', ...args], { cwd: root, env });
+  if (res.status !== 0) throw new Error(`report failed: ${res.stderr}`);
+  return path.join(runDir, 'report.md');
+}
+
 // The least a verdict of each kind has to carry, anchored on a criterion so no diff is needed.
 function findingsFor(verdict) {
   const kind = { BLOCK: 'BLOCK', APPROVE_WITH_COMMENTS: 'COMMENT' }[verdict];
@@ -222,5 +229,6 @@ module.exports = {
   freezeRun,
   findingsFor,
   judge,
+  writeReport,
   JUDGE_TASK,
 };

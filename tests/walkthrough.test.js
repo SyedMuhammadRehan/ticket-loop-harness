@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { rmDir, runScript, ledger, judge, draftOf, FLIPS, PASSES, SCRIPTS_DIR } = require('./helpers.js');
+const { rmDir, runScript, ledger, judge, draftOf, FLIPS, PASSES, SCRIPTS_DIR, writeReport } = require('./helpers.js');
 const helpers = require('./quick_helpers.js');
 const { TICKET, profileOf, git } = helpers;
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
@@ -162,8 +162,7 @@ test('an edit to the walkthrough or to a file it excerpts after the gate makes c
     env.tool('fill');
     assert.strictEqual(ledger(env.root, ['gate', env.runDir, 'explain']).status, 0);
     assert.strictEqual(ledger(env.root, ['gate', env.runDir, 'qa']).status, 0);
-    const report = path.join(env.runDir, 'report.md');
-    fs.writeFileSync(report, '# Report\n');
+    const report = writeReport(env.root, env.runDir, { worktree: env.wt });
     const reportGate = ledger(env.root, ['gate', env.runDir, 'report', '--evidence', report]);
     assert.strictEqual(reportGate.status, 0, reportGate.stderr);
 

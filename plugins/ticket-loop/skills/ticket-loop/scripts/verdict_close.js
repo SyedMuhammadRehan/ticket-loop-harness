@@ -9,6 +9,7 @@ const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
 const { boundsProblem, riskProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
 const walkthrough = require('./walkthrough.js');
+const { reportProblem } = require('./report.js');
 
 const VERDICTS = ['BLOCK', 'APPROVE_WITH_COMMENTS', 'APPROVE'];
 // The judge's subagent type, as the dispatch hook records it at the head of the label.
@@ -136,7 +137,7 @@ function cmdClose(runDir) {
   if (!reportGate) {
     console.error(
       `ledger close: refusing to close ${runDir} — there is no sealed "report" gate receipt.\n` +
-        `  Write report.md, then "ledger.js gate ${runDir} report --evidence ${path.join(runDir, 'report.md')}", ` +
+        `  Write report.md with report.js, then "ledger.js gate ${runDir} report --evidence ${path.join(runDir, 'report.md')}", ` +
         `then close.\n` +
         `  If this run is being abandoned rather than reported, use "ledger.js archive ${runDir}" instead.`
     );
@@ -150,6 +151,12 @@ function cmdClose(runDir) {
   const owed = walkthrough.closeProblem(runDir);
   if (owed) {
     console.error(`ledger close: refusing to close ${runDir} — ${owed}`);
+    process.exit(3);
+  }
+  // A report gated by an earlier version has no `report` record to compare with.
+  const outdated = chain.last(runDir, 'report') ? reportProblem(runDir) : null;
+  if (outdated) {
+    console.error(`ledger close: refusing to close ${runDir} — ${outdated}`);
     process.exit(3);
   }
   if (escalatedAfterVerdict(runDir)) {

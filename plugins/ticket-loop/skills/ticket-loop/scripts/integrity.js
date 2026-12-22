@@ -40,7 +40,7 @@ const STAGE_PROOF = {
   verify: { receipt: 'check', how: 'record each criterion result with "ledger.js check" first' },
   qa: { receipt: 'verdict', how: 'the judge records its own verdict with "ledger.js verdict"' },
   explain: { receipt: 'verdict', how: 'write the walkthrough (stages/explain.md), then walkthrough.js fill and check; the gate runs the check again' },
-  report: { artifact: 'report.md' },
+  report: { artifact: 'report.md', how: 'write it with report.js <runDir> --worktree <wt> --summary "<what changed>"' },
 };
 
 // Kept outside the chain file, so only the hash sealed in the dispatch shows the text is unchanged.
@@ -231,6 +231,7 @@ function integrityReport(runDir) {
       revise: (file) => !UNREVISABLE.some((re) => re.test(file)),
       addition: (file) => /(^|\/)done-additions\.md$/.test(file),
       decision: (file) => /(^|\/)decisions\.md$/.test(file),
+      report: (file) => /(^|\/)report\.md$/.test(file),
     };
     const reviseRecords = v.records.filter((r) => accounts[r.kind] && accounts[r.kind](String(r.payload.file || '').replace(/\\/g, '/')));
     const counted = new Set();

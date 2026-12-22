@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkTmpDir, rmDir, ledger, runScript, freezeRun } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, rmDir, ledger, runScript, freezeRun, writeReport } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 const PASSES = 'node -e "process.exit(0)"';
@@ -43,7 +43,7 @@ function firstRun({ close = true } = {}) {
   fs.writeFileSync(path.join(root, 'a.txt'), '2\n');
   git(root, ['commit', '-qam', 'the first ticket']);
   if (close) {
-    fs.writeFileSync(path.join(parent, 'report.md'), '# Report\n');
+    writeReport(root, parent);
     assert.strictEqual(ledger(root, ['gate', parent, 'report', '--evidence', path.join(parent, 'report.md')]).status, 0);
     assert.strictEqual(ledger(root, ['close', parent]).status, 0);
   }

@@ -27,6 +27,12 @@ What that has caught, on our bench and in use:
 - Edits to a protected auth path that a plain session made without asking.
 - Five deliberately broken fixes, each stopped every time it was shown, with the defect named.
 
+**It is process control, not a security boundary.** The gates stop an agent that drifts, cuts
+corners or forgets, and the record shows what was done. They do not contain an agent set on
+getting around them: it runs with your shell and your permissions. For that, use the OS sandbox and
+branch protection as well; the limits are listed in
+[residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly).
+
 **Best for** tickets where a wrong change is expensive: money and billing, data and migrations,
 auth, state machines, anything that removes tests. Small tickets take a lighter quick path.
 Numbers and method are in [bench/RESULTS.md](bench/RESULTS.md).
@@ -141,7 +147,6 @@ plugins/ticket-loop/
   skills/ticket-loop/
     SKILL.md                         # the playbook's router: the loop and the rules that hold in every stage
     stages/                          # one file per stage (0–11), quick.md and explain.md, read when `ledger.js next` names it — STACK-AGNOSTIC
-    report-template.md               # the evidence report's schema
     prompts/                         # implementer / fixer / adversarial-QA / walkthrough subagent prompts
     scripts/
       load_config.js                 # zero-dep profile resolver
@@ -185,7 +190,7 @@ plugins/ticket-loop/
       quick_bounds.js                # what a quick run may change, held at the verify gate and at close
       walkthrough.js                 # the walkthrough: fill pastes the excerpts, check proves them against the change
       judge_prompt.js                # the QA judge's prompt filled from the run's records
-      report.js                      # report.md written from the sealed records, verify and cost output as printed
+      report.js                      # report.md written from the sealed records; the report gate takes no other
     config.example.json              # profiles for Flutter / Python / Go — copy ONE
 settings.example.json                # manual hook registration + an OPTIONAL permissions deny list
 tests/                               # node:test suite for the scripts + hooks (node tests/run.js)

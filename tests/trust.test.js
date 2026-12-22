@@ -231,6 +231,23 @@ test('mid-run, the stop gate refuses an unapproved profile and runs none of its 
   }
 });
 
+test('a stop that waits only on the person approving the profile is refused once, then let through as not verified', () => {
+  const { home, root } = startedRun();
+  try {
+    withdraw(home);
+    const stop = (again) => run(home, STOP_GATE, [], root, { cwd: root, session_id: 's1', stop_hook_active: again });
+    assert.strictEqual(stop(false).status, 2);
+    const second = stop(true);
+    assert.strictEqual(second.status, 0, second.stderr);
+    assert.match(second.stderr, /NOT verified and this stop is NOT a pass/);
+    assert.ok(!ran(root, 'test'), 'the stop gate ran an unapproved suite');
+    assert.strictEqual(stop(false).status, 2, 'the next claim is refused again');
+  } finally {
+    rmDir(root);
+    rmDir(home);
+  }
+});
+
 test('mid-run, ledger baseline, suite, red and check run nothing for an unapproved profile', () => {
   const { home, root, runDir } = startedRun();
   try {

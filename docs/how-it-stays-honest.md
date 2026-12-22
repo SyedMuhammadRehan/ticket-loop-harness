@@ -24,7 +24,8 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   is not the non-empty file of that name inside the run dir (`intake` needs `ticket-brief.md`,
   `report` needs `report.md`, …), and stages whose product is another record are bound to it:
   `verify` needs a `check`, `qa` needs a `verdict`. `gate freeze` needs a validate receipt over
-  the same `done.md` it freezes.
+  the same `done.md` it freezes. `gate report` takes only the text `report.js` wrote from the
+  records, unedited and no older than the last result.
 - **A verdict comes from the judge** — `ledger.js verdict` binds only to a `ticket-loop-qa`
   dispatch that the hook counted after the freeze and that has no verdict yet, and it must seal
   `<runDir>/done.approved.md` (and `done-additions.md` when it exists) by path, not a copy of
@@ -827,10 +828,10 @@ Named limits, so they are not mistaken for guarantees:
   reports a record dated more than five minutes before the one ahead of it, so a record slipped
   into the past shows. A clock that was simply wrong, or a record dated in the future, does not,
   so a receipt's clock is evidence of order at most.
-- **Running the integrity check is still the loop's job on the full path.** `quick.js finish` writes
-  `report.md` with `report.js`, which pastes the `verify` output as printed; on the full path nothing
-  forces `ledger.js verify` to run, or its real output into `report.md`. Read the Integrity section
-  knowing that.
+- **The report's typed parts are the loop's word.** `report.js` writes `report.md` from the records on
+  both paths, with the `verify` output as printed, and the report gate refuses any other text, or one
+  written before the last result. The summary, the toolchain line, and the `--gap` and `--action` lines
+  are typed by the session: a gap no record shows and the session leaves out is not in the report.
 - **The chain lock is a lock directory, not a kernel lock.** Appends are serialized through it,
   so parallel dispatches do not corrupt the chain. A writer that cannot take it within 15s fails
   loudly (`CHAIN_LOCKED`) and its record is not written; a lock (directory or file) held past

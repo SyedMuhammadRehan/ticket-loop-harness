@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Write a run's report.md from its sealed records, in the template's short form. The verify and
-// cost output go in as the ledger printed them, so the report cannot say more than the chain does.
+// Write a run's report.md from its sealed records. The verify and cost output go in as
+// the ledger printed them, so the report cannot say more than the chain does.
 //
 // usage: report.js <runDir> --worktree <wt> --summary "<two lines on what changed>"
+//          [--toolchain "<line>"] [--gap "<not verified, or left open>"]... [--action "<left for the person>"]...
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
+const papercuts = require('./papercuts.js');
 const { readConfig, repoRootOf, frozenCriteria } = require('./run_core.js');
 
 const LEDGER = path.join(__dirname, 'ledger.js');
@@ -62,16 +64,69 @@ function walkthroughLine(done) {
   return w.ok ? `${w.file} (${w.required}, check passed)` : `${w.file || 'not written'} (${w.required}, NOT passed: ${(w.problems || []).join('; ')})`;
 }
 
-function buildReport({ ticket, branch, worktree, duration, profile, verify, verifyText, costText, criteria = [], skips = [], assumptions, decisions, summary }) {
+// A section the run has nothing for is left out.
+function section(title, body) {
+  const text = (Array.isArray(body) ? body.join('\n') : String(body || '')).trim();
+  return text ? [`## ${title}`, '', text, ''] : [];
+}
+
+// The behaviour a criterion asks for, without its id and command, as one table cell.
+function cellOf(text) {
+  return String(text || '').replace(/^- \[.\]\s*C\d+\s*(\([a-z]+\))?\s*:?\s*/i, '').split(/\s\|\s*run:/)[0].replace(/\|/g, '\\|').trim();
+}
+
+// What backs a criterion's last result: the command that ran, its note, the files it sealed.
+function evidenceOf(check) {
+  if (!check) return '—';
+  const ran = check.command ? `\`${check.command}\` exited ${check.exitCode}` : null;
+  const files = (check.evidence || []).map((e) => e.file);
+  return [ran, check.note, ...files].filter(Boolean).join('; ').replace(/\s+/g, ' ').replace(/\|/g, '\\|') || '—';
+}
+
+// Criteria with any result but PASS, oldest result first.
+function checkHistory(checks) {
+  const byId = new Map();
+  for (const c of checks) byId.set(c.id, [...(byId.get(c.id) || []), c.result]);
+  return [...byId].filter(([, results]) => results.some((r) => r !== 'PASS')).map(([id, results]) => `- ${id}: ${results.join(' → ')}`);
+}
+
+function judgeRounds(records) {
+  const scopes = records.filter((r) => r.kind === 'scope');
+  return records.filter((r) => r.kind === 'verdict').map((v) => {
+    const scope = scopes.filter((s) => s.seq < v.seq).pop();
+    const outside = (scope && scope.payload.outsideScope) || [];
+    return `- seq ${v.seq}, ${scope ? scope.payload.scope : 'scope not recorded'}: ${v.payload.verdict}${outside.length ? `; changed outside every declared slice: ${outside.join(', ')}` : ''}`;
+  });
+}
+
+// The parts of approach.md that say what was chosen and what changed since.
+function designOf(approach) {
+  return String(approach || '').split(/^(?=## )/m).filter((part) => /^## (Chosen|Revisions)\b/.test(part)).map((part) => part.replace(/^## /, '### ').trim()).join('\n\n');
+}
+
+function tokensLine(costText) {
+  try {
+    const { main, agents } = JSON.parse(costText).sessionLogs;
+    return `Tokens: ${main.total} main session (${main.calls} calls, ${main.contextAvg} context per call) + ${agents.total} agents`;
+  } catch {
+    return 'Tokens: not measured';
+  }
+}
+
+function buildReport({ ticket, branch, worktree, duration, profile, verify, verifyText, costText, criteria = [], skips = [], assumptions, decisions, summary, records = [], approach, cuts = [], screenshots = [], toolchain, openGaps = [], actions = [] }) {
   const done = verify.completeness || null;
   const counters = verify.counters || {};
   const verdict = counters.verdict || null;
   const facts = new Map(criteria.map((c) => [c.id, c]));
+  const lastCheck = new Map(records.filter((r) => r.kind === 'check').map((r) => [r.payload.id, r.payload]));
+  const added = new Set(records.filter((r) => r.kind === 'addition').map((r) => r.payload.id));
   const rows = ((done && done.criteria) || []).map(
-    (c) => `| ${c.id} | ${(facts.get(c.id) || {}).kind || '?'} | ${c.result} | ${c.by || '—'} | ${c.atHead === true ? 'yes' : c.atHead === false ? 'no' : 'n/a'} |`
+    (c) => `| ${c.id}${added.has(c.id) ? ' (added after the freeze)' : ''} | ${cellOf((facts.get(c.id) || {}).text)} | ${(facts.get(c.id) || {}).kind || '?'} | ${c.result} | ${c.by || '—'} | ${c.atHead === true ? 'yes' : c.atHead === false ? 'no' : 'n/a'} | ${evidenceOf(lastCheck.get(c.id))} |`
   );
   const findings = (counters.findings || []).map((f) => `- [${f.severity}] ${f.anchor} — ${f.text}${f.origin ? ` (${f.origin})` : ''}`);
   const gaps = done ? knownGaps({ done, criteria, skips }) : ['the record could not be read, so nothing is shown as verified'];
+  const revisions = (verify.revisions || []).map((r) => `- ${r.file} — ${r.reason}`);
+  const rounds = judgeRounds(records);
   const verifyCommands = (profile.verify || {});
   const lines = [
     `# Ticket Loop Report — ${ticket}`,
@@ -81,6 +136,7 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     `Duration: ${duration} | Dispatches: ${counters.dispatches ?? '?'}/${counters.maxDispatches ?? '?'} | Re-plans: ${counters.replans ?? '?'}/${counters.maxReplans ?? '?'}`,
     `Profile: stack=${profile.stack}, ticketSource=${profile.ticketSource}, designSource=${profile.designSource}`,
     `Verify commands: analyze=\`${verifyCommands.analyze || 'none'}\` test=\`${verifyCommands.test || 'none'}\``,
+    ...(toolchain ? [`Toolchain: ${toolchain}`] : []),
     ...(done && done.quick ? ['Path: quick'] : []),
     `Walkthrough: ${walkthroughLine(done)}`,
     '',
@@ -93,18 +149,24 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     fenced(verifyText),
     `Integrity: ${verify.intact ? 'INTACT' : `TAMPERED — ${(verify.problems || []).join('; ')}`}`,
     `Stage receipts: ${(counters.gates || []).join(', ') || 'none'}`,
+    ...(verify.restartedFrom ? [`Restarted from: ${verify.restartedFrom.retired}`] : []),
     '',
+    ...section('Revisions', revisions),
     '## Criteria evidence',
     '',
-    '| # | kind | result | method | at the tip |',
-    '|---|---|---|---|---|',
+    '| # | criterion | kind | result | method | at the tip | evidence |',
+    '|---|---|---|---|---|---|---|',
     ...rows,
     '',
+    ...section('Screenshots', screenshots.map((f) => `- ${f}`)),
+    ...section('Check history', checkHistory(records.filter((r) => r.kind === 'check').map((r) => r.payload))),
     '## QA verdict',
     '',
     `Verdict: ${verdict ? verdict.replace(/_/g, ' ') : 'none'}`,
     ...(findings.length ? findings : ['- no findings']),
     '',
+    ...section('QA rounds', rounds),
+    ...section('Design', designOf(approach)),
     '## Decisions',
     '',
     (decisions || '').trim() || '- none recorded',
@@ -115,9 +177,12 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     '',
     '## Known gaps',
     '',
-    ...(gaps.length ? gaps.map((g) => `- ${g}`) : ['- none']),
+    ...(gaps.length + openGaps.length ? [...gaps, ...openGaps].map((g) => `- ${g}`) : ['- none']),
     '',
+    ...section('Papercuts', cuts.map((c) => `- ${c.title}: ${c.happened || 'what happened is not recorded'} → ${c.fix || 'no fix named'}`)),
     '## Cost',
+    '',
+    tokensLine(costText),
     '',
     fenced(costText),
     '## Manual actions',
@@ -125,9 +190,37 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     profile.commits === false
       ? '- Apply the patch, review it and commit it; the loop committed nothing'
       : '- Review the branch and merge it; the loop never merges',
+    ...actions.map((a) => `- ${a}`),
     '',
   ];
   return lines.join('\n');
+}
+
+// A report written before one of these shows results the run has moved past.
+const REPORTED_KINDS = ['check', 'suite', 'verdict', 'addition', 'decision', 'revise'];
+
+// The first kind of record made since the report that it does not show, or undefined.
+function recordedSince(runDir, written) {
+  const explained = chain.ofKind(runDir, 'gate').filter((r) => r.payload.stage === 'explain').pop();
+  return [...REPORTED_KINDS.map((kind) => chain.last(runDir, kind)), explained].find((r) => r && r.seq > written.seq);
+}
+
+function isStale(runDir) {
+  const written = chain.last(runDir, 'report');
+  return Boolean(written && recordedSince(runDir, written));
+}
+
+// Why report.md is not the one report.js wrote from the records as they stand, or null.
+function reportProblem(runDir) {
+  const written = chain.last(runDir, 'report');
+  if (!written) return 'report.js did not write this report.md, so nothing ties it to the record';
+  if (written.payload.sha256 !== chain.sha256File(path.join(runDir, 'report.md'))) return 'report.md was edited after report.js wrote it; what the records cannot say goes in with --summary, --gap and --action';
+  const later = recordedSince(runDir, written);
+  return later ? `a ${later.payload.stage ? `${later.payload.stage} gate` : later.kind} was recorded at seq ${later.seq}, after the report was written at seq ${written.seq}; run report.js again` : null;
+}
+
+function filesIn(dir) {
+  return fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => path.join(dir, f).replace(/\\/g, '/')) : [];
 }
 
 function readOr(file, fallback) {
@@ -140,7 +233,8 @@ function readOr(file, fallback) {
 
 function main() {
   const argv = process.argv.slice(2);
-  const valueOf = (flag) => (argv.indexOf(flag) >= 0 ? argv[argv.indexOf(flag) + 1] : undefined);
+  const valuesOf = (flag) => argv.flatMap((a, i) => (a === flag && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
+  const valueOf = (flag) => valuesOf(flag)[0];
   const worktree = valueOf('--worktree');
   const summary = valueOf('--summary');
   const runDir = argv[0];
@@ -151,8 +245,8 @@ function main() {
   if (!runDir || runDir.startsWith('--') || !chain.exists(runDir)) refuse('needs the run dir of a run with a chain');
   if (!worktree || !summary || !summary.trim()) refuse('needs --worktree and --summary');
   const out = path.join(runDir, 'report.md');
-  // The report gate seals this file's hash.
-  if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === 'report')) refuse(`${out} is already gated; a gated report is not rewritten`);
+  const gated = chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === 'report');
+  if (chain.last(runDir, 'close') || (gated && !isStale(runDir))) refuse(`${out} is already gated and nothing was recorded since; a gated report is not rewritten`);
 
   const root = repoRootOf(runDir);
   const ledger = (args) => spawnSync(process.execPath, [LEDGER, ...args], { cwd: root, encoding: 'utf8', maxBuffer: MAX_CHILD_OUTPUT });
@@ -170,15 +264,25 @@ function main() {
     verify: JSON.parse(verified.stdout),
     verifyText: verified.stdout,
     costText: cost.status === 0 ? cost.stdout : `ledger.js cost failed:\n${cost.stderr}`,
-    criteria: frozenCriteria(runDir).map((c) => ({ id: c.id, kind: c.kind, note: notes.get(c.id) || null })),
+    criteria: frozenCriteria(runDir).map((c) => ({ id: c.id, kind: c.kind, text: c.text, note: notes.get(c.id) || null })),
     skips: chain.ofKind(runDir, 'skip').map((r) => r.payload),
     assumptions: readOr(path.join(runDir, 'assumptions.md'), ''),
     decisions: readOr(path.join(runDir, 'decisions.md'), ''),
     summary,
+    records,
+    approach: readOr(path.join(runDir, 'approach.md'), ''),
+    cuts: papercuts.readRun(runDir).entries,
+    screenshots: filesIn(path.join(runDir, 'screenshots')),
+    toolchain: valueOf('--toolchain'),
+    openGaps: valuesOf('--gap'),
+    actions: valuesOf('--action'),
   });
   fs.writeFileSync(out, text);
-  console.log(`report: ${out}`);
+  chain.append(runDir, 'report', { file: out.replace(/\\/g, '/'), sha256: chain.sha256File(out), reason: 'report.js wrote it again from later records' });
+  const said = (name) => (new RegExp(`^${name}: .*`, 'm').exec(text) || [''])[0];
+  const gaps = text.slice(text.indexOf('## Known gaps')).split(/\n(?=## )/)[0].replace('## Known gaps', 'Known gaps:').replace(/\n\n/g, '\n').trim();
+  console.log(`report: ${out}\n${said('Status')}\n${said('Integrity')}\n${gaps}`);
 }
 
 if (require.main === module) main();
-module.exports = { buildReport };
+module.exports = { buildReport, reportProblem, isStale };

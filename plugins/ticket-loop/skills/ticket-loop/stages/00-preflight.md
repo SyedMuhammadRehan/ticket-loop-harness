@@ -9,8 +9,8 @@ run is CLOSED: offer this, never a restart). It is a run of its own: `<TICKET>` 
 `<TICKET>-f<N>` (the next free N), its worktree comes from the tip of `ticket/<first ticket>`, and
 step 5 adds `--stack-on ticket/<first ticket> --follow-up-of <first ticket>`. The request is the
 ticket. At intake, always ask the person one question showing the new criteria you propose and the
-first run's checks carried forward, and wait for yes or a correction. Then `skip survey`,
-`skip design` and `skip approach`, each "follow-up of <first ticket>". Stage 6's done-list carries
+first run's checks carried forward, and wait for yes or a correction. Then
+`skip <runDir> survey,design,approach "follow-up of <first ticket>"`. Stage 6's done-list carries
 every command check of the first run with its `run:` unchanged, plus the new criteria; the
 validator refuses one that drops any. The judge reviews the follow-up's diff from its base.
 

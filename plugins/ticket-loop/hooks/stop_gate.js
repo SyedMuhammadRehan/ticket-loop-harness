@@ -673,6 +673,16 @@ async function main() {
   }
 
   const trust = runActive ? lib.profileTrust(root) : { trusted: true };
+  // Only a person can approve a profile, so refusing the same stop again changes nothing.
+  if (!trust.trusted && input.stop_hook_active && state.consecutiveBlocks >= 1 && runProblems(activeRuns).length === 0) {
+    const text = `stop_gate: the run is NOT verified and this stop is NOT a pass: ${trust.message}\n  It waits on the person's approval; tell them so.`;
+    console.error(text);
+    writeState(root, { sessionId: state.sessionId, consecutiveBlocks: 0 });
+    const sent = await lib.notifyOnce(root, 'stop-untrusted', ESCAPE_NOTIFY_MS, `ticket-loop in ${path.basename(root)}: ${text}`);
+    if (sent.error) console.error(`stop_gate: could not notify (${sent.error})`);
+    process.exitCode = 0;
+    return;
+  }
   const problems = [...runProblems(activeRuns), ...(trust.trusted ? [] : [`stop_gate: the run's suite is NOT verified: ${trust.message}`])];
   const failures = problems.map((message) => ({ message }));
   if (problems.length === 0) {

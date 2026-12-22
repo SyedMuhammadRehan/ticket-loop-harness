@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { HOOKS_DIR, SCRIPTS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches } = require('./helpers.js');
+const { HOOKS_DIR, SCRIPTS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, writeReport } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { REQUIRED_LEDGER_PROTOCOL } = require(path.join(HOOKS_DIR, 'dispatch_guard.js'));
 
@@ -200,6 +200,7 @@ test('writing report.md does NOT release the budget — only a sealed close does
     assert.ok(noReceipt.stderr.includes('no sealed "report" gate receipt'), noReceipt.stderr);
     assert.strictEqual(dispatch(root).status, 2, 'a failed close must not release anything');
 
+    writeReport(root, runDir);
     assert.strictEqual(
       ledger(root, ['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]).status,
       0
@@ -229,7 +230,7 @@ test('the close marker is write-protected, so the run cannot be ended by hand', 
 test('close refuses twice, so a run cannot be re-closed to paper over a re-open', () => {
   const { root, runDir } = setup();
   try {
-    fs.writeFileSync(path.join(runDir, 'report.md'), '# report\n');
+    writeReport(root, runDir);
     ledger(root, ['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]);
     assert.strictEqual(ledger(root, ['close', runDir]).status, 0);
     const again = ledger(root, ['close', runDir]);

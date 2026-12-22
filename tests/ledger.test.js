@@ -18,7 +18,7 @@ const {
   FLIPS,
   draftOf,
   freezeRun,
-  judge, JUDGE_TASK,
+  judge, JUDGE_TASK, writeReport,
 } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -49,7 +49,7 @@ function reportedRun() {
   assert.strictEqual(verdict.status, 0, verdict.stderr);
   const qaSeq = chain.last(runDir, 'verdict').payload.dispatchSeq;
   ok(['gate', runDir, 'qa', '--evidence', brief]);
-  const report = write('report.md', '# Report\n');
+  const report = writeReport(root, runDir);
   ok(['gate', runDir, 'report', '--evidence', report]);
   return { root, runDir, qaSeq, report };
 }
