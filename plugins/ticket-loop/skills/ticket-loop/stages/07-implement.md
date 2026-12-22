@@ -24,7 +24,7 @@ on an inline slice, all in one call: `node <SKILL_DIR>/scripts/ledger.js decisio
 reads them.
 **When a dispatch returns**, seal what it cost, using the total tokens and duration the Agent
 tool reports on completion and never an estimate:
-`node <SKILL_DIR>/scripts/ledger.js outcome <runDir> <seq> ok "<note>" --tokens <n> --ms <n>`
+`node <SKILL_DIR>/scripts/ledger.js outcome <runDir> <seq> ok "<note>" --tokens <n> --ms <n>` (`<seq>` is the one `ledger.js dispatch` printed)
 
 **Implementer dispatch:** `prompts/implementer.md`, filling `{TICKET}`, `{WORKTREE_PATH}`, `{RUN_DIR}`, `{SCRIPTS_DIR}`,
 `{SLICE}` (the criterion text), `{SLICE_ID}` (e.g. C3), `{DONE_LIST}` (done.md plus

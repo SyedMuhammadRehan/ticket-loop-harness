@@ -82,6 +82,7 @@ const { dispatchCount, counters, tokenStats, mirrorBudget, cmdCost } = require('
 const { cmdQaScope } = require('./qa_scope.js');
 const { sameAgentType, dispatchPairs, openDispatches } = require('./dispatches.js');
 const walkthrough = require('./walkthrough.js');
+const { reportProblem } = require('./report.js');
 const { cmdBrief } = require('./judge_prompt.js');
 
 // Bumped when the contract between the hooks and this script changes (chain-backed counters,
@@ -138,8 +139,8 @@ function cmdDispatch(runDir, label, opts) {
   const counted = chain.withLock(runDir, () => {
     const { count } = dispatchCount(runDir);
     if (count >= maxDispatches) return { refused: count };
-    chain.appendUnlocked(runDir, 'dispatch', payload);
-    return { used: dispatchCount(runDir).count };
+    const { seq } = chain.appendUnlocked(runDir, 'dispatch', payload);
+    return { seq, used: dispatchCount(runDir).count };
   });
   if (counted.refused !== undefined) {
     console.error(
@@ -148,7 +149,7 @@ function cmdDispatch(runDir, label, opts) {
     process.exit(2);
   }
   mirrorBudget(runDir);
-  console.log(`ledger: dispatch OK — ${counted.used}/${maxDispatches} used`);
+  console.log(`ledger: dispatch OK at seq ${counted.seq} — ${counted.used}/${maxDispatches} used`);
 }
 
 function cmdReplan(runDir, reason) {
@@ -227,7 +228,7 @@ function cmdGate(runDir, stage, evidence) {
   }
 
   if (stage === 'report') {
-    const owed = walkthrough.closeProblem(runDir);
+    const owed = walkthrough.closeProblem(runDir) || reportProblem(runDir);
     if (owed) refuse(owed);
   }
   let explained = null;
@@ -242,6 +243,16 @@ function cmdGate(runDir, stage, evidence) {
 
   chain.append(runDir, 'gate', { stage, evidence: hashed, ...(explained ? { walkthrough: explained } : {}) });
   console.log(`ledger: gate "${stage}" recorded${hashed.length ? ` (${hashed.length} evidence file(s) sealed)` : ''}`);
+  if (stage === 'survey') skipDesignWithoutSource(runDir);
+}
+
+// The profile already answers whether there is a design to read.
+function skipDesignWithoutSource(runDir) {
+  const settled = [...chain.ofKind(runDir, 'gate'), ...chain.ofKind(runDir, 'skip')].some((r) => r.payload.stage === 'design');
+  if (settled || readConfig(runDir).designSource !== 'none') return;
+  const reason = 'LOGIC-ONLY: the profile sets designSource to none';
+  chain.append(runDir, 'skip', { stage: 'design', reason });
+  console.log(`ledger: stage "design" skipped — ${reason}`);
 }
 
 // Asked once, before the freeze, so the answer cannot become "no" once the work is known.
@@ -420,9 +431,11 @@ function cmdOutcome(runDir, seqArg, outcome, note, opts) {
   const seq = Number(seqArg);
   const target = chain.records(runDir).find((r) => r.seq === seq);
   if (!target || target.kind !== 'dispatch') {
+    const settled = new Set(chain.ofKind(runDir, 'outcome').map((r) => r.payload.dispatchSeq));
+    const owed = dispatchPairs(runDir).filter((d) => !d.seqs.some((s) => settled.has(s)));
     console.error(
       `ledger outcome: seq ${seqArg} is ${target ? `a "${target.kind}" record` : 'not in the chain'}, not a dispatch.\n` +
-        `  "ledger.js status ${runDir}" and the chain list the dispatch seqs.`
+        `  Dispatches with no outcome: ${owed.map((d) => `${d.seqs[0]} (${d.label || 'unlabelled'})`).join(', ') || 'none'}.`
     );
     process.exit(1);
   }
@@ -491,7 +504,8 @@ function cmdRequire(runDir, stage) {
 // A stage passed over leaves a sealed reason, so the record shows a decision where a gate would
 // have been and `next` can tell "skipped" from "not reached".
 const MIN_SKIP_REASON = 8;
-function cmdSkip(runDir, stage, reason) {
+// Every stage is checked before any is recorded, so a refused one leaves none half-skipped.
+function cmdSkip(runDir, stageArg, reason) {
   requireChain(runDir);
   requireOpen(runDir, 'skip');
   const refuse = (why) => {
@@ -499,13 +513,19 @@ function cmdSkip(runDir, stage, reason) {
     process.exit(1);
   };
   const skippable = Object.keys(require('./next.js').SKIPPABLE);
-  if (!skippable.includes(stage)) refuse(`"${stage}" cannot be skipped; only ${skippable.join(', ')} can`);
-  if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === stage)) refuse(`"${stage}" already has a gate receipt; it happened`);
-  if (chain.ofKind(runDir, 'skip').some((r) => r.payload.stage === stage)) refuse(`"${stage}" is already recorded as skipped`);
+  const stages = [...new Set(String(stageArg).split(','))];
+  for (const stage of stages) {
+    if (!skippable.includes(stage)) refuse(`"${stage}" cannot be skipped; only ${skippable.join(', ')} can`);
+    if (chain.ofKind(runDir, 'gate').some((r) => r.payload.stage === stage)) refuse(`"${stage}" already has a gate receipt; it happened`);
+    if (chain.ofKind(runDir, 'skip').some((r) => r.payload.stage === stage)) refuse(`"${stage}" is already recorded as skipped`);
+  }
   const why = String(reason || '').trim();
-  if (why.replace(/[^a-z0-9]/gi, '').length < MIN_SKIP_REASON) refuse(`need the reason "${stage}" does not apply to this ticket`);
-  chain.append(runDir, 'skip', { stage, reason: why });
-  console.log(`ledger: stage "${stage}" skipped — ${why}`);
+  if (why.replace(/[^a-z0-9]/gi, '').length < MIN_SKIP_REASON) refuse(`need the reason "${stageArg}" does not apply to this ticket`);
+  for (const stage of stages) {
+    chain.append(runDir, 'skip', { stage, reason: why });
+    console.log(`ledger: stage "${stage}" skipped — ${why}`);
+  }
+  if (stages.includes('survey')) skipDesignWithoutSource(runDir);
 }
 
 // Read-only, and never an error for an ordinary state: the playbook asks this before every stage.

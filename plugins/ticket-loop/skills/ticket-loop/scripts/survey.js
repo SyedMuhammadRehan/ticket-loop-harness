@@ -2,7 +2,7 @@
 // Writes the top of a run's codebase-map.md: the plugin's own outline of the paths given,
 // stamped with the commit it was read from so a reader can tell whether the tree has moved.
 //
-// usage: survey.js <runDir> [--worktree <path>] [--paths <dir>[,<dir>]]
+// usage: survey.js <runDir> [--worktree <path>] [--paths <dir>[,<dir>...] [<dir>...]]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -67,7 +67,8 @@ function main() {
   }
   const tree = path.resolve(worktree || '.');
   const head = outline.headSha(tree);
-  const paths = pathsArg ? pathsArg.split(',').map((p) => p.trim()).filter(Boolean) : ['.'];
+  const named = [pathsArg, ...argv.slice(1)].filter(Boolean).flatMap((p) => p.split(',')).map((p) => p.trim()).filter(Boolean);
+  const paths = named.length ? named : ['.'];
   const res = fromOutline(tree, paths);
   const source = `outline.js ${paths.join(' ')}`;
   writeMap(runDir, source, head, res.body, res.notes);

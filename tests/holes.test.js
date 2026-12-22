@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { HOOKS_DIR, SCRIPTS_DIR, RUNNABLE_CONFIG, rmDir, runScript, ledger, judge, mkRun, freezeRun, settleDispatches } = require('./helpers.js');
+const { HOOKS_DIR, SCRIPTS_DIR, RUNNABLE_CONFIG, rmDir, runScript, ledger, judge, mkRun, freezeRun, settleDispatches, writeReport } = require('./helpers.js');
 const Q = require('./quick_helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const policy = require(path.join(HOOKS_DIR, 'guard_policy.js'));
@@ -158,8 +158,7 @@ test('close refuses a run whose change reached riskPaths after the verify gate',
     settleDispatches(env.root, env.runDir);
     ok(ledger(env.root, ['gate', env.runDir, 'qa']), 'qa');
     env.write('src/auth/login.js', 'module.exports = () => true;\n');
-    const report = path.join(env.runDir, 'report.md');
-    fs.writeFileSync(report, '# Report\n');
+    const report = writeReport(env.root, env.runDir, { worktree: env.wt });
     ok(ledger(env.root, ['gate', env.runDir, 'report', '--evidence', report]), 'report');
     const close = ledger(env.root, ['close', env.runDir]);
     assert.notStrictEqual(close.status, 0);

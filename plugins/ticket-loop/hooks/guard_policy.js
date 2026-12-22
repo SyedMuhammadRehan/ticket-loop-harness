@@ -310,13 +310,16 @@ function withoutBashEscapes(s) {
   return out;
 }
 
+// A `$` ahead of one of these expands to nothing in bash and in PowerShell: the end of a regex, say.
+const LITERAL_DOLLAR = /\$(?=[\s;,.|\/"])/g;
+
 // memory.js writes only to the file it is given; the lesson after it is text, and may name a script.
 const MEMORY_PATH_ARGS = 2;
 
 function isSanctioned(statement, opts = {}) {
   const s = stripNullRedirection(opts.shell === 'bash' ? withoutBashEscapes(String(statement)) : statement);
   if (/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ''))) return false;
-  if (SHELL_META.test(maskQuoted(s))) return false;
+  if (SHELL_META.test(maskQuoted(s.replace(LITERAL_DOLLAR, '_')))) return false;
   const words = shellWords(s);
   if (words.length < 2 || !/^node(\.exe)?$/i.test(baseName(words[0]))) return false;
   const script = words[1];

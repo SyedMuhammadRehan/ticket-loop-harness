@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SCRIPTS_DIR, HOOKS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, RUNNABLE_CONFIG, PASSES, FLIPS, findingsFor } = require('./helpers.js');
+const { SCRIPTS_DIR, HOOKS_DIR, mkRun, rmDir, runScript, ledger, settleDispatches, RUNNABLE_CONFIG, PASSES, FLIPS, findingsFor, writeReport } = require('./helpers.js');
 
 const VALIDATE = path.join(SCRIPTS_DIR, 'validate_done.js');
 const FREEZE = path.join(SCRIPTS_DIR, 'freeze_done.js');
@@ -118,7 +118,7 @@ test('a run that follows the playbook completes with an intact, fully-receipted 
     settleDispatches(root, runDir);
 
     // Stage 11 — report, then CLOSE. The run stays active until it is closed.
-    fs.writeFileSync(path.join(runDir, 'report.md'), '# Report — T-1\nStatus: COMPLETE\n');
+    writeReport(root, runDir);
     ok(['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]);
 
     const verify = ledger(root, ['verify', runDir]);

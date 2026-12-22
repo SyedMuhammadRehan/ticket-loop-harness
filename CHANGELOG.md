@@ -2,6 +2,13 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.73.0 — 2026-12-22
+
+- `report.js` writes `report.md` on the full path too, with the design, check history, judge rounds and papercuts, and the report gate refuses a report it did not write, one edited afterwards, or one older than the last result. The hand-filled template is gone. In the Kameti T7 run, writing that file by hand was 10,515 output tokens in one turn.
+- `ledger.js dispatch` prints the seq `outcome` takes, and a wrong seq is answered with the ones still owed. `ledger.js skip` takes several stages in one call, and a profile with `designSource: none` seals the design skip as the survey is settled.
+- Papercuts from real runs: a literal `$` in quoted text (a regex, say) no longer has a harness call refused; `survey.js --paths` maps space-separated paths; the stop gate refuses a stop once, not three times, when all it waits for is the person approving the profile.
+- The README says near the top that this is process control, not a security boundary.
+
 ## 0.72.1 — 2026-12-21
 
 - Stage 6 asks for the strongest check the repo already has for each behaviour (a conformance suite or reference comparison, then integration or end-to-end, then unit), and the implementer does not create or extend Markdown files a criterion did not ask for.

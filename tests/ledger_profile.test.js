@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkTmpDir, mkRun, rmDir, ledger, settleDispatches, RUNNABLE_CONFIG, freezeRun, judge } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, mkRun, rmDir, ledger, settleDispatches, RUNNABLE_CONFIG, freezeRun, judge, writeReport } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 const PROFILE_REL = path.join('.agents', 'ticket-loop.config.json');
@@ -30,7 +30,7 @@ function closedRun(beforeClose = () => {}) {
   assert.strictEqual(judge(root, runDir, 'APPROVE').status, 0);
   settleDispatches(root, runDir);
   beforeClose(root, runDir);
-  fs.writeFileSync(path.join(runDir, 'report.md'), '# Report\n');
+  writeReport(root, runDir);
   ok(root, ['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]);
   ok(root, ['close', runDir]);
   return { root, runDir };

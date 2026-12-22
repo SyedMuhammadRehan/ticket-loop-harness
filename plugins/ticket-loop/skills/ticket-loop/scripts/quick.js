@@ -16,6 +16,7 @@ const attest = require('./attest.js');
 const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./dispatches.js');
 const { writeBrief } = require('./judge_prompt.js');
 const walkthrough = require('./walkthrough.js');
+const { isStale } = require('./report.js');
 const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, runContent, CRITERION_HEAD } = require('./run_core.js');
 
 const USAGE =
@@ -412,10 +413,8 @@ function finish(argv) {
     ledger('gate qa', ['gate', 'qa']);
     ledger('require qa', ['require', 'qa']);
   }
-  if (!gated('report')) {
-    step('report', [path.join(__dirname, 'report.js'), runDir, '--worktree', wt, '--summary', summary]);
-    ledger('gate report', ['gate', 'report', '--evidence', report]);
-  }
+  if (!gated('report') || (!closed && isStale(runDir))) step('report', [path.join(__dirname, 'report.js'), runDir, '--worktree', wt, '--summary', summary]);
+  if (!gated('report')) ledger('gate report', ['gate', 'report', '--evidence', report]);
   if (!closed) ledger('close', ['close']);
   handOver(step, ledger, runDir, wt);
   process.stdout.write(`report: ${shown(report)}\n`);

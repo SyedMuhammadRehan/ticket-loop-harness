@@ -23,7 +23,7 @@ const {
   FAILS,
   draftOf,
   freezeRun,
-  judge, JUDGE_TASK,
+  judge, JUDGE_TASK, writeReport,
 } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -50,7 +50,7 @@ function closedWith(checks, draft = draftOf()) {
   for (const [id, result, by] of checks) ok(run.root, ['check', run.runDir, id, result, '--by', by, '--cwd', run.root]);
   sealSuite(run.root, run.runDir);
   assert.strictEqual(judge(run.root, run.runDir, 'APPROVE').status, 0);
-  fs.writeFileSync(path.join(run.runDir, 'report.md'), '# Report\n');
+  writeReport(run.root, run.runDir);
   ok(run.root, ['gate', run.runDir, 'report', '--evidence', path.join(run.runDir, 'report.md')]);
   settleDispatches(run.root, run.runDir);
   ok(run.root, ['close', run.runDir]);
@@ -228,7 +228,7 @@ test('verify says whether the run passed: an intact record of failure or of noth
   const passed = closedWith([['C1', 'PASS', 'command'], ['C2', 'PASS', 'command']]);
   try {
     ok(bare.root, ['init', bare.runDir, 'abc']);
-    fs.writeFileSync(path.join(bare.runDir, 'report.md'), '# Report\n');
+    writeReport(bare.root, bare.runDir);
     ok(bare.root, ['gate', bare.runDir, 'report', '--evidence', path.join(bare.runDir, 'report.md')]);
     ok(bare.root, ['close', bare.runDir]);
     const onlyReport = JSON.parse(ledger(bare.root, ['verify', bare.runDir]).stdout);

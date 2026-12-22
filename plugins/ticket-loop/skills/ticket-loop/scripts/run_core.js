@@ -204,6 +204,7 @@ function frozenCriteria(runDir) {
     const run = RUN_TAG.exec(text);
     return {
       id: CRITERION_HEAD.exec(text)[1].toUpperCase(),
+      text,
       kind: kind ? kind[1].toLowerCase() : null,
       run: run ? run[1].trim().replace(/^`(.+)`$/, '$1') : null,
       evidence: run && run[2] ? run[2].trim().replace(/^`(.+)`$/, '$1') : null,

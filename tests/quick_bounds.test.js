@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { mkTmpDir, rmDir, ledger, settleDispatches, freezeRun, judge, SCRIPTS_DIR } = require('./helpers.js');
+const { mkTmpDir, rmDir, ledger, settleDispatches, freezeRun, judge, SCRIPTS_DIR, writeReport } = require('./helpers.js');
 const { resolve } = require(path.join(SCRIPTS_DIR, 'load_config.js'));
 
 function git(cwd, args) {
@@ -56,7 +56,7 @@ function setup({ config = {}, quick = 'one-line rounding fix in one module' } = 
     return ledger(root, ['gate', runDir, 'verify']);
   };
   const close = () => {
-    fs.writeFileSync(path.join(runDir, 'report.md'), '# report\n');
+    writeReport(root, runDir);
     const gate = ledger(root, ['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]);
     assert.strictEqual(gate.status, 0, gate.stderr);
     return ledger(root, ['close', runDir]);
@@ -168,6 +168,7 @@ test('after escalate the bounds no longer apply, and close refuses until a judge
     assert.strictEqual(env.verifyGate().status, 0, 'no bound holds an escalated run');
     assert.strictEqual(judge(env.root, env.runDir).status, 0);
     settleDispatches(env.root, env.runDir);
+    writeReport(env.root, env.runDir);
     const closed = ledger(env.root, ['close', env.runDir]);
     assert.strictEqual(closed.status, 0, closed.stderr);
   } finally {

@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, mkTmpDir, rmDir, runScript, JUDGE_TASK, findingsFor } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, rmDir, runScript, JUDGE_TASK, findingsFor, writeReport } = require('./helpers.js');
 
 const LEDGER = path.join(SCRIPTS_DIR, 'ledger.js');
 const PUBLISH = path.join(SCRIPTS_DIR, 'publish.js');
@@ -92,7 +92,7 @@ function finishedRun(t, opts = {}) {
   ok(['verdict', runDir, opts.verdict || 'APPROVE', '--inputs', path.join(runDir, 'done.approved.md'), '--inputs', path.join(runDir, 'done-additions.md'), '--inputs', path.join(runDir, 'decisions.md'), ...findingsFor(opts.verdict || 'APPROVE')]);
   ok(['outcome', runDir, String(qaSeq), 'ok']);
   ok(['gate', runDir, 'qa', '--evidence', brief]);
-  const report = write('report.md', '# Ticket Loop Report — T-1\n\nStatus: COMPLETE\n');
+  const report = writeReport(root, runDir, { worktree: wt });
   ok(['gate', runDir, 'report', '--evidence', report]);
   if (!opts.leaveOpen) ok(['close', runDir]);
   return { root, bare, wt, runDir, ledger };

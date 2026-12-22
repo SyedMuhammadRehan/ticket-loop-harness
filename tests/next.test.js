@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SCRIPTS_DIR, mkRun, rmDir, ledger, freezeRun, judge, settleDispatches } = require('./helpers.js');
+const { SCRIPTS_DIR, mkRun, rmDir, ledger, freezeRun, judge, settleDispatches, writeReport } = require('./helpers.js');
 
 const VERIFY = { test: 'node tests.js', analyze: 'node lint.js' };
 const DRAFT =
@@ -104,7 +104,7 @@ test('next walks a run from preflight to closed, naming each stage file in turn'
     ok(root, ['gate', runDir, 'qa']);
     assert.strictEqual(next(root, runDir).stage, 11);
 
-    fs.writeFileSync(path.join(runDir, 'report.md'), '# Report\n');
+    writeReport(root, runDir);
     ok(root, ['gate', runDir, 'report', '--evidence', path.join(runDir, 'report.md')]);
     assert.match(next(root, runDir).why, /close the run/);
     ok(root, ['close', runDir]);

@@ -56,18 +56,18 @@ test("a quick run from begin to finish passes ledger verify, and its chain holds
 test('the written report carries the verify output byte for byte', () => {
   const env = judged();
   try {
+    const verifyText = env.verify().stdout;
+    const costText = ledger(env.root, ['cost', env.runDir, '--worktree', env.wt]).stdout;
     const res = runScript(REPORT, [env.runDir, '--worktree', env.wt, '--summary', SUMMARY], { cwd: env.root });
     assert.strictEqual(res.status, 0, res.stdout + res.stderr);
     const report = fs.readFileSync(env.report(), 'utf8');
-    const verifyText = env.verify().stdout;
     assert.ok(verifyText.length > 200);
     assert.ok(report.includes(`## Integrity\n\n\`\`\`\n${verifyText}\`\`\`\n`), 'the verify output is not in the report as printed');
-    const costText = ledger(env.root, ['cost', env.runDir, '--worktree', env.wt]).stdout;
-    assert.ok(report.includes(`## Cost\n\n\`\`\`\n${costText}\`\`\`\n`), 'the cost output is not in the report as printed');
+    assert.ok(report.includes(`\n\n\`\`\`\n${costText}\`\`\`\n`), 'the cost output is not in the report as printed');
     for (const heading of ['## Summary', '## Criteria evidence', '## QA verdict', '## Decisions', '## Assumptions', '## Known gaps', '## Manual actions']) {
       assert.ok(report.includes(`\n${heading}\n`), `no ${heading}`);
     }
-    assert.match(report, /\| C1 \| test \| PASS \| command \| yes \|/);
+    assert.match(report, /\| C1 \| behaviour holds \| test \| PASS \| command \| yes \| `node .* exited 0 \|/);
     assert.match(report, /^Verdict: APPROVE/m);
   } finally {
     rmDir(env.parent);

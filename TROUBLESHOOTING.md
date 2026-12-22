@@ -207,6 +207,13 @@ run on this machine, record SKIPPED and say so in the report.
 **Means:** the report is not gated yet, or a dispatch has no outcome.
 **Do:** the message says which; `ledger.js next <runDir>` names the stage.
 
+### `report.js did not write this report.md`
+
+**Means:** the report gate takes only the report the script writes from the records.
+**Do:** run `report.js <runDir> --worktree <wt> --summary "<what changed>"`, with a `--gap` or `--action`
+for anything the records do not show, then gate it again. The same goes for one edited afterwards,
+or written before the last result.
+
 ## The integrity check reports a problem
 
 ### `RECEIPT CHAIN BROKEN`

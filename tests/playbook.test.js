@@ -68,7 +68,6 @@ test('stage numbers cited anywhere point at stages that exist', () => {
     ...playbookFiles().map((f) => path.join(STAGES, f)),
     path.join(PLUGIN, 'agents', 'ticket-loop-qa.md'),
     path.join(PLUGIN, 'skills', 'qa-check', 'SKILL.md'),
-    path.join(PLUGIN, 'skills', 'ticket-loop', 'report-template.md'),
     path.join(REPO_ROOT, 'README.md'),
     path.join(REPO_ROOT, 'INSTALL.md'),
   ];
