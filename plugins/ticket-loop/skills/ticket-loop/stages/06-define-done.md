@@ -26,6 +26,10 @@
    criterion can be that the case is refused with a clear error, and the report asks the person
    which they want. The judge blocks an exclusion that leaves an AC unmet.
 
+   Prove each behaviour with the strongest check the repo already has: a public conformance
+   suite or a comparison against a reference implementation first, then an integration or
+   end-to-end test, then a unit test. A unit test alone proves the function, not the feature.
+
    Kinds: test | analyzer | runtime | token | manual. Drop token and runtime criteria when
    `designSource == none`, and the analyzer criterion when `verify.analyze` is null. Write
    each behaviour as trigger and response so it names the input that makes it fail. State

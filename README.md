@@ -2,21 +2,34 @@
 
 **Don't just generate code, prove it works.**
 
-Give Claude Code a ticket and get back a reviewed branch with the evidence for it: a definition
-of done frozen before any code, tests run by the harness rather than reported to it, an
-independent QA judge, and a sealed record of every step.
+An AI agent says "done" when the code compiles and its own tests pass. The edge cases, the QA
+bugs and the rules it quietly bent are what you find later. ticket-loop does not take "done" on
+the agent's word: Claude Code works a ticket to a reviewed branch, and the run cannot close until
+the evidence is in.
 
-- **For** tickets where a wrong change is expensive: money and billing, data and migrations,
-  auth, state machines, anything that removes tests. It suits you when you need to show what
-  was decided and checked, not only that tests went green.
-- **Not for** one-line fixes, UI tweaks and most small, low-risk tickets: there the ceremony
-  costs more than it catches. Use plain Claude Code or a skills pack such as Superpowers, or
-  `/qa-check` (below) for the independent review alone. Once set up, small tickets take the
-  quick path, at about half the full path's cost.
-- **What it costs:** about 4 to 12 times plain Claude Code per ticket on the bench, and 10 to
-  40 minutes instead of one or two. **What that buys:** on the harder bench tickets it shipped
-  fewer of the bugs plain Claude Code shipped (below, with the caveats), and every run leaves a
-  record a reviewer or CI can check.
+- **"Done" is fixed before any code.** The ticket's acceptance criteria are frozen as a contract,
+  each with the test that decides it, so the goal cannot quietly shrink to whatever was built.
+- **The harness runs the tests itself.** Every criterion by its own command, the whole suite
+  against the base so nothing that worked before breaks, and runtime checks that must leave
+  screenshots or other evidence behind. A test edited to pass, or deleted, fails the run.
+- **A second AI reviews the work.** A fresh-context judge that never saw how it was built reads
+  the diff against the contract and hunts edge cases. Its findings must point at real lines.
+- **Risky areas stop for a person.** Auth, payments, migrations and the paths you name are
+  refused until someone clears them.
+- **Every step leaves a sealed record** that a reviewer or CI can check after the fact.
+
+What that has caught, on our bench and in use:
+
+- Code that passed its own tests while leaving a few cents unaccounted for after part refunds in
+  yen and dinar, accepting a negative refund, and never invoicing 40,000 metered API calls.
+- An order that could be cancelled and restocked twice.
+- A deploy that could start twice, and a deleted test that held a feature's only coverage.
+- Edits to a protected auth path that a plain session made without asking.
+- Five deliberately broken fixes, each stopped every time it was shown, with the defect named.
+
+**Best for** tickets where a wrong change is expensive: money and billing, data and migrations,
+auth, state machines, anything that removes tests. Small tickets take a lighter quick path.
+Numbers and method are in [bench/RESULTS.md](bench/RESULTS.md).
 
 ```
 /plugin marketplace add SyedMuhammadRehan/ticket-loop-harness
@@ -31,58 +44,12 @@ Then open a new session in your repo:
 /ticket-loop <TICKET-ID>            # the full run
 ```
 
-| | What it covers | How far to trust it |
+| | What it covers | How it is held |
 |---|---|---|
-| **Enforced by code** | the frozen contract, the dispatch and token budgets, the stop gate's test run, risk-path edits, no push or merge mid-run, the sealed record | A hook or script refuses the violation, and a test fails if that code is removed. [INVARIANTS.md](INVARIANTS.md) lists every one. |
-| **Checked by a model** | whether the work meets the ticket, test quality, scope, design drift | A fresh-context QA judge told not to edit files; it has Bash, so that is its instructions, not a fence. It is a judgement, and it can be wrong. |
-| **Yours to uphold** | whether a human was really asked, whether the tests can fail, that the session runs the hooks (cloud threads do not), whether the walkthrough's prose is right, merging | Listed plainly under [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont). |
+| **Enforced by code** | the frozen contract, the tests the harness runs, the dispatch and token budgets, risk-path edits, no push or merge mid-run, the sealed record | A hook or script refuses the violation, and a test fails if that code is removed. [INVARIANTS.md](INVARIANTS.md) lists every one. |
+| **Checked by a model** | whether the work meets the ticket, test quality, edge cases, scope | A fresh-context QA judge. It is a judgement, so it can be wrong. |
+| **Yours** | what no code can check, such as whether a person really approved a clearance | Listed in [Yours to uphold](docs/how-it-stays-honest.md#yours-to-uphold--and-visible-in-the-report-if-you-dont), with the [residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly). |
 
-**Measured, so far** (full numbers and caveats in [bench/RESULTS.md](bench/RESULTS.md)). The bench
-tickets are the ones the harness was tuned on, with one to three runs per cell: read them as a
-development set, not as a measured rate against plain Claude Code on new work.
-
-- **Small tickets, against plain Claude Code** ([bench/RESULTS.md](bench/RESULTS.md), 24 runs, one
-  sample per cell): no difference in the result, on Opus or Haiku, at 6 to 20 times the cost. The
-  one difference: under a risk path the loop stopped and asked; plain Claude Code made the change.
-  Scored again after the hidden tests were tightened, a second appears: on the returns ticket the
-  plain run let a returned order be cancelled and restocked twice, and the loop's run refused it.
-  That test checks a transition the ticket does not list, on an app whose cancel was never guarded.
-- **The judge, shown work known to be wrong**: with the prompt that ships, it stopped all five
-  wrong fixes three times each, every time with a must-fix finding naming the planted defect, and
-  let 14 of 15 right fixes through. Of its stops on right work under the earlier prompt, three were
-  real gaps in the bench's own reference answers, since fixed.
-- **Small tickets on the quick path** (0.61.0, two runs, one sample each): the same sealed record
-  in 15 and 18 main-session calls instead of 71 or more, at $1.17 and $1.47 against $2.33 and
-  $2.69. That is half the cost, and still 3 to 4 times plain Claude Code.
-- **Harder tickets** ([Ledgerline](bench/README.md#ledgerline-the-harder-suite)): under the
-  tickets' own hidden tests, the loop and plain Claude Code got the code right equally often;
-  plain's one miss was changing a risk path without asking. Three of plain's passing results
-  still carried a real defect the tests did not look for (books a few cents off after part
-  refunds in yen and dinar, a negative refund, 40,000 metered calls never invoiced), and the
-  judge, run over them afterwards, found all three. Two of those now have a hidden test,
-  written after the judge found the defect in plain's output and not among the tickets'
-  criteria. Under those tests, three headless runs a version: on the metered plan, 0.65.0
-  passed 3 of 3 and closed every run, against plain's 1 of 3; on the refunds ticket the loop
-  passed 2 of 3, against plain's 0 of 3. The loop's misses came from contracts that put the
-  defect out of scope, which 0.65.0 now pushes back on.
-- **A real ticket, unattended, on 0.70.0** (Kameti T7, a CSV export with Urdu names, quoting and
-  formula-injection cases): closed COMPLETE in 21 minutes for $7.22, every criterion passed by command
-  and the record intact. It also logged two false refusals by the write guard (fixed in 0.70.1),
-  stalled on a test fixed after its red run (`red --at-base` since 0.71.0), and stopped to ask about
-  a conflict between two of the ticket's own criteria.
-- **Bookkeeping cut** (0.69.0 and 0.70.0, measured on the saved transcripts of 24 full runs):
-  batching per-criterion calls and handing the judge its brief as a file come to about $0.53 less
-  per full run, before the smaller context every later call then carries.
-- **Production use:** the judge has caught bugs the implementing agent missed, such as a deploy
-  that could start twice and a deleted test that held a feature's only coverage.
-- **Cost:** a large ticket still spends tens of millions of tokens. Every call re-sends the
-  whole history, so past `maxRunContext` a session stops and asks you: hand off, or keep going.
-
-**It is not a sandbox.** An agent with a shell can get past the write guard on purpose. What
-the harness guarantees is that a careless or drifting run cannot produce a clean-looking
-report by accident. Against a deliberate one, a script that writes the receipt chain itself with
-the key on this machine leaves no mark but the session transcript: read it. See
-[Residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly).
 
 Something refused or stuck? [TROUBLESHOOTING.md](TROUBLESHOOTING.md) is indexed by the exact
 message you were shown. New here? [docs/first-run.md](docs/first-run.md) walks a first run on a

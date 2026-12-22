@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.72.1 — 2026-12-21
+
+- Stage 6 asks for the strongest check the repo already has for each behaviour (a conformance suite or reference comparison, then integration or end-to-end, then unit), and the implementer does not create or extend Markdown files a criterion did not ask for.
+
 ## 0.72.0 — 2026-12-21
 
 - `harden.js` and a new setup step give the repo its own trust setup, outside any run: deny rules in `.claude/settings.json` for commands that cannot be undone and for secret files found by name, CODEOWNERS over the profile, Claude Code's settings and the risk paths, a REVIEW.md, and the sandbox snippet for the person's own settings. It merges and never overwrites, writes CODEOWNERS and REVIEW.md only with what only the person knows, and never reads a secret.
