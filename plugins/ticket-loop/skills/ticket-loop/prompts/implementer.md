@@ -63,6 +63,7 @@ implementation is new, reused, or one line.
    Name tests and code by behaviour, as the neighbouring tests do: no ticket id, criterion id
    (`C1:`) or run reference in a test name, a comment or an identifier. The run dir is gone
    once the branch merges, and those ids mean nothing to the next maintainer.
+   Do not create or extend a Markdown file unless a criterion asks for it.
 7. Read narrowly. Open the files the slice names and follow real references out of them;
    do not re-read a file already quoted below, and use offset/limit on anything large. The
    codebase context below carries an outline (`path:line  kind  name`): start a read at the
