@@ -13,6 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { withLockAt } = require('./chain.js');
 
 const PROFILE_REL = path.join('.agents', 'ticket-loop.config.json');
 const STORE_REL = path.join('.claude', 'ticket-loop', 'trusted-profiles.json');
@@ -118,15 +119,18 @@ function approve(start, home = os.homedir()) {
   if (hash === null) throw new Error(`no profile at ${path.join(root, PROFILE_REL)}`);
   const store = storePath(home);
   if (isInside(root, store)) throw new Error(`the approvals file ${store} is inside the repo; an approval there would be the repo's own`);
-  const current = readStore(store) || { version: STORE_VERSION, profiles: {} };
-  const next = {
-    version: STORE_VERSION,
-    profiles: { ...current.profiles, [repoKey(root)]: { sha256: hash, approvedAt: new Date().toISOString() } },
-  };
   fs.mkdirSync(path.dirname(store), { recursive: true });
-  const tmp = `${store}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(tmp, store);
+  // One file holds every repo's approval, so two approvals at once would each write back without the other's.
+  withLockAt(`${store}.lock`, () => {
+    const current = readStore(store) || { version: STORE_VERSION, profiles: {} };
+    const next = {
+      version: STORE_VERSION,
+      profiles: { ...current.profiles, [repoKey(root)]: { sha256: hash, approvedAt: new Date().toISOString() } },
+    };
+    const tmp = `${store}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(tmp, store);
+  });
   return hash;
 }
 

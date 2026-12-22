@@ -165,3 +165,14 @@ test('a lockfile that differs in content, not only line endings, still installs'
     rmDir(env.base);
   }
 });
+
+test('a deps block with no lockfile is said to lack the lockfile, not the block', () => {
+  const env = mkPair({ deps: { dir: 'node_modules', lockfile: null } });
+  try {
+    const out = run(env.root, env.tree);
+    assert.strictEqual(out.action, 'install');
+    assert.match(out.reason, /deps\.lockfile is not set/);
+  } finally {
+    rmDir(env.base);
+  }
+});

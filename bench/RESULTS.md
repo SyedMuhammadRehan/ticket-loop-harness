@@ -442,3 +442,29 @@ the judge tests every out-of-scope line and blocks one that leaves an AC unmet.
   true, so the new rule did not apply, as the review of this bench said of the L03 test. One run
   that got the code right stopped to ask about its own frozen criterion, and so did not close.
 - Three runs a version: read as a direction, not a measured rate.
+
+## The full path without survey and approach (not shipped)
+
+Headless loop runs on 2026-12-22, plugin 0.73.0, Claude Opus 5.6, nobody to answer questions, $30.95 in
+all: 0.73.0 as it is against a copy whose Stage 3 skips the survey and the approach. Four pairs
+took the full path and can be compared.
+
+| | 0.73.0 | without survey and approach |
+|---|---|---|
+| L03, hidden tests | passed, twice | passed, twice |
+| L03, cost each | $2.23, $2.21 | $2.06, $1.93 |
+| L06, hidden tests | passed, twice | passed, twice |
+| L06, cost each | $5.05, $3.99 | $4.76, $5.04 |
+| Cost of the four | $13.48 | $13.79 |
+
+- No saving: about 10% less on L03, 8% more on L06. The change is not shipped.
+- One of the two L03 runs in the 0.73.0 column skipped both stages itself, as trivial.
+- Four more runs do not count. Two of the 0.73.0 copy stopped at once because two profile approvals
+  written at the same moment lost one (fixed in 0.73.1), and two of the shorter copy took the quick
+  path ($1.58 and $1.36, hidden tests passed).
+- All ten runs that built passed every hidden test, L03's yen and dinar residue included.
+- Six of the eight full runs closed INCOMPLETE with that code: three because tests were edited after
+  their red run, two because a criterion had no red run, one because a manual criterion had nobody to
+  confirm it. 0.73.1 names the first two kinds at `check --all`; no run has measured that yet.
+- The earlier 0.65.0 runs ($3.37 and $7.57 on average) used an older model, so the lower cost here
+  cannot be credited to the harness.

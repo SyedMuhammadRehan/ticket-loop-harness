@@ -234,7 +234,10 @@ function breakLock(lock) {
 }
 
 function withLock(runDir, fn, waitMs = LOCK_WAIT_MS) {
-  const lock = path.join(resolveChainDir(runDir).dir, LOCK_NAME);
+  return withLockAt(path.join(resolveChainDir(runDir).dir, LOCK_NAME), fn, waitMs);
+}
+
+function withLockAt(lock, fn, waitMs = LOCK_WAIT_MS) {
   const deadline = Date.now() + waitMs;
   const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   for (;;) {
@@ -410,6 +413,7 @@ module.exports = {
   append,
   appendUnlocked,
   withLock,
+  withLockAt,
   isStale,
   LOCK_NAME,
   verify,

@@ -249,7 +249,9 @@ const PROTECTED_REFS = [
   { re: /\.claude[\/\\]ticket-loop[\/\\]/, tier: 'control', what: 'the org policy or notify config' },
   { re: /\.claude[\/\\]agents[\/\\]ticket-loop/, tier: 'control', what: 'the QA judge definition' },
   { re: /\b(freeze_guard|stop_gate|dispatch_guard|hook_lib|guard_policy)\.js\b/, tier: 'control', what: 'an enforcement hook source' },
-  { re: /\b(ledger|chain|validate_done|freeze_done)\.js\b/, tier: 'control', what: 'an enforcement script source' },
+  { re: /\b(validate_done|freeze_done)\.js\b/, tier: 'control', what: 'an enforcement script source' },
+  // The harness's own sit in scripts/; a product's ledger.js under any other plainly named folder is its own.
+  { re: /(?<![\w-])(?<!(?:^|[\s\/\\=(:,;|&<>])(?!scripts[\/\\])[\w-]+[\/\\])(ledger|chain)\.js\b/, tier: 'control', what: 'an enforcement script source' },
   { re: /ticket-loop(?:(?!ticket-loop)[^\s\/\\])*[\/\\](v?\d[^\s\/\\]*[\/\\])?(hooks|agents|skills|\.claude-plugin)[\/\\]/, tier: 'control', what: 'the ticket-loop plugin tree' },
   { re: /skills[\/\\]ticket-loop[\/\\]/, tier: 'control', what: 'the ticket-loop skill' },
   // The parent directories: removing or renaming one takes every protected file with it.
