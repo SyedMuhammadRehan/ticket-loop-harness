@@ -827,7 +827,12 @@ function globReachesFrom(raw, opts) {
   );
 }
 
-// A profile check command exactly as written, with only paths after it and only read-only pipes.
+// `npx eslint .` and `go vet ./...` name the whole tree; the same check over part of it reads less.
+const WHOLE_TREE = /^\.\/?(\.\.\.)?$/;
+const REWRITES = /^--?(fix|write|w|i|in-place)\b/i;
+
+// A profile check command as written, with only paths after it, or in place of the whole tree it
+// names, and only read-only pipes.
 function isProfileCheck(stmt, checkCommands) {
   const masked = maskQuotedInterior(stmt);
   if (/>/.test(stripNullRedirection(masked).replace(/\d?>&\d/g, ''))) return false;
@@ -836,7 +841,8 @@ function isProfileCheck(stmt, checkCommands) {
   if (!head || !piped.every((s) => isReadOnly(s))) return false;
   const words = head.split(/\s+/).filter((w) => !/^\d?>&\d$/.test(w));
   return (checkCommands || []).some((command) => {
-    const own = String(command || '').trim().split(/\s+/).filter(Boolean);
+    const written = String(command || '').trim().split(/\s+/).filter(Boolean);
+    const own = written.length > 2 && WHOLE_TREE.test(written[written.length - 1]) && !written.some((w) => REWRITES.test(w)) ? written.slice(0, -1) : written;
     if (own.length < 2 || words.length < own.length) return false;
     return own.every((w, i) => words[i].toLowerCase() === w.toLowerCase()) && words.slice(own.length).every((w) => !w.startsWith('-'));
   });

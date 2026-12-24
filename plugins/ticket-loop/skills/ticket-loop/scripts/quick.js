@@ -288,7 +288,7 @@ function checkCriterion(root, runDir, wt, id) {
     check('FAIL');
     stopAt(`check ${id}`, passed);
   }
-  process.stdout.write(`${passed.stdout.split('\n').filter((l) => /without the change|not proven/.test(l)).map((l) => `${l}\n`).join('')}ok check ${id}\n`);
+  process.stdout.write(`${passed.stdout.split('\n').filter((l) => l && !l.startsWith('ledger: check ')).map((l) => `${l}\n`).join('')}ok check ${id}\n`);
 }
 
 // The files as they were when the whole suite last ran, with a verify gate recorded since.

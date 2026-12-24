@@ -14,6 +14,7 @@ const GIT_TIMEOUT_MS = 120000;
 // A virus scanner or a dying child can hold a file in the copy for a moment on Windows.
 const REMOVE_RETRIES = 5;
 const REMOVE_RETRY_MS = 200;
+const SHOWN_OUTPUT_LINES = 12;
 
 function git(cwd, args) {
   return spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
@@ -27,7 +28,9 @@ function withBaseCopy({ repo, wt, baseSha, command, depsDir }, fn) {
   if (!changed) return { error: `the change in ${wt} could not be read` };
   const named = namedIn(command);
   const tests = [...new Set([...changed.filter((f) => isTestFile(f, named) || isTestSupport(f)), ...named])];
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-red-'));
+  // At its real path: a tool that resolves modules there and is started from another spelling, a
+  // Windows short name say, takes the two for different folders and finds nothing.
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'tl-red-'));
   fs.rmdirSync(dir);
   const added = git(repo, ['worktree', 'add', '--detach', dir, baseSha]);
   if (added.status !== 0) return { error: `a worktree at the base could not be made: ${String(added.stderr).trim()}` };
@@ -80,7 +83,7 @@ function catchesChange({ repo, wt, baseSha, command, depsDir, timeoutMs, env }) 
     applyChange();
     const control = runCriterion(command, dir, timeoutMs, env);
     if (!finished(control) || control.exitCode !== 0) {
-      return { error: `in a scratch copy "${command}" fails with the change in place too, so its failure on the base code shows nothing` };
+      return { error: `in a scratch copy "${command}" fails with the change in place too, so its failure on the base code shows nothing. It ended:\n${String(control.outputTail || '').split('\n').filter((l) => l.trim()).slice(-SHOWN_OUTPUT_LINES).map((l) => `    ${l}`).join('\n')}` };
     }
     return { caught: true, ran, tests, ...seen };
   });

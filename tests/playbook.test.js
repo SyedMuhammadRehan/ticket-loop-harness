@@ -111,3 +111,11 @@ test('the description says when to use the skill and fits the frontmatter budget
     `description is ${description.length} chars; the budget is ${MAX_DESCRIPTION_CHARS}`
   );
 });
+
+test('the router gives a sealed document the order ledger.js revise accepts: the edit, then its record', () => {
+  const at = router().indexOf('**Editing a document after a receipt sealed it:**');
+  assert.ok(at > 0);
+  const rule = router().slice(at, router().indexOf('A gate seals', at));
+  assert.match(rule, /make the edit, then record it/);
+  assert.doesNotMatch(rule, /record it first/);
+});
