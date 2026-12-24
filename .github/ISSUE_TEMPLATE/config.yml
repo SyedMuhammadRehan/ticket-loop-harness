@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A refusal you do not understand
+    url: https://github.com/SyedMuhammadRehan/ticket-loop-harness/blob/main/TROUBLESHOOTING.md
+    about: Indexed by the exact message the plugin prints.
+  - name: A way around a gate, or any security problem
+    url: https://github.com/SyedMuhammadRehan/ticket-loop-harness/security/policy
+    about: Please report it privately.

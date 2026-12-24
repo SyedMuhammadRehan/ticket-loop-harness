@@ -219,27 +219,13 @@ not run; `._old_` names are ignored when the hooks look for active runs:
 mv .agents/ticket-runs/<TICKET> .agents/ticket-runs/<TICKET>._old_1
 ```
 
-## Honest status
+## What has been tried, and what has not
 
-The plugin install path is verified end-to-end: `/plugin marketplace add` +
-`/plugin install ticket-loop@ticket-loop-harness` from the published repo works (validated with
-`claude plugin validate .`). The loop itself has been exercised mainly on one Flutter repo —
-this repo dogfoods it as a Node project (see `.agents/ticket-loop.config.json`), but expect a
-rough edge on your first run on a new stack; the `--dry-run` above is how you catch it cheaply.
-
-The enforcement layer was rebuilt after a hostile self-review found that most of it was
-advisory: the stop gate could not fire during a real run, the dispatch budget was only enforced
-if the orchestrator chose to call the counter, the frozen contract could be reached by any
-interpreter, and the profile that armed the hooks was writable mid-run. What is mechanical now
-and what is still the orchestrator's discipline is spelled out in the README's
-"How the loop stays honest" — including the residual risk, which is that this is
-**tamper-evident, not tamper-proof**. `node tests/run.js` runs the suite covering the scripts,
-the hooks, and the full corpus of bypasses found during that review as regression cases.
-
-A second hostile review then found that the fix pass had left the enforcement window itself
-under the orchestrator's control — writing `report.md` released the dispatch budget and the
-control-plane freeze; stage receipts and the QA verdict took no evidence, so all ten gates plus
-an `APPROVE` were free commands; the chain could be truncated from the tail or deleted outright
-without `verify` noticing; and the stop gate still passed silently when a session committed to
-the default branch. Those are fixed, and the README's "How the loop stays honest" now carries a
-**named limits** list — read that before trusting the Integrity section of any report.
+- The plugin install above is checked from the public repository, and the test suite runs in CI on Windows, macOS and Linux with
+  Node 18, 20, 22 and 24. The two manual installs are not covered by a test.
+- The loop has been run mostly on Node and Flutter projects. Python and Go have profiles and tested helpers, and few real runs.
+- It runs on Claude Code only. Other agents that can read its plugin format, Codex among them, may install it and list its skills
+  without running its hooks, and then nothing is enforced. See the [roadmap](ROADMAP.md#openai-codex-support).
+- What is enforced, what is a model's judgement and what is left to you is in
+  [how the loop stays honest](docs/how-it-stays-honest.md). Read its
+  [residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly) before you trust a report's Integrity section.

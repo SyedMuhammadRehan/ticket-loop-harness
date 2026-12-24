@@ -1,0 +1,25 @@
+name: Idea
+description: Something the harness should do, or should stop doing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What went wrong or cost you time, on a real ticket if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would change
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How would we know it works?
+      description: A test that would fail without it, or something the bench could measure. "Not sure" is a fine answer.
+  - type: markdown
+    attributes:
+      value: The [roadmap](https://github.com/SyedMuhammadRehan/ticket-loop-harness/blob/main/ROADMAP.md) lists what is planned and what is not.

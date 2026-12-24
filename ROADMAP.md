@@ -1,0 +1,59 @@
+# Roadmap
+
+What exists, what is being worked on and what is planned. There are no dates: this is a one-maintainer project, and each
+item ships when its test does. Order within a section is priority.
+
+## Available now, on Claude Code
+
+- The full loop and the quick path, with frozen contracts, harness-run checks and an adversarial judge
+- Hooks for the write guard, dispatch budget and stop gate
+- The sealed record, signed bundles and the merge check for GitHub, GitLab and Bitbucket
+- Proof that a test fails without its change, during a run and in CI
+- Cross-run memory, cost reports, a dashboard, and phone notifications and approvals
+- `/qa-check`, the review without the loop
+- A bench with hidden tests, and its [published runs](bench/RESULTS.md)
+
+## In progress
+
+- **Runs that close.** Six of the eight full bench runs on 0.73.0 and a trial variant of it had correct code and still closed INCOMPLETE, mostly over a
+  missing or outdated red run. 0.74.0 has the harness make that proof itself. The bench has not measured it yet.
+- **Runtime evidence.** A runtime criterion with a command already has to leave a screenshot or other file behind. Next is a
+  fresh session that drives the app itself, instead of the builder's word for what it saw.
+
+## Planned
+
+1. **The missing comparison.** Plain Claude Code, plain plus one review, and the loop, on tickets the harness has never met. If one
+   review gets most of the benefit, the loop should shrink to match. This costs real money, so it waits for a budget.
+2. **OpenAI Codex support.** Below.
+3. **Fewer false passes.** All five bench runs that passed their own record with a hidden test failing had scoped the defect out.
+   Make such a scope line cost more than a sentence.
+
+## OpenAI Codex support
+
+**Status: planned. Do not run the loop on Codex yet.** Codex can install this plugin and list its skills, but it does not run a
+plugin's hooks until you trust them, and nobody has checked that the gates hold there. A run without them looks normal and is not
+protected.
+
+The aim is one record format, one policy and one bench for both agents, with every gate either proven on Codex or listed as
+missing. [The Codex plan](docs/codex-plan.md) has the analysis: what was tested, what carries over, what does not, and what is
+still unknown.
+
+| Milestone | Done when |
+|---|---|
+| **C0. Refuse unsupported hosts** | `ledger.js init` will not start a run where no hook has answered in this session, on any agent |
+| **C1. One seam for the host** | everything Claude-specific in the hooks and scripts sits behind one adapter, and every existing test passes unchanged |
+| **C2. The gates on Codex** | the canary passes for each gate in a live Codex session, on Windows, macOS and Linux |
+| **C3. The judge on Codex** | a verdict can only come from the judge, and an edit by the judge is refused |
+| **C4. The loop on Codex** | one bench ticket closes with an intact record, and its cost is read from Codex's own figures |
+| **C5. Supported** | the bench runs on both agents, results published whichever way they come out, and the docs say what differs |
+
+C0 is worth having whatever happens to the rest.
+
+## Not planned
+
+- **Merging for you.** The loop hands over a branch, always.
+- **Running other tools' agents or skills as a stage.** Every step is code in this repository.
+- **A general framework for any agent.** The adapter covers the hosts that are tested, and nothing is abstracted ahead of a second one.
+- **npm dependencies.** Node's standard library only.
+
+Something missing, or in the wrong order? [Open an issue](https://github.com/SyedMuhammadRehan/ticket-loop-harness/issues).
