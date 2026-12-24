@@ -270,3 +270,31 @@ test('mid-run, ledger baseline, suite, red and check run nothing for an unapprov
     rmDir(home);
   }
 });
+
+test('approvals made at the same moment are all kept', async () => {
+  const { spawn } = require('node:child_process');
+  const HELD_MS = 3000;
+  const home = mkHome();
+  const [first, second] = [mkRepo(), mkRepo()];
+  try {
+    assert.strictEqual(approve(home, first).status, 0);
+    const store = trust.storePath(home);
+    const written = fs.readFileSync(store, 'utf8');
+    fs.rmSync(store);
+    // Another approval is midway: it holds the lock and has not written yet.
+    fs.mkdirSync(`${store}.lock`);
+    let exited = false;
+    const kid = spawn(process.execPath, [TRUST, '--approve', second], { env: { ...process.env, HOME: home, USERPROFILE: home }, stdio: 'ignore' });
+    const code = new Promise((resolve) => kid.on('close', (c) => { exited = true; resolve(c); }));
+    await new Promise((resolve) => setTimeout(resolve, HELD_MS));
+    assert.strictEqual(exited, false, 'the second approval went ahead of the first');
+    fs.writeFileSync(store, written);
+    fs.rmdirSync(`${store}.lock`);
+    assert.strictEqual(await code, 0);
+    for (const root of [first, second]) assert.strictEqual(trust.trustOf(root, home).trusted, true, `the approval of ${root} was lost`);
+  } finally {
+    rmDir(first);
+    rmDir(second);
+    rmDir(home);
+  }
+});

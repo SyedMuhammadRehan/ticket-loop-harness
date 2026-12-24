@@ -58,7 +58,8 @@ function main() {
   const tree = path.resolve(worktree);
   const deps = cfg.deps || {};
 
-  if (!deps.dir || !deps.lockfile) {
+  if (deps.dir && !deps.lockfile) return report('install', 'deps.lockfile is not set in the profile, so nothing shows the dependencies match — run verify.pubGet if there is one');
+  if (!deps.dir) {
     return report('install', 'no deps block in the profile — nothing to reuse, run verify.pubGet');
   }
 

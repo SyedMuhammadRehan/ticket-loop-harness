@@ -143,3 +143,28 @@ test("the profile's check commands may name a folder above a risk area; a fix fl
     assert.notStrictEqual(verdict(bad), null, `${bad} must stay refused`);
   }
 });
+
+test("a product's own ledger.js or chain.js is not the harness's, and the harness's own stays refused however it is spelled", () => {
+  const { commandVerdict } = require(path.join(HOOKS_DIR, 'guard_policy.js'));
+  const verdict = (cmd) => commandVerdict(cmd, { runActive: true, harnessDirs: [], cwd: 'C:/w/ticket-L03', shell: 'bash' });
+  for (const cmd of [
+    'sed -i s/a/b/ src/ledger.js',
+    'cp /tmp/x.js ../ticket-L03/src/ledger.js',
+    'node fix.js "src/ledger.js" src/refunds.js',
+    'cp /tmp/x.js src\\domain\\chain.js',
+  ]) assert.strictEqual(verdict(cmd), null, cmd);
+  for (const cmd of [
+    'sed -i s/a/b/ ledger.js',
+    'sed -i s/a/b/ ./ledger.js',
+    'sed -i s/a/b/ scripts/ledger.js',
+    'sed -i s/a/b/ src/../ledger.js',
+    'sed -i s/a/b/ scripts//ledger.js',
+    'sed -i s/a/b/ scripts/./ledger.js',
+    'sed -i s/a/b/ scr""ipts/ledger.js',
+    'sed -i s/a/b/ s\\cripts/ledger.js',
+    'sed -i s/a/b/ $D/ledger.js',
+    'sed -i s/a/b/ s*/ledger.js',
+    'sed -i s/a/b/ src/ledger.js scripts/chain.js',
+    'cp /tmp/x.js src/validate_done.js',
+  ]) assert.notStrictEqual(verdict(cmd), null, cmd);
+});

@@ -7,7 +7,7 @@ const chain = require('./chain.js');
 const regression = require('./regression.js');
 const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriteria, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
-const { RED_KINDS } = require('./integrity.js');
+const { RED_KINDS, unprovenNotice } = require('./integrity.js');
 const { isTestFile, changedBetween, declarationsIn } = require('./test_files.js');
 const evidence = require('./evidence.js');
 const { withBaseCopy } = require('./base_copy.js');
@@ -257,6 +257,8 @@ function cmdCheckAll(runDir, extra, opts = {}) {
   }
   if (byHand.length) console.log(`ledger: no command decides ${byHand.join(', ')}: record each by hand`);
   if (failed.length) process.exit(1);
+  const unproven = unprovenNotice(runDir, opts.cwd);
+  if (unproven) console.log(unproven);
 }
 
 // The repo's whole suite and analyzer as its profile names them, run by the ledger. Both

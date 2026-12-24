@@ -336,6 +336,21 @@ function completeness(runDir) {
   return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };
 }
 
+// Criteria whose tests pass and are not shown to have failed first, where a red run on the base
+// code would show it; null when there are none.
+function unprovenNotice(runDir, cwd) {
+  const done = completeness(runDir);
+  const ids = done.criteria
+    .filter((c) => c.by === 'command' && c.result === 'PASS' && (c.testFirst === 'test-changed' || (done.requireTestFirst && c.testFirst === 'missing')))
+    .map((c) => c.id);
+  if (!ids.length) return null;
+  return (
+    `ledger: ${ids.join(', ')} passed, but no red run stands for the tests as they are now, so the run will not pass.\n` +
+    `  Prove them on the base code: ledger.js red ${runDir} ${ids.join(',')} --at-base --cwd ${cwd}\n` +
+    '  then run this check again. Nothing is undone.'
+  );
+}
+
 function cmdVerify(runDir) {
   const report = integrityReport(runDir);
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
@@ -353,5 +368,6 @@ module.exports = {
   restartOf,
   integrityReport,
   completeness,
+  unprovenNotice,
   cmdVerify,
 };

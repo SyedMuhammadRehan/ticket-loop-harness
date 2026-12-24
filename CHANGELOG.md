@@ -2,6 +2,12 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.73.1 — 2026-12-22
+
+- `check --all` names the criteria whose tests have no standing red run and the `red --at-base` call that proves them, and the report says so when one is missing. Five of eight full bench runs with passing code had closed INCOMPLETE for it.
+- The write guard no longer takes a product's own `src/ledger.js` for the harness's. Two profile approvals made at once are both kept. `worktree_deps.js` says when it is the lockfile that is not set.
+- Measured and not shipped: a full path without the survey and approach stages (bench/RESULTS.md).
+
 ## 0.73.0 — 2026-12-22
 
 - `report.js` writes `report.md` on the full path too, with the design, check history, judge rounds and papercuts, and the report gate refuses a report it did not write, one edited afterwards, or one older than the last result. The hand-filled template is gone. In the Kameti T7 run, writing that file by hand was 10,515 output tokens in one turn.
