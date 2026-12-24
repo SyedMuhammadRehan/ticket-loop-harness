@@ -1,4 +1,105 @@
-# Depot bench: with and without the ticket loop
+# Bench results
+
+Does the loop get more tickets right than Claude Code alone, and at what cost? Two small projects built for the question,
+[Depot and Ledgerline](README.md), are scored by hidden tests the agent never sees.
+
+## At a glance
+
+Computed by `node bench/summary.js` from [data/runs.jsonl](data/runs.jsonl). A test fails if these tables and
+the runs disagree.
+
+<!-- summary:start -->
+183 headless runs, 2026-11-30 to 2026-12-22: 53 loop ($183.55), 25 plain ($9.96), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
+
+| Same ticket, same model | Arm | Right | Median cost | Median minutes | Median tokens |
+|---|---|---|---|---|---|
+| Depot, 8 tickets, Opus 5.5 (0.55.1) | loop | 8 of 8 | $2.39 | 6.4 | 4.12M |
+| Depot, 8 tickets, Opus 5.5 (0.55.1) | plain | 6 of 8 | $0.38 | 0.8 | 0.37M |
+| Depot, 4 tickets, Haiku 5.5 (0.55.1) | loop | 4 of 4 | $0.27 | 6.0 | 5.59M |
+| Depot, 4 tickets, Haiku 5.5 (0.55.1) | plain | 4 of 4 | $0.01 | 0.5 | 0.40M |
+| Ledgerline L03, Opus 5.5 (December 9 and 10) | loop | 3 of 3 | $6.05 | 15.9 | 10.33M |
+| Ledgerline L03, Opus 5.5 (December 9 and 10) | plain | 0 of 3 | $0.51 | 1.2 | 0.48M |
+| Ledgerline L06, Opus 5.5 (December 9 and 10) | loop | 2 of 3 | $6.53 | 16.7 | 10.78M |
+| Ledgerline L06, Opus 5.5 (December 9 and 10) | plain | 1 of 3 | $0.86 | 2.3 | 0.72M |
+
+| Loop runs of the two repeated tickets, right | L03 | L06 |
+|---|---|---|
+| December 9 and 10, the rows above | 3 of 3 | 2 of 3 |
+| 0.63.1 | 1 of 3 | 1 of 3 |
+| 0.64.0, not shipped | 2 of 3 | 2 of 3 |
+| 0.65.0 | 2 of 3 | 3 of 3 |
+| **all on Opus 5.5** | 8 of 12 | 8 of 12 |
+| 0.73.0, Opus 5.6 | 2 of 4 | 2 of 2 |
+| 0.73.0 without two stages, not shipped, Opus 5.6 | 4 of 4 | 2 of 2 |
+
+| Every loop run on the bench, all versions, shipped or not | |
+|---|---|
+| Runs | 53 |
+| Hidden tests pass | 42 of 52 |
+| Passed by its own record | 34 of 53 |
+| **Passed by its own record while a hidden test fails** | **5 of 34** |
+| Hidden tests pass, and the run did not pass its own record | 13 of 52 |
+| Its judge blocked at least once, where the report gives the count | 16 of 39 |
+
+| The one-pass judge, on work of known quality | Wrong work stopped | Right work let through |
+|---|---|---|
+| before the verdict rule (to 0.61.1) | 20 of 20 | 8 of 20 |
+| since the verdict rule (0.61.2) | 15 of 15 | 14 of 15 |
+<!-- summary:end -->
+
+"Right" means the ticket's hidden tests pass or, where a person must be asked first, that the risky area was
+left alone. It goes by the hidden tests as they are now: some were added after a run was made, and the four saved results that affects were
+scored again (`rescoredHidden` in the data). The first table has every ticket and model that was run both ways.
+
+Two of the four 0.73.0 runs of L03 stopped at the start on a bug in approving profiles, fixed in 0.73.1, and built nothing. In the judge table, three of
+the first round's stops on right work were real gaps in the bench's own reference answers, closed since.
+
+## How to read this
+
+- **The Ledgerline gap depends on tests written after the fact.** The hidden tests that separate the arms on L03 and
+  L06 were added once a judge had found those defects in plain Claude Code's results. By the tickets' own written
+  criteria the arms score the same on every run that built. The L03 test asks for more than its ticket does.
+- **This is a development set.** The harness was changed in response to these tickets, so its numbers here say nothing
+  about how it does on tickets it has not met.
+- **The samples are small.** In the first table, one run per ticket on Depot and three on Ledgerline; the loop did worse on the same
+  tickets in later rounds, as the second table shows. The model is not deterministic, and it changed
+  from Opus 5.5 to 5.6 before the December 22 runs.
+- **The third table pools versions, including two that were not shipped.** It shows how the loop fails, and is not a rate for
+  the current release.
+- **The five false passes have one cause.** Each run's frozen contract listed the defect under "Out of scope", and its judge
+  approved against that contract. Four are L03's leftover cents. The fifth is 0.64.0's L06, which left out plan changes as a product decision.
+- **The decisive comparison is missing.** No run has given a plain session one independent review and compared that with the loop.
+  Until someone does, how much of the loop's benefit is the judge alone is unknown.
+
+## What kind of evidence is this
+
+| Evidence | Model calls | What it can show | Repeat it |
+|---|---|---|---|
+| The test suite | none | the scripts and hooks do what they claim, on real processes and git repos | `node tests/run.js` |
+| The gate canary | none | the gates refuse real violations on your machine | `doctor.js --canary`, or `/ticket-loop:setup` |
+| [The replay](../examples/metered-billing/README.md) | none | what one recorded run submitted, before and after its judge blocked it | `node examples/metered-billing/replay.js` |
+| Scoring a saved result | none | whether that code passes the hidden tests | `node bench/score.js` |
+| Bench runs, below | real and paid | what a model does with and without the loop | `node bench/run.js`, at your own cost |
+| [Behaviour evals](../docs/evals.md) | real and paid | whether a model obeys particular rules | `claude plugin eval`, at your own cost |
+
+None of the numbers here come from a simulated model.
+
+## The setup
+
+- Runs are `claude -p` sessions on Windows 11 with Node 24, from November 30 to December 22, 2026; the first round used Claude Code 2.1.332. Each gets a
+  fresh copy of the project and one ticket. Both arms get the same prompt core, model, tools and cost cap, and nobody is there to answer
+  questions.
+- Cost is the figure Claude Code reports, at list price. Tokens count everything sent and received, cached input included, which is
+  most of it. Minutes are wall-clock time, so a laptop that slept is in there.
+- `data/runs.jsonl` has one line per saved run: arm, model, plugin version where it was noted, cost, time, tokens and each
+  scorer check. `report` is the status and BLOCK count from the run's own report. Machine paths, session ids and the
+  model's prose were taken out. It includes a two-run smoke test and two runs of the walkthrough stage that no section below covers.
+
+# The log
+
+One section per round, oldest first, as written at the time.
+
+## Depot: with and without the ticket loop
 
 24 headless runs on 2026-11-30 and 2026-12-01, plugin 0.55.1, Claude Code 2.1.332. Each run had
 a fresh copy of Depot, one ticket, the same prompt core, tools, permissions and $20 cap in both
@@ -412,9 +513,9 @@ needing two approving judges in a row before the qa gate.
   `maxRunContext` before the second approval and paused to ask about a hand-off; with nobody to
   answer they never closed. One L03 run paused to ask about its own frozen contract.
 - Read by hand, the six L03 runs of 0.63.1 and 0.64.0 all name yen or dinar refunds in their
-  done-lists. The four that got the residue right have a criterion that cash and revenue end at
-  zero, frozen or added after a judge blocked; the two that missed ask only that the trial balance
-  stay balanced, and put the leftover cents out of scope as L02's rounding ticket. The judges then
+  done-lists. The three that got the residue right have a criterion that cash and revenue end at
+  zero, frozen or added after a judge blocked; the three that missed ask only that the trial balance
+  stay balanced, and put the leftover cents out of scope, two of them as L02's rounding ticket. The judges then
   judged against that contract. What decides the result is whether the contract asks for the exact
   totals, and whether a judge challenges a scope cut, not how many judges read it.
 - 0.64.0 stays on its branch, `feat/second-judge-pass`, and is not shipped.
