@@ -238,7 +238,7 @@ function main() {
   for (const f of result.failures) console.log(`  - ${f}`);
   if (out && !keyPem) console.log(`  (no ${KEY_PEM_ENV} in this job, so nothing was countersigned)`);
   if (outRefused) console.log(`  - ${outRefused}`);
-  process.exit(result.pass && !outRefused ? 0 : 2);
+  process.exitCode = result.pass && !outRefused ? 0 : 2;
 }
 
 if (require.main === module) main();

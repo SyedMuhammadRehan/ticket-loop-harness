@@ -312,7 +312,7 @@ function main() {
   }
   const res = cmd === 'fill' ? fill(runDir) : check(runDir);
   process.stdout.write(JSON.stringify(res, null, 2) + '\n');
-  process.exit(res.problems.length ? 1 : 0);
+  process.exitCode = res.problems.length ? 1 : 0;
 }
 
 if (require.main === module) main();

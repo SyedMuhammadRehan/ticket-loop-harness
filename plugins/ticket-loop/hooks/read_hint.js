@@ -66,7 +66,6 @@ function main() {
       `read the range you need with offset/limit rather than the whole file:\n` +
       shown.map((s) => `${s.file}:${s.line}\t${s.kind}\t${s.name}`).join('\n')
   );
-  process.exit(0);
 }
 
 if (require.main === module) {

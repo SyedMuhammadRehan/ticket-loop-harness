@@ -1,0 +1,3 @@
+# Patches and shell scripts break when git rewrites their line endings on Windows.
+*.patch -text
+*.sh text eol=lf

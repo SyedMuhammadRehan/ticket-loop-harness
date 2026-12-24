@@ -328,7 +328,7 @@ function cmdCheckAll(runDir, extra, opts = {}) {
     else if (result === 'FAIL') console.log(ran.outputTail.split('\n').map((l) => `    ${l}`).join('\n'));
   }
   if (byHand.length) console.log(`ledger: no command decides ${byHand.join(', ')}: record each by hand`);
-  if (failed.length) process.exit(1);
+  if (failed.length) process.exitCode = 1;
 }
 
 // The repo's whole suite and analyzer as its profile names them, run by the ledger. Both

@@ -132,7 +132,7 @@ function main() {
     for (const c of result.checks) console.log(`  ${c.ok ? 'held' : 'DID NOT HOLD'}: ${c.name} — ${c.detail}`);
     console.log(ok ? '  ok: every gate refused its violation' : '  NOT ready: a gate let its violation through');
   }
-  process.exit(ok ? 0 : 1);
+  process.exitCode = ok ? 0 : 1;
 }
 
 if (require.main === module) main();

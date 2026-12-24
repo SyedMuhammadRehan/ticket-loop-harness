@@ -1,0 +1,43 @@
+name: Bug
+description: Something broke, or a gate refused work it should have let through
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The exact message or output matters most. Remove anything private.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did, and what you expected
+      placeholder: |
+        1. /ticket-loop:setup in a pnpm workspace
+        2. ...
+        I expected ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ticket-loop version
+      description: From `claude plugin list`, not `claude plugin details`.
+      placeholder: 0.74.2
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Claude Code version, Node version
+      placeholder: Windows 11, Claude Code 2.1.358, Node 22.11
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of doctor.js --canary
+      description: Ask Claude to run it in your repo, or see the top of TROUBLESHOOTING.md. Skip it if the bug stops it from running.
+      render: text

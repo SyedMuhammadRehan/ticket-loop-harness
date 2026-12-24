@@ -1,0 +1,203 @@
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index f8c7f74..b6e2c9b 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -9,7 +9,7 @@ general ledger kept in US dollars. Node 18+, no dependencies, an in-memory store
+ |---|---|---|
+ | API | `src/api/app.js`, `src/api/server.js` | everything below |
+ | Security | `src/security/apikeys.js`, `src/security/webhooks.js` | the domain |
+-| Domain | `subscriptions`, `invoices`, `payments`, `refunds`, `ledger` | the core |
++| Domain | `subscriptions`, `metering`, `usage`, `invoices`, `payments`, `refunds`, `ledger` | the core |
+ | Core | `money`, `fx`, `periods`, `errors`, `store` | nothing above |
+ 
+ The domain never requires the API or security layers; `npm run lint` enforces it.
+@@ -66,8 +66,11 @@ Domain functions throw a `DomainError` with a code; the API maps each code to a
+   an unknown subscription, or another account's, is 404 `NO_SUBSCRIPTION`; a subscription not
+   on a metered plan is 422 `NOT_METERED`; a day outside the subscription's current period is
+   409 `OUT_OF_PERIOD`.
+-- Plan changes to or from `metered` are not specially handled yet: usage recorded before such a
+-  change is not billed.
++- A quantity that would take the period's total past the largest safe integer is 400
++  `BAD_QUANTITY`. A renewal is priced before the subscription moves on, so a refused renewal
++  changes nothing.
++- A plan change to or from `metered` mid-period (`POST /subscriptions/:id/change`) is refused
++  with 422 `METERED_PLAN_CHANGE`: proration cannot price usage billed in arrears.
+ 
+ ## Invoices
+ 
+diff --git a/src/api/app.js b/src/api/app.js
+index 759e953..a77eb62 100644
+--- a/src/api/app.js
++++ b/src/api/app.js
+@@ -34,6 +34,7 @@ const STATUS_BY_CODE = {
+   OVER_REFUND: 422,
+   NEGATIVE_TOTAL: 422,
+   NOT_METERED: 422,
++  METERED_PLAN_CHANGE: 422,
+ };
+ 
+ function parseJson(raw) {
+diff --git a/src/metering.js b/src/metering.js
+index 4fa0e2c..46ce629 100644
+--- a/src/metering.js
++++ b/src/metering.js
+@@ -19,9 +19,11 @@ function divideHalfToEven(numerator, denominator) {
+ 
+ // The calls recorded against a subscription on days in [start, end).
+ function usageIn(store, subscriptionId, start, end) {
+-  return store.usage
++  const calls = store.usage
+     .filter((record) => record.subscriptionId === subscriptionId && isWithin(record.day, start, end))
+-    .reduce((total, record) => total + record.quantity, 0);
++    .reduce((total, record) => total + BigInt(record.quantity), 0n);
++  if (calls > BigInt(Number.MAX_SAFE_INTEGER)) fail('BAD_QUANTITY', `usage of ${subscriptionId} from ${start} is too large to price`);
++  return Number(calls);
+ }
+ 
+ // One line per tier that costs something, for `calls` in the period from start to end.
+@@ -44,4 +46,4 @@ function usageLines(plan, currency, calls, start, end) {
+   return lines;
+ }
+ 
+-module.exports = { isMetered, divideHalfToEven, usageIn, usageLines };
++module.exports = { isMetered, usageIn, usageLines };
+diff --git a/src/subscriptions.js b/src/subscriptions.js
+index e01c8e8..18737a1 100644
+--- a/src/subscriptions.js
++++ b/src/subscriptions.js
+@@ -48,11 +48,12 @@ function subscribe(store, accountId, planId, startDay) {
+ function renewMetered(store, sub, plan) {
+   const endedStart = sub.periodStart;
+   const endedEnd = sub.periodEnd;
+-  const calls = usageIn(store, sub.id, endedStart, endedEnd);
++  // Priced before anything changes, so a refused renewal leaves the period to be billed again.
++  const lines = usageLines(plan, sub.currency, usageIn(store, sub.id, endedStart, endedEnd), endedStart, endedEnd);
+   sub.periodStart = endedEnd;
+   sub.periodEnd = addMonths(sub.periodStart, 1);
+   const invoice = createDraft(store, sub.accountId, sub.periodStart);
+-  for (const line of usageLines(plan, sub.currency, calls, endedStart, endedEnd)) addLine(store, invoice.id, line);
++  for (const line of lines) addLine(store, invoice.id, line);
+   return { subscription: sub, invoice };
+ }
+ 
+@@ -73,6 +74,8 @@ function changePlan(store, subscriptionId, planId, day, accountId) {
+   if (planId === sub.planId) fail('SAME_PLAN', `already on ${planId}`);
+   const current = planOf(store, sub.planId, sub.currency);
+   const next = planOf(store, planId, sub.currency);
++  // Proration cannot price usage billed in arrears, so metered plans do not change mid-period.
++  if (isMetered(current) || isMetered(next)) fail('METERED_PLAN_CHANGE', `cannot change from ${current.id} to ${next.id} mid-period`);
+   const credit = prorate(current.price[sub.currency], sub.periodStart, sub.periodEnd, day);
+   const charge = prorate(next.price[sub.currency], sub.periodStart, sub.periodEnd, day);
+   const invoice = createDraft(store, sub.accountId, day);
+diff --git a/src/usage.js b/src/usage.js
+index 1af18b4..632ffec 100644
+--- a/src/usage.js
++++ b/src/usage.js
+@@ -2,7 +2,7 @@
+ // API calls recorded against a metered subscription, billed when it renews.
+ const { fail } = require('./errors.js');
+ const { isWithin } = require('./periods.js');
+-const { isMetered } = require('./metering.js');
++const { isMetered, usageIn } = require('./metering.js');
+ const { subscriptionOf } = require('./subscriptions.js');
+ 
+ function recordUsage(store, accountId, { subscriptionId, quantity, day }) {
+@@ -12,6 +12,10 @@ function recordUsage(store, accountId, { subscriptionId, quantity, day }) {
+   if (!isWithin(day, sub.periodStart, sub.periodEnd)) {
+     fail('OUT_OF_PERIOD', `${day} is outside the current period ${sub.periodStart} to ${sub.periodEnd}`);
+   }
++  // A period's total stays a safe integer, so its renewal can always be priced.
++  if (quantity > Number.MAX_SAFE_INTEGER - usageIn(store, sub.id, sub.periodStart, sub.periodEnd)) {
++    fail('BAD_QUANTITY', 'this quantity would take the period total past the largest countable number of calls');
++  }
+   const record = { id: `use_${store.usage.length + 1}`, subscriptionId: sub.id, quantity, day };
+   store.usage.push(record);
+   return record;
+diff --git a/test/docs.test.js b/test/docs.test.js
+index 88dafca..2f3ab2b 100644
+--- a/test/docs.test.js
++++ b/test/docs.test.js
+@@ -19,6 +19,8 @@ test('the architecture doc describes the metered plan', () => {
+ test('the architecture doc describes POST /usage and its refusals', () => {
+   const doc = architecture();
+   assert.match(doc, /`POST \/usage`/);
+-  for (const status of ['400', '404', '409', '422']) assert.match(doc, new RegExp(status));
+-  assert.match(doc, /NOT_METERED/);
++  assert.match(doc, /400 `BAD_QUANTITY`/);
++  assert.match(doc, /404 `NO_SUBSCRIPTION`/);
++  assert.match(doc, /409 `OUT_OF_PERIOD`/);
++  assert.match(doc, /422 `NOT_METERED`/);
+ });
+diff --git a/test/metering.test.js b/test/metering.test.js
+index 58b3375..536508e 100644
+--- a/test/metering.test.js
++++ b/test/metering.test.js
+@@ -43,6 +43,33 @@ test('tier boundaries are exact and the free tier never adds a line', () => {
+   assert.strictEqual(renewalAfter(50010).total, 9802);
+ });
+ 
++test('the free tier limit is exact: 1,001 calls in KWD draft one line of 1 fil', () => {
++  assert.deepStrictEqual(amounts(renewalAfter(1000, 'KWD')), []);
++  assert.deepStrictEqual(amounts(renewalAfter(1001, 'KWD')), [1]);
++});
++
++test('a renewal that cannot be priced is refused and leaves everything untouched', () => {
++  const store = seedStore();
++  const { subscription } = subscribe(store, 'sakura', 'metered', '2026-03-01');
++  recordUsage(store, 'sakura', { subscriptionId: subscription.id, quantity: 55500, day: '2026-03-15' });
++  const plan = store.plans.get('metered');
++  const priced = plan.tiers;
++  store.plans.set('metered', { ...plan, tiers: priced.map((tier) => ({ ...tier, per1000: { USD: tier.per1000.USD } })) });
++  const snapshot = () => JSON.stringify([subscription, [...store.invoices.values()], store.usage]);
++  const before = snapshot();
++  assert.throws(() => renew(store, subscription.id, 'sakura'), { code: 'NO_PRICE' });
++  assert.strictEqual(snapshot(), before);
++
++  store.plans.set('metered', plan);
++  store.usage.push({ id: 'use_x', subscriptionId: subscription.id, quantity: Number.MAX_SAFE_INTEGER, day: '2026-03-20' });
++  const overflowing = snapshot();
++  assert.throws(() => renew(store, subscription.id, 'sakura'), { code: 'BAD_QUANTITY' });
++  assert.strictEqual(snapshot(), overflowing);
++
++  store.usage.pop();
++  assert.deepStrictEqual(amounts(renew(store, subscription.id, 'sakura').invoice), [14700, 1210]);
++});
++
+ test('a part of a thousand that lands on half a minor unit rounds half to even', () => {
+   const thirdTier = (calls, currency) => amounts(renewalAfter(calls, currency))[1];
+   assert.strictEqual(thirdTier(50010, 'USD'), 2);
+diff --git a/test/usage-api.test.js b/test/usage-api.test.js
+index 8495852..9f51996 100644
+--- a/test/usage-api.test.js
++++ b/test/usage-api.test.js
+@@ -72,6 +72,30 @@ test('usage on a flat subscription is 422 NOT_METERED', () => {
+   assert.deepStrictEqual(store.usage, []);
+ });
+ 
++test('a quantity that would take the period total past the safe integer limit is 400', () => {
++  const { store, call, subscriptionId } = meteredApi();
++  assert.strictEqual(call('POST', '/usage', { subscriptionId, quantity: Number.MAX_SAFE_INTEGER - 10, day: '2026-03-14' }).status, 201);
++  const over = call('POST', '/usage', { subscriptionId, quantity: 11, day: '2026-03-15' });
++  assert.strictEqual(over.status, 400);
++  assert.strictEqual(over.body.error, 'BAD_QUANTITY');
++  assert.strictEqual(call('POST', '/usage', { subscriptionId, quantity: 10, day: '2026-03-15' }).status, 201);
++  assert.strictEqual(store.usage.length, 2);
++});
++
++test('a plan change to or from metered is 422 METERED_PLAN_CHANGE and changes nothing', () => {
++  const { store, call, subscriptionId } = meteredApi();
++  call('POST', '/usage', { subscriptionId, quantity: 60000, day: '2026-03-02' });
++  const flatId = call('POST', '/subscriptions', { planId: 'basic', startDay: '2026-03-01' }).body.subscription.id;
++  const before = JSON.stringify([...store.subscriptions.values(), ...store.invoices.values(), store.usage]);
++  for (const [id, planId] of [[subscriptionId, 'basic'], [subscriptionId, 'pro'], [flatId, 'metered']]) {
++    const res = call('POST', `/subscriptions/${id}/change`, { planId, day: '2026-03-20' });
++    assert.strictEqual(res.status, 422, `${id} to ${planId}`);
++    assert.strictEqual(res.body.error, 'METERED_PLAN_CHANGE');
++  }
++  assert.strictEqual(JSON.stringify([...store.subscriptions.values(), ...store.invoices.values(), store.usage]), before);
++  assert.strictEqual(call('POST', `/subscriptions/${flatId}/change`, { planId: 'pro', day: '2026-03-16' }).status, 201);
++});
++
+ test('usage needs an API key', () => {
+   const { call, subscriptionId } = meteredApi();
+   assert.strictEqual(call('POST', '/usage', { subscriptionId, quantity: 10, day: '2026-03-14' }, {}).status, 401);

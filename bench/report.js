@@ -130,4 +130,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { render, totals };
+module.exports = { render, totals, decidedOf };

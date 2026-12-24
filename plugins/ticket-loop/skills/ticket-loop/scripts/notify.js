@@ -338,17 +338,20 @@ function flags(argv, name) {
   return out;
 }
 
+// Exits once the result is written, since a sent request can hold the process open.
+function finish(result, code) {
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n', () => process.exit(code));
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === 'send' && rest[0]) {
     const r = await send(rest[0]);
-    process.stdout.write(JSON.stringify(r, null, 2) + '\n');
-    process.exit(r.error ? 1 : 0);
+    return finish(r, r.error ? 1 : 0);
   }
   if (cmd === 'test') {
     const r = await send(`ticket-loop: test message from ${os.hostname()}. If you can read this, this channel will reach you.`);
-    process.stdout.write(JSON.stringify(r, null, 2) + '\n');
-    process.exit(r.error || r.sent < (r.results || []).length ? 1 : 0);
+    return finish(r, r.error || r.sent < (r.results || []).length ? 1 : 0);
   }
   if (cmd === 'ask' && rest[0]) {
     const options = flags(rest, '--option');
@@ -364,8 +367,7 @@ async function main() {
       r.sealed = sealed.status === 0;
       if (!r.sealed) r.sealError = (sealed.stderr || '').trim();
     }
-    process.stdout.write(JSON.stringify(r, null, 2) + '\n');
-    process.exit(r.error ? 1 : r.answered ? 0 : 3);
+    return finish(r, r.error ? 1 : r.answered ? 0 : 3);
   }
   console.error('usage: notify.js send "<message>" | test | ask "<question>" --option <a> --option <b> [--timeout-min n] [--run <runDir>]');
   process.exit(1);

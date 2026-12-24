@@ -1,0 +1,23 @@
+name: release
+
+# A pushed version tag becomes a DRAFT release, with its notes from CHANGELOG.md. A person publishes it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/release-notes.js "$GITHUB_REF_NAME" > notes.md
+      - run: node tests/run.js
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
