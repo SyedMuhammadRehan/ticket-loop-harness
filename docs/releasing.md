@@ -22,8 +22,8 @@ not deliver it.
 4. Tag that commit and push the tag:
 
    ```
-   git tag -a v0.74.1 -m "v0.74.1"
-   git push origin v0.74.1
+   git tag -a v0.74.2 -m "v0.74.2"
+   git push origin v0.74.2
    ```
 
 5. The `release` workflow checks the tag against the version, runs the tests and drafts a release with the changelog section as its notes.

@@ -369,7 +369,8 @@ function completeness(runDir) {
 function cmdVerify(runDir) {
   const report = integrityReport(runDir);
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
-  process.exit(report.intact ? 0 : 4);
+  // process.exit() here would drop whatever a macOS pipe has not taken yet.
+  process.exitCode = report.intact ? 0 : 4;
 }
 
 module.exports = {

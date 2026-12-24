@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.74.2 — 2026-12-24
+
+- On macOS a long answer from a harness script could reach its reader cut off, so `report.js` sometimes stopped with "Unexpected end of JSON input" and no report. The scripts that print long results now finish writing before they exit.
+
 ## 0.74.1 — 2026-12-24
 
 - From Kameti T8, the first real run on 0.74.0 (COMPLETE, 36 minutes, $6.08): the proof's scratch copy is made at its real path, since Vitest could not find its setup file under a Windows short name and four page tests could not be proven; a proof that cannot be made shows what failed.

@@ -246,7 +246,7 @@ function main() {
     const tally = `${problems} problem${problems === 1 ? '' : 's'}, ${notes} note${notes === 1 ? '' : 's'}`;
     console.log(problems ? `  NOT ready: ${tally}` : `  ok: ${tally}`);
   }
-  process.exit(problems ? 1 : 0);
+  process.exitCode = problems ? 1 : 0;
 }
 
 if (require.main === module) main();

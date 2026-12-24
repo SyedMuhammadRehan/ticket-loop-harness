@@ -2,7 +2,7 @@
 // Prints the CHANGELOG section a version tag releases, and fails when the tag is not the version
 // the manifests carry: `plugin update` compares versions, so a wrong tag names code nobody gets.
 //
-// usage: node scripts/release-notes.js v0.74.1
+// usage: node scripts/release-notes.js v0.74.2
 'use strict';
 const fs = require('fs');
 const path = require('path');

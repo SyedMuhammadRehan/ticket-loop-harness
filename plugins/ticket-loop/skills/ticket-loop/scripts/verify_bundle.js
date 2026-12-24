@@ -114,9 +114,8 @@ function main() {
   const a = bundle.attestation || {};
   const summary = { ticket: a.ticket, verdict: a.verdict, baseSha: a.baseSha, headSha: a.headSha, records: a.records, integrity: a.integrity, signedAt: a.signedAt };
   process.stdout.write(JSON.stringify({ ...result, trustRequired, summary }, null, 2) + '\n');
-  if (!result.valid) process.exit(2);
-  if (trustRequired && !result.trusted) process.exit(3);
-  process.exit(0);
+  if (!result.valid) process.exitCode = 2;
+  else if (trustRequired && !result.trusted) process.exitCode = 3;
 }
 
 if (require.main === module) main();
