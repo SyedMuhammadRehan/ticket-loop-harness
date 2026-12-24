@@ -34,8 +34,12 @@ test('begin opens a quick run in one call: worktree, init, baseline, the quick r
       chain.ofKind(env.runDir, 'skip').map((r) => [r.payload.stage, r.payload.reason]),
       ['survey', 'design', 'approach'].map((s) => [s, `quick: ${WHY}`])
     );
-    const slashed = (p) => p.replace(/\\/g, '/');
-    for (const line of [`runDir: ${slashed(env.runDir)}`, `worktree: ${slashed(env.wt)}`, `test: ${PASSES}`, `analyze: ${PASSES}`]) {
+    // A temp dir can sit behind a symlink, as macOS's does, and begin prints the path the system resolves.
+    const real = (p) => fs.realpathSync.native(p);
+    const printed = (label) => new RegExp(`^${label}: (.+)$`, 'm').exec(res.stdout)[1];
+    assert.strictEqual(real(printed('runDir')), real(env.runDir));
+    assert.strictEqual(real(printed('worktree')), real(env.wt));
+    for (const line of [`test: ${PASSES}`, `analyze: ${PASSES}`]) {
       assert.ok(res.stdout.includes(line), `expected "${line}" in:\n${res.stdout}`);
     }
     assert.match(res.stdout, /next: write .*ticket-brief\.md and .*done\.draft\.md, then quick\.js contract\s*$/);
