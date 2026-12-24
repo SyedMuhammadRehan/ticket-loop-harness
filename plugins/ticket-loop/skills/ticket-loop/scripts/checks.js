@@ -7,10 +7,10 @@ const chain = require('./chain.js');
 const regression = require('./regression.js');
 const { caps, runWorktree, commitsOff, runContent, requireTrusted, CHECK_METHODS, repoRootOf, requireChain, requireOpen, readConfig, gitLines, FROZEN_CONTRACT, frozenCriteria, frozenCriterion, frozenKindOf } = require('./run_core.js');
 const { runCriterion, runCapturing, treeOf, contentOf } = require('./criterion_runner.js');
-const { RED_KINDS, unprovenNotice } = require('./integrity.js');
+const { RED_KINDS, testFirstOf, requiresTestFirst } = require('./integrity.js');
 const { isTestFile, changedBetween, declarationsIn } = require('./test_files.js');
 const evidence = require('./evidence.js');
-const { withBaseCopy } = require('./base_copy.js');
+const { catchesChange } = require('./base_copy.js');
 
 const CHECK_RESULTS = ['PASS', 'FAIL', 'SKIPPED'];
 
@@ -140,22 +140,91 @@ function cmdRed(runDir, id, opts = {}) {
         `(rung 1: say so in the slice return) or the test does not exercise the change.`
     );
   }
-  const rec = chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: seen.tree, snapshot: seen.snapshot, ...(opts.atBase ? { atBase: true, tests: seen.tests } : {}) });
+  const rec = opts.atBase ? sealRed(runDir, criterion, seen) : chain.append(runDir, 'red', { id: criterion.id, ...ran, tree: seen.tree, snapshot: seen.snapshot });
   console.log(`ledger: red run for ${criterion.id} sealed (seq ${rec.seq}): "${ran.command}" exited ${ran.exitCode}${opts.atBase ? ' on the base code' : ' — now implement'}`);
 }
 
-function redAtBase(runDir, criterion, wt, timeoutMs, refuse) {
+function onBase(runDir, criterion, wt, timeoutMs) {
   const baseSha = caps(runDir).baseSha;
-  if (!baseSha) refuse('the run has no base commit to run the test against');
+  if (!baseSha) return { error: 'the run has no base commit to run the test against' };
   const depsDir = (readConfig(runDir).deps || {}).dir || null;
-  const seen = withBaseCopy({ repo: repoRootOf(runDir), wt, baseSha, command: criterion.run, depsDir }, (dir, tests) => ({
-    ran: runCriterion(criterion.run, dir, timeoutMs),
-    tree: treeOf(dir),
-    snapshot: contentOf(dir, { untracked: true }),
-    tests,
-  }));
+  const seen = catchesChange({ repo: repoRootOf(runDir), wt, baseSha, command: criterion.run, depsDir, timeoutMs: proofTimeout(runDir, criterion.run, timeoutMs) });
+  return { ...seen, provedFor: contentOf(wt, { untracked: true }) };
+}
+
+function proofTimeout(runDir, command, timeoutMs) {
+  return isWholeSuite(runDir, command) ? Math.max(timeoutMs, regression.SUITE_TIMEOUT_MS) : timeoutMs;
+}
+
+// The answer already on record for this command over exactly these files, whichever criterion asked:
+// criteria share suites, and the quick path checks each in a process of its own.
+function answeredFor(runDir, command, provedFor) {
+  const asked = (r) => provedFor && r.payload.provedFor === provedFor && sameCommand(r.payload.command, command);
+  const red = chain.ofKind(runDir, 'red').filter(asked).pop();
+  if (red) {
+    const { command: ranCommand, exitCode, timedOut, ms, outputTail, tree, snapshot, tests } = red.payload;
+    return { caught: true, ran: { command: ranCommand, exitCode, timedOut, ms, outputTail }, tree, snapshot, tests, provedFor };
+  }
+  const check = chain.ofKind(runDir, 'check').filter(asked).pop();
+  if (!check) return null;
+  return check.payload.passesOnBase ? { caught: false, provedFor } : { error: check.payload.notProven, provedFor };
+}
+
+function redAtBase(runDir, criterion, wt, timeoutMs, refuse) {
+  const seen = onBase(runDir, criterion, wt, timeoutMs);
   if (seen.error) refuse(seen.error);
   return seen;
+}
+
+function sealRed(runDir, criterion, seen) {
+  return chain.append(runDir, 'red', { id: criterion.id, ...seen.ran, tree: seen.tree, snapshot: seen.snapshot, atBase: true, tests: seen.tests, provedFor: seen.provedFor });
+}
+
+const isWholeSuite = (runDir, command) => sameCommand(command, (readConfig(runDir).verify || {}).test);
+
+// Whole-suite criteria last: by then a narrower one has shown what they can take.
+function inProofOrder(runDir, criteria) {
+  return [...criteria.filter((c) => !isWholeSuite(runDir, c.run)), ...criteria.filter((c) => isWholeSuite(runDir, c.run))];
+}
+
+// The suite holds the narrower criteria's tests, so one of those failing without the change is the
+// suite failing without it. Running a slow suite twice more would show nothing else.
+function proofFromNarrower(runDir, criterion, pass) {
+  if (!isWholeSuite(runDir, criterion.run)) return null;
+  const reds = chain.ofKind(runDir, 'red');
+  const holds = (c, records) => testFirstOf(c, { seq: Infinity, payload: { result: 'PASS', ...pass } }, records, runDir) === 'proven';
+  for (const other of frozenCriteria(runDir)) {
+    if (!RED_KINDS.includes(other.kind) || isWholeSuite(runDir, other.run)) continue;
+    const red = reds.filter((r) => r.payload.id === other.id && holds(other, [r])).pop();
+    if (red && holds(criterion, [{ seq: red.seq, payload: { ...red.payload, id: criterion.id } }])) return { by: other.id, red };
+  }
+  return null;
+}
+
+// Called with a pass about to be recorded, so the red run it seals comes before it. Runs nothing
+// while an earlier red run stands. Returns what the check record carries.
+function proveTest(runDir, criterion, pass, opts) {
+  if (!RED_KINDS.includes(criterion.kind)) return {};
+  const standing = testFirstOf(criterion, { seq: Infinity, payload: { result: 'PASS', ...pass } }, chain.ofKind(runDir, 'red'), runDir);
+  if (standing === 'proven' || (standing === 'missing' && !requiresTestFirst(runDir))) return {};
+  const narrower = proofFromNarrower(runDir, criterion, pass);
+  if (narrower) {
+    const { seq } = chain.append(runDir, 'red', { ...narrower.red.payload, id: criterion.id, provedBy: narrower.by });
+    console.log(`ledger: ${criterion.id} is the whole suite, which holds ${narrower.by}'s test: that fails without the change and passes with it (seq ${seq})`);
+    return {};
+  }
+  const seen = answeredFor(runDir, criterion.run, pass.snapshot) || onBase(runDir, criterion, opts.cwd, opts.timeoutMs);
+  if (seen.error) {
+    console.log(`ledger: ${criterion.id} is not proven: ${seen.error}`);
+    return { notProven: seen.error, provedFor: seen.provedFor };
+  }
+  if (!seen.caught) {
+    console.log(`ledger: ${criterion.id}'s test passes without the change, so it does not catch it and the run will not pass. Make it check the new behaviour, then check again`);
+    return { passesOnBase: true, provedFor: seen.provedFor };
+  }
+  const red = sealRed(runDir, criterion, seen);
+  console.log(`ledger: ${criterion.id}'s test fails without the change and passes with it (seq ${red.seq})`);
+  return {};
 }
 
 function cmdCheck(runDir, id, result, method, note, opts = {}) {
@@ -211,7 +280,8 @@ function cmdCheck(runDir, id, result, method, note, opts = {}) {
   }
   const ran =
     by === 'command' ? { ...commandResult(runDir, criterion, normalized, opts), tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) } : null;
-  chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}) });
+  const proof = ran && normalized === 'PASS' ? proveTest(runDir, criterion, ran, { cwd: opts.cwd, timeoutMs: Number(opts.timeoutMs) || DEFAULT_CHECK_TIMEOUT_MS }) : {};
+  chain.append(runDir, 'check', { id: criterion.id, result: normalized, by, kind, note: note || null, ...(ran || {}), ...proof });
   const history = chain.ofKind(runDir, 'check').filter((r) => r.payload.id === criterion.id).map((r) => r.payload.result);
   console.log(
     `ledger: check ${criterion.id} ${normalized}${
@@ -241,14 +311,16 @@ function cmdCheckAll(runDir, extra, opts = {}) {
   requireTrusted(runDir, 'check');
   const failed = [];
   const byHand = [];
-  for (const criterion of frozenCriteria(runDir)) {
+  for (const criterion of inProofOrder(runDir, frozenCriteria(runDir))) {
     if (!criterion.run || NON_COMMAND_RUNNERS.test(criterion.run)) {
       byHand.push(`${criterion.id} (${criterion.kind})`);
       continue;
     }
     const { evidenceError, ...ran } = runFor(runDir, criterion, opts.cwd, timeoutMs);
     const result = ran.exitCode === 0 && !evidenceError ? 'PASS' : 'FAIL';
-    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: evidenceError || null, ...ran, tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) });
+    const files = { tree: treeOf(opts.cwd), content: runContent(runDir, opts.cwd), snapshot: contentOf(opts.cwd, { untracked: true }) };
+    const proof = result === 'PASS' ? proveTest(runDir, criterion, files, { cwd: opts.cwd, timeoutMs }) : {};
+    chain.append(runDir, 'check', { id: criterion.id, result, by: 'command', kind: criterion.kind, note: evidenceError || null, ...ran, ...files, ...proof });
     if (result === 'FAIL') failed.push(criterion.id);
     const how = ran.timedOut ? `timed out after ${timeoutMs} ms` : `exited ${ran.exitCode}`;
     console.log(`ledger: check ${criterion.id} ${result} ("${ran.command}" ${ran.reusedSuiteSeq ? `taken from the whole-suite run at seq ${ran.reusedSuiteSeq}` : how})`);
@@ -257,8 +329,6 @@ function cmdCheckAll(runDir, extra, opts = {}) {
   }
   if (byHand.length) console.log(`ledger: no command decides ${byHand.join(', ')}: record each by hand`);
   if (failed.length) process.exit(1);
-  const unproven = unprovenNotice(runDir, opts.cwd);
-  if (unproven) console.log(unproven);
 }
 
 // The repo's whole suite and analyzer as its profile names them, run by the ledger. Both
@@ -420,6 +490,8 @@ module.exports = {
   DEFAULT_CHECK_TIMEOUT_MS,
   NON_COMMAND_RUNNERS,
   checkoutProblem,
+  proofTimeout,
+  inProofOrder,
   commandResult,
   cmdRed,
   cmdCheck,

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
-const { completeness } = require('./integrity.js');
+const { completeness, editedAfterRed } = require('./integrity.js');
 const { readConfig, requireChain, requireOpen, runWorktree, caps } = require('./run_core.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'prompts', 'qa_agent.md');
@@ -51,11 +51,21 @@ function diffText({ runDir, worktree, baseSha, scope }, budget) {
   );
 }
 
-function checkResults(runDir) {
+// Several criteria can share the edited file; the judge needs each edit once.
+function testEdits(runDir, worktree) {
+  const byEdit = new Map();
+  for (const e of editedAfterRed(runDir)) {
+    const command = `git -C ${shown(worktree)} diff ${e.from} ${e.to} -- ${e.files.join(' ')}`;
+    byEdit.set(command, [...(byEdit.get(command) || []), e.id]);
+  }
+  return [...byEdit].map(([command, ids]) => `\n${ids.join(', ')}'s tests were edited after they were seen to fail; read the edit with \`${command}\`. An expected value moved to match the code, against what the contract asks, is a BLOCK.`).join('');
+}
+
+function checkResults(runDir, worktree) {
   const done = completeness(runDir);
   const criteria = done.criteria.map((c) => `${c.id} ${c.result}${c.by ? ` by ${c.by}` : ''}${c.atHead === false ? ' (the tip has moved since)' : ''}`);
   const whole = done.wholeSuite || {};
-  return `${criteria.join('; ') || 'no criterion checked'}. Whole suite: test ${whole.test || 'none'}, analyze ${whole.analyze || 'none'}.`;
+  return `${criteria.join('; ') || 'no criterion checked'}. Whole suite: test ${whole.test || 'none'}, analyze ${whole.analyze || 'none'}.${testEdits(runDir, worktree)}`;
 }
 
 function conventions(runDir) {
@@ -89,7 +99,7 @@ function fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope }) {
     WORKTREE_PATH: shown(worktree),
     BASE_SHA: baseSha,
     DIFF: diffText({ runDir, worktree, baseSha, scope }, budget),
-    CHECK_RESULTS: checkResults(runDir),
+    CHECK_RESULTS: checkResults(runDir, worktree),
     CONVENTIONS: conventions(runDir),
     QA_SCOPE: readingScope(scope),
   };

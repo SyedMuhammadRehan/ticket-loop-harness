@@ -11,7 +11,10 @@ the evidence is in.
   each with the test that decides it, so the goal cannot quietly shrink to whatever was built.
 - **The harness runs the tests itself.** Every criterion by its own command, the whole suite
   against the base so nothing that worked before breaks, and runtime checks that must leave
-  screenshots or other evidence behind. A test edited to pass, or deleted, fails the run.
+  screenshots or other evidence behind. A test that is gutted, or deleted, fails the run.
+- **A test has to catch the change to count.** Each criterion's tests must be seen to fail without
+  the change. When nobody saw that, the harness runs them without the change and again with it, in
+  the same place. A test that would have passed anyway is named, and the run is not complete.
 - **A second AI reviews the work.** A fresh-context judge that never saw how it was built reads
   the diff against the contract and hunts edge cases. Its findings must point at real lines.
 - **Risky areas stop for a person.** Auth, payments, migrations and the paths you name are

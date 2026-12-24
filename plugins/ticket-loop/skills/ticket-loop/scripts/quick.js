@@ -17,6 +17,7 @@ const { dispatchPairs, agentTypeOf, openDispatches, describeOpen } = require('./
 const { writeBrief } = require('./judge_prompt.js');
 const walkthrough = require('./walkthrough.js');
 const { isStale } = require('./report.js');
+const { inProofOrder } = require('./checks.js');
 const { repoRootOf, readConfig, frozenCriteria, runWorktree, commitsOff, runContent, CRITERION_HEAD } = require('./run_core.js');
 
 const USAGE =
@@ -287,7 +288,7 @@ function checkCriterion(root, runDir, wt, id) {
     check('FAIL');
     stopAt(`check ${id}`, passed);
   }
-  process.stdout.write(`ok check ${id}\n`);
+  process.stdout.write(`${passed.stdout.split('\n').filter((l) => /without the change|not proven/.test(l)).map((l) => `${l}\n`).join('')}ok check ${id}\n`);
 }
 
 // The files as they were when the whole suite last ran, with a verify gate recorded since.
@@ -320,7 +321,7 @@ function check(argv) {
   commitWork(step, runDir, wt);
   if (!alreadyVerified(runDir, wt)) {
     ledger('suite', ['suite', '--cwd', wt]);
-    for (const { id } of frozenCriteria(runDir)) checkCriterion(root, runDir, wt, id);
+    for (const { id } of inProofOrder(runDir, frozenCriteria(runDir))) checkCriterion(root, runDir, wt, id);
     // `ledger.js decision` refuses once a judge has passed the run.
     const passed = passingVerdict(runDir);
     if (passed) process.stderr.write(`quick: a judge passed this run at seq ${passed.seq}, after which the ledger takes no decision: --decision was not recorded. The next judge reads the change itself.\n`);

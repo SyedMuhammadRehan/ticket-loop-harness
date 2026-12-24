@@ -11,7 +11,7 @@
 // those execute the pull request's own code.
 //
 // usage: ci_check.js --base <ref> [--ticket <id>] [--bundle <path>] [--out <countersig.json>]
-//                    [--no-rerun] [--timeout-ms <n>]
+//                    [--no-rerun] [--prove-tests] [--timeout-ms <n>]
 // exit:  0 pass, 1 usage or environment error, 2 the merge must not happen
 'use strict';
 const crypto = require('crypto');
@@ -20,6 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { verifyBundle, canonical } = require('./verify_bundle.js');
 const { runCriterion } = require('./criterion_runner.js');
+const { catchesChange } = require('./base_copy.js');
 const { wholeSuiteProblems } = require('./regression.js');
 
 const TRUST_FILE = '.agents/ticket-loop.trust';
@@ -79,10 +80,21 @@ function runCommand(command, cwd, timeoutMs) {
   return { command, exit: ran.timedOut ? null : ran.exitCode, timedOut: !!ran.timedOut, ms: ran.ms, tail: ran.outputTail };
 }
 
+// The base's own test command over the pull request's tests: they must fail on the code the branch
+// left and pass with its change. The fork point is git's, not the bundle's.
+function testsProblem(command, { cwd, head, baseSha, depsDir, timeoutMs }) {
+  const fork = git(['merge-base', baseSha, head], cwd);
+  if (!fork.ok || !fork.out) return 'could not show whether the tests catch the change: no fork point from the base branch';
+  const seen = catchesChange({ repo: cwd, wt: cwd, baseSha: fork.out, command, depsDir, timeoutMs, env: withoutKeys(process.env) });
+  if (seen.error) return `could not show whether the tests catch the change: ${seen.error}`;
+  return seen.caught ? null : `the pull request's tests pass without the change, so they do not check it: ${command}`;
+}
+
 function check(argv, cwd = process.cwd()) {
   const failures = [];
   const base = flag(argv, '--base');
   if (!base) return { error: '--base <ref> is required: the branch this pull request merges into' };
+  if (argv.includes('--prove-tests') && argv.includes('--no-rerun')) return { error: '--prove-tests runs the tests and --no-rerun runs nothing; put --prove-tests in the job that reruns them' };
   const baseSha = resolveBase(base, cwd);
   if (!baseSha) return { error: `base ref ${base} does not resolve; fetch it first` };
   const headRev = git(['rev-parse', 'HEAD'], cwd);
@@ -147,11 +159,15 @@ function check(argv, cwd = process.cwd()) {
   }
 
   const ran = [];
+  let testsCatchChange = null;
   if (!argv.includes('--no-rerun')) {
     const profileText = git(['show', `${baseSha}:${PROFILE_FILE}`], cwd);
     let verify = {};
+    let depsDir = null;
     try {
-      verify = JSON.parse(profileText.out).verify || {};
+      const profile = JSON.parse(profileText.out);
+      verify = profile.verify || {};
+      depsDir = (profile.deps || {}).dir || null;
     } catch {
       failures.push(`${base} carries no readable ${PROFILE_FILE}, so CI has no test command it can trust`);
     }
@@ -164,9 +180,14 @@ function check(argv, cwd = process.cwd()) {
       if (r.timedOut) failures.push(`verify.${key} timed out in CI: ${r.command}`);
       else if (r.exit !== 0) failures.push(`verify.${key} failed in CI (exit ${r.exit}): ${r.command}\n${r.tail}`);
     }
+    if (argv.includes('--prove-tests') && verify.test) {
+      const problem = testsProblem(verify.test, { cwd, head, baseSha, depsDir, timeoutMs });
+      testsCatchChange = !problem;
+      if (problem) failures.push(problem);
+    }
   }
 
-  return { ticket, head, base, bundle: bundleRel, attestation, ran, pass: failures.length === 0, failures };
+  return { ticket, head, base, bundle: bundleRel, attestation, ran, testsCatchChange, pass: failures.length === 0, failures };
 }
 
 // CI's own claim, signed with a key the developer's machine never held.
@@ -181,6 +202,7 @@ function countersign(result, keyPem) {
     base: result.base,
     attestationDigest: result.attestation ? crypto.createHash('sha256').update(canonical(result.attestation)).digest('hex') : null,
     pass: result.pass,
+    testsCatchChange: result.testsCatchChange,
     ran: result.ran.map(({ step, command, exit, timedOut, ms }) => ({ step, command, exit, timedOut, ms })),
     ranAt: new Date().toISOString(),
     keyId: crypto.createHash('sha256').update(der).digest('hex').slice(0, 32),
@@ -212,6 +234,7 @@ function main() {
   }
   console.log(`ci_check: ticket ${result.ticket} at ${result.head.slice(0, 12)} against ${result.base}: ${result.pass ? 'PASS' : 'FAIL'}`);
   for (const r of result.ran) console.log(`  ran verify.${r.step}: ${r.command} -> ${r.timedOut ? 'timed out' : `exit ${r.exit}`} (${r.ms} ms)`);
+  if (result.testsCatchChange) console.log("  the pull request's tests fail without the change and pass with it");
   for (const f of result.failures) console.log(`  - ${f}`);
   if (out && !keyPem) console.log(`  (no ${KEY_PEM_ENV} in this job, so nothing was countersigned)`);
   if (outRefused) console.log(`  - ${outRefused}`);

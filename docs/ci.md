@@ -8,7 +8,12 @@
    and nothing else; any other change is one the run never saw;
 3. the run's verdict was `APPROVE` or `APPROVE_WITH_COMMENTS`, every frozen criterion passed, and its
    integrity check was intact;
-4. the **base** branch's `verify.analyze` and `verify.test` pass when CI runs them itself.
+4. the **base** branch's `verify.analyze` and `verify.test` pass when CI runs them itself;
+5. with `--prove-tests`, that `verify.test`, run over the pull request's test files, fails on the code
+   the branch started from and passes with the change. It costs two more runs of the suite and
+   refuses a change that brings no test, so add it where every ticket is expected to carry one.
+   Name the dependency folder in the base profile's `deps.dir` (`node_modules`, say): the copy it
+   tests in links that folder, and without it every test there fails and the check refuses.
 
 It exits 0 to pass and 2 to block. Make the job a **required status check** in branch protection;
 without that the platform lets a pull request merge around it, and nothing in this harness can

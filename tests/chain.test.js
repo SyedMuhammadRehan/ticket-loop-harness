@@ -530,3 +530,14 @@ test('hashEvidence records missing files as missing instead of implying evidence
 test('canonical JSON is key-order independent, so seals do not depend on formatting', () => {
   assert.strictEqual(chain.canonical({ a: 1, b: [2, { d: 4, c: 3 }] }), chain.canonical({ b: [2, { c: 3, d: 4 }], a: 1 }));
 });
+
+test('a field with no value does not make the record read as altered', () => {
+  const { root, runDir } = fresh();
+  try {
+    chain.append(runDir, 'check', { id: 'C1', timedOut: undefined, nested: { gone: undefined, at: new Date(0) } });
+    assert.deepStrictEqual(chain.verify(runDir).problems, []);
+    assert.deepStrictEqual(chain.last(runDir, 'check').payload, { id: 'C1', nested: { at: '1970-01-01T00:00:00.000Z' } });
+  } finally {
+    rmDir(root);
+  }
+});

@@ -287,3 +287,47 @@ test('a failing check is countersigned as a failure, over the attestation it jud
   const attestation = JSON.parse(fs.readFileSync(path.join(root, BUNDLE), 'utf8')).attestation;
   assert.strictEqual(sig.claim.attestationDigest, crypto.createHash('sha256').update(canonical(attestation)).digest('hex'));
 });
+
+// The base's check.js always passes; the pull request brings a test of its own beside its change.
+function withTest(t, testText, profile) {
+  const s = setup(t, { profile: profile || { verify: { test: 'node test/run.js' } } });
+  fs.mkdirSync(path.join(s.root, 'test'), { recursive: true });
+  fs.writeFileSync(path.join(s.root, 'test', 'run.js'), testText);
+  git(s.root, 'add', '-A');
+  git(s.root, 'commit', '-q', '-m', 'test: a');
+  const headSha = git(s.root, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(s.root, BUNDLE), JSON.stringify(bundleFor(s.dev, { baseSha: s.baseSha, headSha })));
+  git(s.root, 'commit', '-qam', 'chore(T-1): attest');
+  return s;
+}
+
+test('--prove-tests passes a pull request whose tests fail on the base code and pass with the change', (t) => {
+  const { root } = withTest(t, "process.exit(require('../src/a.js') === 2 ? 0 : 1);\n");
+  const res = ci(root, ['--prove-tests']);
+  assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+  assert.match(res.stdout, /tests fail without the change and pass with it/);
+});
+
+test('--prove-tests refuses a pull request whose tests pass without its change, which the plain rerun lets through', (t) => {
+  const { root } = withTest(t, 'process.exit(0);\n');
+  assert.strictEqual(ci(root).status, 0, 'the rerun alone cannot tell');
+  const res = ci(root, ['--prove-tests']);
+  assert.strictEqual(res.status, 2);
+  assert.match(res.stdout, /pass without the change/);
+});
+
+test('--prove-tests refuses when the scratch copy cannot show it either way', (t) => {
+  const { root } = withTest(t, "process.exit(require('fs').existsSync('here.txt') ? 0 : 1);\n");
+  fs.writeFileSync(path.join(root, '.git', 'info', 'exclude'), 'here.txt\n');
+  fs.writeFileSync(path.join(root, 'here.txt'), '');
+  const res = ci(root, ['--prove-tests']);
+  assert.strictEqual(res.status, 2);
+  assert.match(res.stdout, /could not show whether the tests catch the change/);
+});
+
+test('--prove-tests with --no-rerun is refused, since nothing would be proven', (t) => {
+  const { root } = setup(t);
+  const res = ci(root, ['--prove-tests', '--no-rerun']);
+  assert.strictEqual(res.status, 1);
+  assert.match(res.stderr, /--prove-tests runs the tests/);
+});
