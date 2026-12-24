@@ -53,16 +53,39 @@ function judgePromptPath(runDir, sha256) {
 // brought in before it and the files the criterion's command names. Editing the failing test
 // until it passes changes the tree as much as fixing the code does.
 function redToPass(runDir, criterion, redTree, passTree) {
+  const seen = sinceRed(runDir, criterion, redTree, passTree);
+  if (!seen) return 'missing';
+  if (seen.edited.length) return 'test-changed';
+  return seen.between.some((f) => !isTestFile(f, namedIn(criterion.run))) ? 'proven' : 'no-code-change';
+}
+
+// The files that changed between a red run and a pass, and which of them are the tests it failed.
+function sinceRed(runDir, criterion, redTree, passTree) {
   const repo = repoRootOf(runDir);
   const between = changedBetween(repo, redTree, passTree);
-  if (!between) return 'missing';
+  if (!between) return null;
   const base = caps(runDir).baseSha;
   const named = namedIn(criterion.run);
   const before = base ? changedBetween(repo, base, redTree) : [];
-  if (!before) return 'missing';
+  if (!before) return null;
   const sealed = new Set([...before.filter((f) => isTestFile(f, named)), ...named]);
-  if (between.some((f) => sealed.has(f))) return 'test-changed';
-  return between.some((f) => !isTestFile(f, named)) ? 'proven' : 'no-code-change';
+  return { between, edited: between.filter((f) => sealed.has(f)) };
+}
+
+// Per proven criterion whose tests were edited after an earlier red run: the two trees and the
+// files. Running a test shows it catches the change, not that the value it now expects is right.
+function editedAfterRed(runDir) {
+  const reds = chain.ofKind(runDir, 'red');
+  const checks = chain.ofKind(runDir, 'check');
+  return frozenCriteria(runDir).flatMap((criterion) => {
+    const last = checks.filter((r) => r.payload.id === criterion.id).pop();
+    if (!last || !last.payload.snapshot || testFirstOf(criterion, last, reds, runDir) !== 'proven') return [];
+    for (const red of reds.filter((r) => r.payload.id === criterion.id && r.seq < last.seq && r.payload.snapshot)) {
+      const seen = sinceRed(runDir, criterion, red.payload.snapshot, last.payload.snapshot);
+      if (seen && seen.edited.length) return [{ id: criterion.id, from: red.payload.snapshot, to: last.payload.snapshot, files: seen.edited }];
+    }
+    return [];
+  });
 }
 
 function testFirstOf(criterion, lastCheck, reds, runDir) {
@@ -300,11 +323,18 @@ function restartOf(runDir) {
 // every criterion FAILED, or with only a report gate, has an intact record of not passing.
 // Close stays permissive — an unfinished run must still be closable — so this is read by
 // whatever acts on a pass (export's attestation, publish, CI).
+function requiresTestFirst(runDir) {
+  const asked = readConfig(runDir).requireTestFirst;
+  const init = chain.first(runDir, 'init');
+  return asked === true || (asked !== false && !!(init && init.payload.testFirstByDefault));
+}
+
 function completeness(runDir) {
   const verdict = (chain.last(runDir, 'verdict') || { payload: {} }).payload.verdict || null;
   const checks = chain.ofKind(runDir, 'check');
   const reds = chain.ofKind(runDir, 'red');
   const head = shippedTree(runDir);
+  const edited = new Set(editedAfterRed(runDir).map((e) => e.id));
   const criteria = frozenCriteria(runDir).map((c) => {
     const last = checks.filter((r) => r.payload.id === c.id).pop();
     const testFirst = testFirstOf(c, last, reds, runDir);
@@ -315,14 +345,14 @@ function completeness(runDir) {
       result: last ? last.payload.result : 'unchecked',
       by: last ? last.payload.by : null,
       ...(testFirst ? { testFirst } : {}),
+      ...(edited.has(c.id) ? { testEdited: true } : {}),
+      ...(testFirst && testFirst !== 'proven' && last && last.payload.passesOnBase ? { passesOnBase: true } : {}),
       ...(bound ? { atHead: last.payload.content === head.tree } : {}),
       // A pass of a criterion the contract gave evidence to counts only with that evidence sealed.
       ...(c.evidence ? { evidence: last && last.payload.result === 'PASS' ? ((last.payload.evidence || []).length) : 0 } : {}),
     };
   });
-  const asked = readConfig(runDir).requireTestFirst;
-  const init = chain.first(runDir, 'init');
-  const requireTestFirst = asked === true || (asked !== false && !!(init && init.payload.testFirstByDefault));
+  const requireTestFirst = requiresTestFirst(runDir);
   const wholeSuite = regressionFor(runDir, head);
   const explain = walkthrough.state(runDir);
   const passed =
@@ -334,21 +364,6 @@ function completeness(runDir) {
     criteria.every((c) => c.testFirst !== 'test-changed') &&
     (!requireTestFirst || criteria.every((c) => !c.testFirst || c.testFirst === 'proven'));
   return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };
-}
-
-// Criteria whose tests pass and are not shown to have failed first, where a red run on the base
-// code would show it; null when there are none.
-function unprovenNotice(runDir, cwd) {
-  const done = completeness(runDir);
-  const ids = done.criteria
-    .filter((c) => c.by === 'command' && c.result === 'PASS' && (c.testFirst === 'test-changed' || (done.requireTestFirst && c.testFirst === 'missing')))
-    .map((c) => c.id);
-  if (!ids.length) return null;
-  return (
-    `ledger: ${ids.join(', ')} passed, but no red run stands for the tests as they are now, so the run will not pass.\n` +
-    `  Prove them on the base code: ledger.js red ${runDir} ${ids.join(',')} --at-base --cwd ${cwd}\n` +
-    '  then run this check again. Nothing is undone.'
-  );
 }
 
 function cmdVerify(runDir) {
@@ -368,6 +383,7 @@ module.exports = {
   restartOf,
   integrityReport,
   completeness,
-  unprovenNotice,
+  requiresTestFirst,
+  editedAfterRed,
   cmdVerify,
 };

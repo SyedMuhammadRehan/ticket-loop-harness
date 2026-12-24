@@ -489,12 +489,19 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   none of the tests the change added before the red run, and none of the files the criterion's
   command names, may change, and some file that is not a test must. Otherwise the criterion is
   `test-changed` or `no-code-change`, and the run does not pass, whether or not test-first is
-  required. A run started from 0.67.0 requires test-first unless the profile says
-  `requireTestFirst: false`. `red --at-base` runs the criterion on the base commit in a scratch
-  worktree, with the change's test files copied in and the run's dependency folder linked, so a
-  red run can be sealed after the code is written, or again after a test is fixed; the scratch
-  copy is removed and the link is undone before it is, so the run's own folder is never deleted
-  through it.
+  required, until the test is proven again as below. A run started from 0.67.0 requires test-first unless the profile says
+  `requireTestFirst: false`.
+- **A test nobody saw fail is run without the change** — when a passing criterion has no red run
+  that stands (never sealed, where test-first is required, or its test edited since), `check` runs its command on the base commit in a scratch worktree, with the change's
+  test files copied in and the run's dependency folder linked, then copies the change in and runs
+  it again there. Failing first and passing second is sealed as the red run. Passing both times
+  means the test does not catch the change: the check says so and the run does not pass. Failing
+  both times is the copy's own trouble, and proves nothing. `red --at-base` does the same on demand.
+  The scratch copy is removed and the link is undone before it is, so the run's own folder is
+  never deleted through it. Running a test cannot tell a right expected value from one moved to
+  match wrong code, so a test edited after it was seen to fail is named in the report, and the
+  judge's brief carries the command that shows the edit. Whether the edit was honest is the judge's
+  and yours to say.
 - **The change itself is held to `riskPaths`** — `gate verify` and `close` refuse a change with a file
   under a `riskPaths` glob no recorded clearance names, whatever wrote it: `git apply`, an archive,
   a stash, a junction. Edit and Write are judged at the folder the write lands in, through
@@ -638,6 +645,11 @@ breaches, and that is judgement.
 - **That the red run failed for the right reason.** The receipt proves the test failed before
   the code changed and passed after; it cannot tell a failure on the missing behaviour from one
   on a typo or an unrelated broken test. The output tail is sealed, so the judge can read why.
+  A test that fails without the change only because it imports a file the change adds counts as
+  failing; fixtures, mocks, snapshots and `conftest.py` are copied in with the tests, so their
+  absence does not. Criteria that share a command share its proof: one test that catches the change
+  proves them all, and a criterion that runs the whole suite takes the proof of a narrower one, so
+  give each behaviour a command of its own where it matters.
 - **That you read the profile before approving it.** Once approved, `post_edit` runs its `format`
   and `analyze` on every matching edit, run or no run. The approval proves only that it was given
   on this machine, not that a person gave it: the agent can run `trust.js --approve` the same way,
@@ -781,7 +793,9 @@ Named limits, so they are not mistaken for guarantees:
   countersigns with a key the developer's machine never held. What it cannot rerun is the QA
   judgement itself, so the verdict in a bundle is still the signing machine's word. And it
   reruns the base branch's *command* against the pull request's *code*, test files included: a
-  pull request that guts its own tests passes that rerun. Review the test diff.
+  pull request that guts its own tests passes that rerun, unless the job runs `ci_check.js
+  --prove-tests`, which refuses tests that pass without the change. One test that catches some of
+  the change is enough for it, so review the test diff either way.
 - **A reply channel is only as private as its secret.** Anyone holding the Telegram chat, or
   knowing the ntfy topic, can answer. Telegram answers (from the configured `userId` in a
   group), and Slack or Discord answers from the configured `userId`, can back a clearance

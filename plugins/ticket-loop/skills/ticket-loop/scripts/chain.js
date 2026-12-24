@@ -300,7 +300,8 @@ function appendUnlocked(runDir, kind, payload) {
     seq: records.length + 1,
     kind,
     at: new Date().toISOString(),
-    payload: payload || {},
+    // Sealed as it will be read back: a field JSON drops would be in the seal and not in the file.
+    payload: JSON.parse(JSON.stringify(payload || {})),
     prev,
   };
   record.hmac = sealOf(key, record);

@@ -14,6 +14,9 @@ const TEST_PATH = [
   /(^|\/)[^/]+Tests?\.(cs|java|kt|swift)$/,
 ];
 
+// What a test reads rather than what it tests. A test failing for want of one says nothing of the change.
+const SUPPORT_PATH = [/(^|\/)(fixtures?|testdata|__fixtures__|__mocks__|__snapshots__)\//i, /(^|\/)conftest\.py$/i];
+
 // One per runner's way of declaring a test. A count that falls between two trees is a test removed.
 const DECLARATION = new RegExp(
   [
@@ -41,6 +44,10 @@ function isTestFile(file, named = []) {
   return named.includes(f) || TEST_PATH.some((re) => re.test(f));
 }
 
+function isTestSupport(file) {
+  return SUPPORT_PATH.some((re) => re.test(String(file).replace(/\\/g, '/')));
+}
+
 function countDeclarations(text) {
   return (String(text || '').match(DECLARATION) || []).length;
 }
@@ -66,4 +73,4 @@ function declarationsIn(cwd, tree, files) {
   return counts;
 }
 
-module.exports = { isTestFile, namedIn, countDeclarations, changedBetween, declarationsIn };
+module.exports = { isTestFile, isTestSupport, namedIn, countDeclarations, changedBetween, declarationsIn };

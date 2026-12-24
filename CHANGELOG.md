@@ -2,6 +2,11 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.74.0 — 2026-12-24
+
+- `check` proves tests by running them. When no red run stands for a passing criterion, it runs the tests on the base code and again with the change, in one scratch copy, and seals the failure that proves them; the session no longer has to ask. A test that passes without the change is reported and the run does not pass. A failure the copy itself causes is no longer taken for a proof, for `red --at-base` either.
+- `ci_check.js --prove-tests` holds a pull request to the same proof in CI, so one whose tests all pass without its change is refused.
+
 ## 0.73.1 — 2026-12-22
 
 - `check --all` names the criteria whose tests have no standing red run and the `red --at-base` call that proves them, and the report says so when one is missing. Five of eight full bench runs with passing code had closed INCOMPLETE for it.

@@ -99,32 +99,13 @@ test('the scratch copy is removed and the run worktree\'s dependency folder is l
   }
 });
 
-test('check --all names the criteria whose red run no longer stands and the call that proves them again', () => {
+test('red --at-base is refused when the test fails with the change in place too', () => {
   const env = contracted();
   try {
-    const all = () => ledger(env.root, ['check', env.runDir, '--all', '--cwd', env.wt]);
-    assert.strictEqual(env.red().status, 0);
-    env.write('src/tax.js', Q.FIX);
-    assert.doesNotMatch(all().stdout, /--at-base/, 'a red run that stands needs nothing');
-    env.write('tests.js', `${TAX_TEST}// one more case\n`);
-    const changed = all();
-    assert.strictEqual(changed.status, 0, 'the checks themselves passed');
-    assert.match(changed.stdout, /C1 passed, but no red run stands[\s\S]*ledger\.js red .* C1 --at-base/);
-    assert.strictEqual(env.red('--at-base').status, 0);
-    assert.doesNotMatch(all().stdout, /--at-base/);
-    assert.strictEqual(env.completeness().criteria.find((c) => c.id === 'C1').testFirst, 'proven');
-  } finally {
-    rmDir(env.parent);
-  }
-});
-
-test('a report of a run with no red run says so', () => {
-  const env = contracted();
-  try {
-    env.write('src/tax.js', Q.FIX);
-    const done = env.finish();
-    assert.strictEqual(done.status, 0, done.stdout + done.stderr);
-    assert.match(fs.readFileSync(path.join(env.runDir, 'report.md'), 'utf8'), /^Status: INCOMPLETE — C1 has no red run before its pass$/m);
+    const res = env.red('--at-base');
+    assert.notStrictEqual(res.status, 0, 'nothing is implemented, so the failure shows nothing about the change');
+    assert.match(res.stderr, /fails with the change in place too/);
+    assert.strictEqual(chain.ofKind(env.runDir, 'red').length, 0);
   } finally {
     rmDir(env.parent);
   }

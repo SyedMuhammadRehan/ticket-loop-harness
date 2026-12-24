@@ -30,7 +30,7 @@ function setup() {
     path.join(root, 'suite.js'),
     `const fs=require('fs');fs.appendFileSync(${JSON.stringify(counter)},'x');process.exit(fs.readFileSync('src/app.js','utf8').includes('broken')?1:0);\n`
   );
-  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ verify: { test: suite, analyze: null } }));
+  fs.writeFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), JSON.stringify({ requireTestFirst: false, verify: { test: suite, analyze: null } }));
   fs.writeFileSync(path.join(root, '.gitignore'), '.agents/ticket-runs/\n');
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'const a = 1;\n');
   git(root, ['add', '-A']);
