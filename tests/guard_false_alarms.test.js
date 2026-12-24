@@ -168,3 +168,21 @@ test("a product's own ledger.js or chain.js is not the harness's, and the harnes
     'cp /tmp/x.js src/validate_done.js',
   ]) assert.notStrictEqual(verdict(cmd), null, cmd);
 });
+
+test("the profile's own check aimed at a folder reads it, and one that rewrites files does not get the same pass", () => {
+  const { commandVerdict } = require(path.join(HOOKS_DIR, 'guard_policy.js'));
+  const verdict = (cmd, check) => commandVerdict(cmd, { runActive: true, riskPaths: ['server/auth/**'], checkCommands: [check], harnessDirs: [], cwd: 'C:/w/t', shell: 'bash' });
+  for (const [cmd, check] of [
+    ['npx eslint server', 'npx eslint .'],
+    ['npx eslint server/auth server/app.ts', 'npx eslint .'],
+    ['go vet ./server/...', 'go vet ./...'],
+  ]) assert.strictEqual(verdict(cmd, check), null, cmd);
+  for (const [cmd, check] of [
+    ['npx eslint --fix server', 'npx eslint .'],
+    ['npx eslint server --fix', 'npx eslint .'],
+    ['npx eslint --fix server/auth', 'npx eslint --fix .'],
+    ['npx prettier --write server/auth', 'npx prettier --write .'],
+    ['npx eslint server > server/auth/out.txt', 'npx eslint .'],
+    ['npx rimraf server', 'npx eslint .'],
+  ]) assert.notStrictEqual(verdict(cmd, check), null, cmd);
+});

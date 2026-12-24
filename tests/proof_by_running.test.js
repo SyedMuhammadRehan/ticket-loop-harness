@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { SCRIPTS_DIR, rmDir, ledger, judge } = require('./helpers.js');
+const { SCRIPTS_DIR, mkTmpDir, rmDir, runScript, ledger, judge } = require('./helpers.js');
 const Q = require('./quick_helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -256,5 +256,39 @@ test('a whole-suite criterion takes the proof of a narrower one, so a slow suite
     }
   } finally {
     suite.clear();
+  }
+});
+
+// Vite and Vitest resolve modules to the real path and look files up by the one they were started with.
+test('the scratch copy is at its real path, whatever spelling the temp folder has', () => {
+  const real = mkTmpDir('tl-proof-tmp');
+  const link = `${real}-link`;
+  fs.symlinkSync(real, link, 'junction');
+  try {
+    each((env) => {
+      env.write('tests.js', "const here = process.cwd();\nif (require('fs').realpathSync.native(here) !== here && here.includes('tl-red-')) process.exit(1);\n" + TAX_TEST);
+      env.write('src/tax.js', Q.FIX);
+      const res = runScript(path.join(SCRIPTS_DIR, 'ledger.js'), ['check', env.runDir, '--all', '--cwd', env.wt], { cwd: env.root, env: { TEMP: link, TMP: link, TMPDIR: link } });
+      assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+      assert.match(res.stdout, /C1's test fails without the change and passes with it/);
+    });
+  } finally {
+    fs.rmSync(link, { force: true, recursive: true });
+    rmDir(real);
+  }
+});
+
+test('a proof that could not be made shows what failed in the scratch copy, on both paths', () => {
+  const files = { '.gitignore': '.agents/ticket-runs/\nlocal.txt\n' };
+  const text = "if (!require('fs').existsSync('local.txt')) { console.error('the local file is missing'); process.exit(1); }\n";
+  for (const quick of [false, true]) {
+    each((env) => {
+      env.write('local.txt', 'here');
+      env.write('tests.js', text);
+      env.write('src/tax.js', Q.FIX);
+      const res = quick ? env.quick('check', [env.runDir, '--decision', 'none']) : env.all();
+      assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+      assert.match(res.stdout, /not proven[\s\S]*the local file is missing/);
+    }, { files });
   }
 });

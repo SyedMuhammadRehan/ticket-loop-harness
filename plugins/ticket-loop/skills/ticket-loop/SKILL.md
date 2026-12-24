@@ -60,7 +60,7 @@ the reason for every rule. Yours, and visible in the report when missed: GATE B;
 recording dead dispatches; never recording a clearance, raise, consent or skip a human would
 not stand behind.
 
-**Editing a document after a receipt sealed it:** record it first, on every such edit:
+**Editing a document after a receipt sealed it:** make the edit, then record it, every time:
 `node <SKILL_DIR>/scripts/ledger.js revise <runDir> <file> --reason "<what changed and why>"`
 A gate seals the file named as its `--evidence` (`approach.md`, and `ledger.md` when you cite
 it). Until then a file is freely editable. `done.md`, `*.approved.md` and the profile are refused

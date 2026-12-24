@@ -2,6 +2,11 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.74.1 — 2026-12-24
+
+- From Kameti T8, the first real run on 0.74.0 (COMPLETE, 36 minutes, $6.08): the proof's scratch copy is made at its real path, since Vitest could not find its setup file under a Windows short name and four page tests could not be proven; a proof that cannot be made shows what failed.
+- The write guard lets the profile's own check run over a folder (`npx eslint server` for `npx eslint .`), and SKILL.md gives a sealed document the order `ledger.js revise` accepts.
+
 ## 0.74.0 — 2026-12-24
 
 - `check` proves tests by running them. When no red run stands for a passing criterion, it runs the tests on the base code and again with the change, in one scratch copy, and seals the failure that proves them; the session no longer has to ask. A test that passes without the change is reported and the run does not pass. A failure the copy itself causes is no longer taken for a proof, for `red --at-base` either.
