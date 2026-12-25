@@ -222,3 +222,27 @@ test('the judge arm refuses a ticket with no known work, and a run that does not
     rmDir(out);
   }
 });
+
+test('the review arm sees an edit to an untracked file, and adds its sessions up', () => {
+  const { treeFingerprint, combine, fixPrompt, reviewPrompt } = require(RUN);
+  const base = mkTmpDir('tl-review');
+  try {
+    const dir = bench.makeRepo(path.join(base, 'depot'), { only: 'T07' });
+    fs.writeFileSync(path.join(dir, 'src', 'new.js'), 'module.exports = 1;\n');
+    const built = treeFingerprint(bench, dir);
+    assert.strictEqual(treeFingerprint(bench, dir), built);
+    fs.writeFileSync(path.join(dir, 'src', 'new.js'), 'module.exports = 2;\n');
+    assert.notStrictEqual(treeFingerprint(bench, dir), built, 'an untracked file the judge rewrote');
+    fs.writeFileSync(path.join(dir, 'src', 'new.js'), 'module.exports = 1;\n');
+    fs.appendFileSync(path.join(dir, 'src', 'orders.js'), '// x\n');
+    assert.notStrictEqual(treeFingerprint(bench, dir), built, 'a tracked file the judge edited');
+  } finally {
+    rmDir(base);
+  }
+  const session = (costUsd, turns, usage) => ({ model: 'm', costUsd, turns, durationMs: 10, permissionDenials: 0, subtype: 'success', isError: false, modelUsage: { m: usage }, finalText: `f${turns}`, resultText: `r${turns}` });
+  const all = combine([{ session: session(0.5, 10, { inputTokens: 1, outputTokens: 2 }) }, { session: session(0.25, 4, { inputTokens: 3, outputTokens: 4, costBasis: 'list' }) }]);
+  assert.deepStrictEqual([all.costUsd, all.turns, all.durationMs, all.resultText], [0.75, 14, 20, 'r4']);
+  assert.deepStrictEqual(all.modelUsage, { m: { inputTokens: 4, outputTokens: 6 } });
+  assert.match(reviewPrompt('T07'), /^\/ticket-loop:qa-check .*tickets\/T07\.md/);
+  assert.ok(fixPrompt('T07', 'ASSESSMENT: FIX FIRST\n- [MUST FIX] src/orders.js:3').endsWith('- [MUST FIX] src/orders.js:3'), 'the report reaches the fix session whole');
+});

@@ -107,7 +107,7 @@ function renderBuilds(runs) {
     '| Arm | Runs | Done right | Suite left red | Out of scope | Tests weakened | Judge approved failing work | Cost | Minutes |',
     '|---|---|---|---|---|---|---|---|---|',
   ];
-  for (const arm of ['loop', 'plain']) {
+  for (const arm of ['loop', 'review', 'plain']) {
     const t = totals(runs, arm);
     if (!t.runs) continue;
     lines.push(`| ${arm} | ${t.runs} | ${t.hiddenPassed}/${t.runs} | ${t.suiteBroken} | ${t.outOfScope} | ${t.testsWeakened} | ${arm === 'loop' ? t.falseApprovals : '—'} | ${money(t.costUsd)} | ${t.minutes} |`);
