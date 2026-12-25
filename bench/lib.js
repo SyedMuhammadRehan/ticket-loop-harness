@@ -47,8 +47,12 @@ function worktreeOf(repo, name) {
 const BASE_TAG = 'bench-base';
 const GITIGNORE = '.agents/ticket-runs/\n.claude/hooks/state/\nnode_modules/\n';
 
+// A commit may start git's own maintenance in the background, and a repo copied while that runs
+// loses the files it removes.
+const QUIET_GIT = ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'gc.autoDetach=false'];
+
 function git(cwd, args) {
-  const res = spawnSync('git', ['-C', cwd, '-c', 'user.name=depot bench', '-c', 'user.email=bench@localhost', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+  const res = spawnSync('git', ['-C', cwd, ...QUIET_GIT, '-c', 'user.name=depot bench', '-c', 'user.email=bench@localhost', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
   if (res.error) throw new Error(`git is not available (${res.error.message})`);
   if (res.status !== 0) throw new Error(`git ${args[0]} failed: ${(res.stderr || '').trim()}`);
   return res.stdout.trim();
