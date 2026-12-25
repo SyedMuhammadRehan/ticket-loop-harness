@@ -354,6 +354,7 @@ test('the control plane is refused to shell writes mid-run, each file by its own
     ['cp /tmp/s.json .claude/settings.json', 'Claude Code settings'],
     ['cp /tmp/s.json .claude/settings.local.json', 'Claude Code settings'],
     ['cp /tmp/h.js src/hook_lib.js', 'an enforcement hook source'],
+    ['cp /tmp/h.js hooks/agent_host.js', 'an enforcement hook source'],
     ['cp /tmp/l.js src/validate_done.js', 'an enforcement script source'],
   ];
   for (const [cmd, hit] of cases) {

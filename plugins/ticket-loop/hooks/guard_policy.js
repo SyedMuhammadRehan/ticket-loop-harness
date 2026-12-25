@@ -88,7 +88,7 @@ const CONTROL_PLANE_PATTERNS = [
   /(^|\/)\.claude\/hooks\//,
   /(^|\/)\.claude\/agents\/ticket-loop[^/]*$/,
   /(^|\/)\.claude\/settings(\.local)?\.json$/,
-  /(^|\/)hooks\/(freeze_guard|stop_gate|dispatch_guard|hook_lib|guard_policy)\.js$/,
+  /(^|\/)hooks\/(freeze_guard|stop_gate|dispatch_guard|hook_lib|guard_policy|agent_host)\.js$/,
   /(^|\/)hooks\/hooks\.json$/,
   /(^|\/)scripts\/(ledger|chain|validate_done|freeze_done)\.js$/,
   /(^|\/)skills\/ticket-loop\//,
@@ -248,7 +248,7 @@ const PROTECTED_REFS = [
   { re: /\.claude[\/\\]settings(\.local)?\.json/, tier: 'control', what: 'Claude Code settings' },
   { re: /\.claude[\/\\]ticket-loop[\/\\]/, tier: 'control', what: 'the org policy or notify config' },
   { re: /\.claude[\/\\]agents[\/\\]ticket-loop/, tier: 'control', what: 'the QA judge definition' },
-  { re: /\b(freeze_guard|stop_gate|dispatch_guard|hook_lib|guard_policy)\.js\b/, tier: 'control', what: 'an enforcement hook source' },
+  { re: /\b(freeze_guard|stop_gate|dispatch_guard|hook_lib|guard_policy|agent_host)\.js\b/, tier: 'control', what: 'an enforcement hook source' },
   { re: /\b(validate_done|freeze_done)\.js\b/, tier: 'control', what: 'an enforcement script source' },
   // The harness's own sit in scripts/; a product's ledger.js under any other plainly named folder is its own.
   { re: /(?<![\w-])(?<!(?:^|[\s\/\\=(:,;|&<>])(?!scripts[\/\\])[\w-]+[\/\\])(ledger|chain)\.js\b/, tier: 'control', what: 'an enforcement script source' },

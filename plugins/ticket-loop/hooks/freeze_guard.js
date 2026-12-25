@@ -18,6 +18,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const policy = require('./guard_policy.js');
 const lib = require('./hook_lib.js');
+const host = require('./agent_host.js');
 const { startVerdict, runContextVerdict, runContextWarning } = require('./start_context.js');
 
 const LEDGER_TIMEOUT_MS = 15000;
@@ -77,9 +78,9 @@ function landsAt(abs, realpath) {
   }
 }
 
-// The Bash tool runs bash; PowerShell quotes differently, and an unknown tool is read the stricter way.
+// Bash quotes one way and PowerShell another; a shell that may not be bash is read the stricter way.
 function shellOf(input) {
-  return input.tool_name === 'Bash' ? 'bash' : 'other';
+  return host.runsBash(input) ? 'bash' : 'other';
 }
 
 function quoteForReport(command) {
@@ -131,8 +132,11 @@ function main() {
   const toolInput = input.tool_input || {};
   if (READ_TOOLS.has(input.tool_name)) judgeRead(input, toolInput);
 
-  const target = toolInput.file_path || toolInput.notebook_path;
-  const named = [target, ...(typeof toolInput.command === 'string' ? lib.commandPaths(toolInput.command) : [])];
+  // A patch whose files can be read is judged file by file; its text is not a command.
+  const patched = host.patchTargets(input);
+  const targets = patched || [toolInput.file_path || toolInput.notebook_path].filter(Boolean);
+  const command = patched ? null : toolInput.command;
+  const named = [...targets, ...(typeof command === 'string' ? lib.commandPaths(command) : [])];
   const root = lib.runRoot(input, named);
   const runs = activeRuns(root);
   const runActive = runs.length > 0;
@@ -142,17 +146,17 @@ function main() {
   const arming = () => (runActive ? armingRuns(root, runs, input.session_id, config.staleRunHours) : []);
   const realpath = (p) => fs.realpathSync.native(p);
   const riskArmed = runActive && (config.riskPaths || []).length > 0;
-  const worktrees = runActive && (riskArmed || typeof toolInput.command === 'string') ? worktreesOf(root) : [];
+  const worktrees = runActive && (riskArmed || typeof command === 'string') ? worktreesOf(root) : [];
   const cleared = riskArmed ? clearances(runs, worktrees) : [];
 
   if (runActive) {
     const full = runContextVerdict(input, config, runs);
     const handingOff =
-      typeof toolInput.command === 'string' && policy.isSanctioned(toolInput.command, { runActive, harnessDirs: harnessDirs(), cwd: input.cwd || process.cwd(), realpath, shell: shellOf(input) });
+      typeof command === 'string' && policy.isSanctioned(command, { runActive, harnessDirs: harnessDirs(), cwd: input.cwd || process.cwd(), realpath, shell: shellOf(input) });
     if (full && !handingOff) deny(full);
   }
 
-  if (target) {
+  for (const target of targets) {
     const verdict = policy.pathVerdict(target, { runActive });
     if (verdict) deny(`${target} is a ${verdict.reason}.`, arming());
 
@@ -170,8 +174,8 @@ function main() {
     }
   }
 
-  if (typeof toolInput.command === 'string') {
-    const verdict = policy.commandVerdict(toolInput.command, {
+  if (typeof command === 'string') {
+    const verdict = policy.commandVerdict(command, {
       runActive,
       shell: shellOf(input),
       cwd: input.cwd || process.cwd(),
@@ -185,7 +189,7 @@ function main() {
     if (verdict) {
       deny(
         `${verdict.reason}.\n` +
-          `  Refused: ${quoteForReport(toolInput.command)}\n` +
+          `  Refused: ${quoteForReport(command)}\n` +
           `  Read-only inspection (cat / git diff / grep) is allowed. Writes go through the harness:\n` +
           `    criteria      -> done-additions.md, through node <scripts>/ledger.js addition <runDir> "<criterion line>"\n` +
           `    counters/gates-> node <scripts>/ledger.js <cmd> <runDir>\n` +
@@ -197,7 +201,7 @@ function main() {
         arming()
       );
     }
-    const tooFull = startVerdict(toolInput.command, input.transcript_path, runActive ? config : lib.loadConfig(root).config);
+    const tooFull = startVerdict(command, input.transcript_path, runActive ? config : lib.loadConfig(root).config);
     if (tooFull) deny(tooFull);
   }
 
