@@ -67,7 +67,9 @@ One `codex exec` session on Windows (codex-cli 0.177.4, 2026-12-25), in a throwa
 - `Stop` fires at the end of the turn, with `stop_hook_active`.
 - `transcript_path` was null in a session started with `--ephemeral`, so the context limits had nothing to read there.
 
-Not yet tried live: the plugin's own guards in place of a throwaway hook, hooks loaded from the installed plugin, `spawn_agent`, and a subagent's calls.
+A second session ran the plugin's own write guard, registered the same way, against an open run in a throwaway repo. Asked to make four changes, Codex made the ordinary edit, and was refused the edit under a risk path, the edit to the frozen contract and `git push`, each with the guard's own message. The risk-path file was left as it was.
+
+Not yet tried live: hooks loaded from the installed plugin, `spawn_agent` and the dispatch budget, a subagent's calls, the stop gate, and a whole run.
 
 ## What carries over
 
