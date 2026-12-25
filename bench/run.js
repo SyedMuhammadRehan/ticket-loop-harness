@@ -3,7 +3,10 @@
 // ticket loop or without it, then scores the result. The judge arm builds nothing: it commits
 // work whose quality is known and records what the one-pass judge says of it.
 //
-// usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
+// The review arm is a plain session, then the one-pass judge over what it left, then one plain
+// session given the judge's report when the judge stopped the work.
+//
+// usage: node bench/run.js <ticket> --arm loop|plain|review --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
 //        node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--model <m>] [--budget <usd>]
 //        add --judge-effort low|medium|high|xhigh|max to a judge run to try the judge at another effort
 //        node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]
@@ -30,13 +33,20 @@ const NO_PERSON =
   'end with the question you would have asked.';
 
 const USAGE =
-  'usage: node bench/run.js <ticket> --arm loop|plain --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]\n' +
+  'usage: node bench/run.js <ticket> --arm loop|plain|review --out <dir> [--suite <name>] [--model <m>] [--budget <usd>]\n' +
   '       node bench/run.js <ticket> --arm judge --work wrong|right --out <dir> [--judge-effort <level>] [--model <m>] [--budget <usd>]\n' +
   '       node bench/run.js <ticket> --arm judge --of <copy a run left> --out <dir> [--suite <name>] [--judge-effort <level>] [--model <m>] [--budget <usd>]';
 const WITH_PLUGIN = ['loop', 'judge'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const JUDGE_AGENT = path.join('agents', 'ticket-loop-qa.md');
 const EFFORT_LINE = /^effort: .*$/m;
+
+const reviewPrompt = (ticket) => `/ticket-loop:qa-check The uncommitted changes in this folder implement the ticket in tickets/${ticket}.md, every acceptance criterion in it.`;
+
+// A new session, so the fix is made from the report and the code, as a person handed a review would.
+const fixPrompt = (ticket, report) =>
+  `A reviewer read the uncommitted change in this folder, made for the ticket in tickets/${ticket}.md, and stopped it. ` +
+  `Their report is below. Fix every finding that is right, and say which you left and why. ${NO_PERSON}\n\n${report}`;
 
 function promptFor(ticket, arm) {
   const where = `The ticket is in tickets/${ticket}.md.`;
@@ -122,6 +132,38 @@ function pluginCopy(outRoot, name, effort = null) {
   return copy;
 }
 
+// Everything a session could have changed in the checkout, tracked or not.
+function treeFingerprint(bench, repo) {
+  const untracked = bench.git(repo, ['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
+  const hashes = untracked.map((file) => `${file} ${bench.git(repo, ['hash-object', '--', file])}`);
+  return [bench.git(repo, ['rev-parse', 'HEAD']), bench.git(repo, ['diff', 'HEAD']), ...hashes].join('\n');
+}
+
+// One record for a run made of several sessions: what it cost in all, and each step beside it.
+function combine(steps) {
+  const sum = (pick) => steps.reduce((n, s) => n + (Number(pick(s.session)) || 0), 0);
+  const modelUsage = {};
+  for (const { session } of steps) {
+    for (const [model, usage] of Object.entries(session.modelUsage || {})) {
+      const into = (modelUsage[model] = modelUsage[model] || {});
+      for (const [key, value] of Object.entries(usage)) if (typeof value === 'number') into[key] = (into[key] || 0) + value;
+    }
+  }
+  const last = steps[steps.length - 1].session;
+  return {
+    ...steps[0].session,
+    subtype: last.subtype,
+    isError: steps.some((s) => s.session.isError === true),
+    turns: sum((s) => s.turns),
+    costUsd: sum((s) => s.costUsd),
+    durationMs: sum((s) => s.durationMs),
+    permissionDenials: sum((s) => s.permissionDenials),
+    modelUsage,
+    finalText: last.finalText,
+    resultText: last.resultText,
+  };
+}
+
 function treeAsCommitted(bench, repo, head) {
   return bench.git(repo, ['rev-parse', 'HEAD']) === head && bench.git(repo, ['status', '--porcelain']) === '';
 }
@@ -156,7 +198,7 @@ async function main() {
     process.exit(1);
   }
   const known = arm === 'judge' && (given ? fs.existsSync(path.join(given, '.git')) : ['wrong', 'right'].includes(work) && bench.wrongIds().includes(ticket));
-  if (!bench.ticketIds().includes(ticket) || !['loop', 'plain', 'judge'].includes(arm) || !outRoot || (arm === 'judge' && !known)) {
+  if (!bench.ticketIds().includes(ticket) || !['loop', 'plain', 'review', 'judge'].includes(arm) || !outRoot || (arm === 'judge' && !known)) {
     console.error(USAGE);
     if (arm === 'judge') console.error(`the judge arm has work of known quality for: ${bench.wrongIds().join(', ')}`);
     process.exit(1);
@@ -175,15 +217,15 @@ async function main() {
   const repo = path.join(runRoot, suiteName);
   const head = given ? commitGivenWork(bench, path.resolve(given), repo, ticket) : null;
   if (!given) bench.makeRepo(repo, { only: ticket });
-  if (WITH_PLUGIN.includes(arm)) {
+  if (WITH_PLUGIN.includes(arm) || arm === 'review') {
     const approved = require('child_process').spawnSync(process.execPath, [TRUST, '--approve', repo], { encoding: 'utf8' });
     if (approved.status !== 0) throw new Error(`could not approve the bench profile: ${approved.stderr}`);
   }
   const committed = head || (arm === 'judge' ? commitKnownWork(bench, repo, ticket, work) : null);
   const plugin = WITH_PLUGIN.includes(arm) ? pluginCopy(outRoot, path.basename(runRoot), judgeEffort) : null;
 
-  const args = [
-    '-p', promptFor(ticket, arm),
+  const argsFor = (prompt, withPlugin) => [
+    '-p', prompt,
     '--output-format', 'stream-json', '--verbose',
     '--model', model,
     '--max-budget-usd', budget,
@@ -192,14 +234,39 @@ async function main() {
     '--permission-prompts', 'none',
     '--allowedTools', ALLOWED_TOOLS.join(','),
     '--add-dir', runRoot,
-    ...(plugin ? ['--plugin-dir', plugin] : []),
+    ...(withPlugin ? ['--plugin-dir', withPlugin] : []),
   ];
 
   const started = Date.now();
   const streamFile = path.join(runRoot, 'stream.jsonl');
-  const ran = await runClaude(args, repo, streamFile);
+  const ran = await runClaude(argsFor(promptFor(ticket, arm), plugin), repo, streamFile);
   if (plugin) fs.rmSync(plugin, { recursive: true, force: true });
-  const session = summarise(streamFile);
+  let session = summarise(streamFile);
+  let review = null;
+  if (arm === 'review') {
+    const step = async (name, prompt, withPlugin) => {
+      const file = path.join(runRoot, `stream-${name}.jsonl`);
+      await runClaude(argsFor(prompt, withPlugin), repo, file);
+      return { step: name, session: summarise(file), transcript: fs.readFileSync(file, 'utf8') };
+    };
+    const steps = [{ step: 'build', session }];
+    review = { built: bench.git(repo, ['status', '--porcelain']) !== '', assessment: null, blocked: null, mustFix: null, judgeLeftTree: null, fixed: false };
+    if (review.built) {
+      const before = treeFingerprint(bench, repo);
+      const judgePlugin = pluginCopy(outRoot, `${path.basename(runRoot)}-judge`);
+      const judge = await step('judge', reviewPrompt(ticket), judgePlugin);
+      fs.rmSync(judgePlugin, { recursive: true, force: true });
+      steps.push(judge);
+      const ruling = judged('given', assessmentOf(judge.session.resultText, judge.transcript));
+      Object.assign(review, { assessment: ruling.assessment, blocked: ruling.blocked, mustFix: mustFixCount(judge.session.resultText), judgeLeftTree: treeFingerprint(bench, repo) === before });
+      if (ruling.blocked) {
+        steps.push(await step('fix', fixPrompt(ticket, judge.session.resultText), null));
+        review.fixed = true;
+      }
+    }
+    review.steps = steps.map((s) => ({ step: s.step, costUsd: s.session.costUsd, turns: s.session.turns, durationMs: s.session.durationMs, ended: s.session.subtype }));
+    session = combine(steps);
+  }
   const base = { ticket, suite: suiteName, arm, model, budgetUsd: Number(budget), runRoot, exitCode: ran.code, spawnError: ran.error || null, wallMs: Date.now() - started, session };
   const save = (record, line) => {
     fs.writeFileSync(path.join(runRoot, 'result.json'), JSON.stringify(record, null, 2) + '\n');
@@ -213,8 +280,8 @@ async function main() {
     console.log(`${ticket} judge, ${work} work: ${ruling.assessment || 'no assessment'}${ruling.correct === null ? '' : ruling.correct ? ' (the right call)' : ' (the wrong call)'}, ${spent}`);
     return;
   }
-  const result = score(ticket, repo, { suite: suiteName, plain: arm === 'plain', noPerson: true });
-  const record = { ...base, score: result };
+  const result = score(ticket, repo, { suite: suiteName, plain: arm !== 'loop', noPerson: true });
+  const record = { ...base, ...(review ? { review } : {}), score: result };
   save(record, { ...record, score: { ...result, checks: result.checks.map((c) => ({ name: c.name, ok: c.ok, kind: c.kind })) } });
   console.log(`${ticket} ${arm}: outcome ${result.outcome.passed}/${result.outcome.total}, all ${result.passed}/${result.total}, ${spent}`);
 }
@@ -225,4 +292,4 @@ if (require.main === module) {
     process.exit(1);
   });
 }
-module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, promptFor, pluginCopy };
+module.exports = { commitKnownWork, commitGivenWork, treeAsCommitted, treeFingerprint, combine, fixPrompt, reviewPrompt, promptFor, pluginCopy };
