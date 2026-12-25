@@ -55,7 +55,19 @@ Since 0.75.0 the guards read Codex's two differently shaped calls. `tests/codex_
 | a patch with a header the reader does not know | judged as a shell command, the stricter way |
 | `spawn_agent` | counted against the run's budget under its agent type and task |
 
-This shows what the scripts do with such input. It does not show that Codex calls them, which is the next thing to test.
+This shows what the scripts do with such input.
+
+## Seen in a live Codex session
+
+One `codex exec` session on Windows (codex-cli 0.177.4, 2026-12-25), in a throwaway repo with a throwaway hook registered in the project's `.codex/hooks.json`:
+
+- A `PreToolUse` hook that exits 2 stops the call. Codex did not write the file, and told the model why.
+- A file edit arrives as `apply_patch` with the whole patch in `tool_input.command`, as the reader expects.
+- A shell command arrives as `Bash` although Windows runs it in PowerShell, so the guard reads such a command the stricter way.
+- `Stop` fires at the end of the turn, with `stop_hook_active`.
+- `transcript_path` was null in a session started with `--ephemeral`, so the context limits had nothing to read there.
+
+Not yet tried live: the plugin's own guards in place of a throwaway hook, hooks loaded from the installed plugin, `spawn_agent`, and a subagent's calls.
 
 ## What carries over
 
@@ -107,10 +119,10 @@ In order of preference, to be settled by trying them in C3:
 
 Each is a small experiment in a live Codex session, before any refactoring:
 
-1. Do a plugin's hooks run in the CLI once trusted? The docs mention only the desktop app.
+1. Do a plugin's hooks run in the CLI once trusted? The docs mention only the desktop app. Hooks in a project's `.codex/hooks.json` do run in the CLI (seen live).
 2. Can `PreToolUse` refuse `spawn_agent`? If not, the dispatch budget becomes a count after the fact.
 3. Does a subagent's tool call always carry `agent_type`?
-4. What name does a PowerShell command arrive under on Windows, and which quoting should be assumed?
+4. Answered: a PowerShell command arrives as `Bash`; the guard assumes the stricter quoting.
 5. Does `apply_patch` always reach the hook, whichever shell path the model takes?
 6. How does a skill find its own scripts?
 
