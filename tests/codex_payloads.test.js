@@ -1,10 +1,11 @@
 'use strict';
-// docs/codex-plan.md says what the write guard, built for Claude Code, does with Codex's file
-// edits. This keeps that table true. It is not a claim that Codex is supported.
+// What the guards answer when handed a tool call in the shape Codex sends it. It shows the scripts
+// read that shape; it cannot show that Codex runs them.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { runScript, ledger, mkRun, rmDir, HOOKS_DIR } = require('./helpers.js');
+const { patchTargets, dispatchInput, runsBash } = require(path.join(HOOKS_DIR, 'agent_host.js'));
 
 const REFUSED = 2;
 const ALLOWED = 0;
@@ -19,8 +20,10 @@ const CASES = [
   ['touches a risk path second', patch(...change('src/a.js'), ...change('src/auth/x.js')), REFUSED],
   ['edits a frozen contract', patch(...change('.agents/ticket-runs/T-1/done.md')), REFUSED],
   ['edits an ordinary file', patch(...change('src/a.js')), ALLOWED],
-  ['adds text that says git push, a false refusal', patch(...change('docs/a.md', 'git push origin main')), REFUSED],
-  ['adds text that names a risk path, a false refusal', patch(...change('src/a.js', "require('./src/auth/x.js');")), REFUSED],
+  ['adds text that says git push', patch(...change('docs/a.md', 'git push origin main')), ALLOWED],
+  ['adds text that names a risk path', patch(...change('src/a.js', "require('./src/auth/x.js');")), ALLOWED],
+  ['carries a header the reader does not know, beside text that says git push', patch('*** Copy File: src/a.js', ...change('docs/a.md', 'git push origin main')), REFUSED],
+  ['is not a patch at all', 'git push origin main', REFUSED],
 ];
 
 test("the write guard's answer to a Codex apply_patch call during a run", async (t) => {
@@ -42,4 +45,37 @@ test("the write guard's answer to a Codex apply_patch call during a run", async 
   } finally {
     rmDir(root);
   }
+});
+
+test('a patch gives up its files, and one that cannot be read whole gives none', () => {
+  const call = (command, tool_name = 'apply_patch') => ({ tool_name, tool_input: { command } });
+  assert.deepStrictEqual(patchTargets(call(patch(...change('a.js'), '*** Move to: b.js', '*** Delete File: c.js', '*** End of File'))), ['a.js', 'b.js', 'c.js']);
+  assert.deepStrictEqual(patchTargets(call(patch(...change('a.js', '*** Add File: not/a/header')))), ['a.js'], 'a line of the new text is not a header');
+  for (const unread of [patch('*** Copy File: a.js'), patch(), 'rm -rf x', undefined]) assert.strictEqual(patchTargets(call(unread)), null);
+  assert.strictEqual(patchTargets(call(patch(...change('a.js')), 'Bash')), null, 'only the patch tool is read as a patch');
+});
+
+test('a spawn_agent call is counted under its agent type and task', () => {
+  const { root, runDir } = mkRun({ verify: { test: 'node -e "process.exit(0)"' }, hooks: { stopGate: { extensions: ['.js'], mode: 'full' } } });
+  try {
+    assert.strictEqual(ledger(root, ['init', runDir, 'a'.repeat(40)]).status, 0);
+    const input = JSON.stringify({ session_id: 's', cwd: root, hook_event_name: 'PreToolUse', tool_name: 'spawn_agent', tool_input: { agent_type: 'worker', message: 'build the refund slice' } });
+    const res = runScript(path.join(HOOKS_DIR, 'dispatch_guard.js'), [], { cwd: root, input });
+    assert.strictEqual(res.status, 0, res.stderr);
+    const [open] = JSON.parse(ledger(root, ['status', runDir]).stdout).open;
+    assert.strictEqual(open.label, 'worker: build the refund slice');
+  } finally {
+    rmDir(root);
+  }
+  const claude = { subagent_type: 'general-purpose', prompt: 'p' };
+  assert.deepStrictEqual(dispatchInput({ tool_name: 'Agent', tool_input: claude }), claude, 'a Claude Code dispatch is left as it is');
+});
+
+test('a command Codex calls Bash is not read with bash quoting on Windows, where it runs in PowerShell', () => {
+  const codex = { tool_name: 'Bash', turn_id: 't1', tool_input: { command: 'echo x' } };
+  const claude = { tool_name: 'Bash', tool_input: { command: 'echo x' } };
+  assert.strictEqual(runsBash(codex, 'win32'), false);
+  assert.strictEqual(runsBash(codex, 'linux'), true);
+  assert.strictEqual(runsBash(claude, 'win32'), true, 'Claude Code names PowerShell as its own tool');
+  assert.strictEqual(runsBash({ tool_name: 'PowerShell', tool_input: {} }, 'linux'), false);
 });

@@ -81,6 +81,7 @@ plugins/ticket-loop/
   hooks/
     hooks.json                       # registers the hooks (uses ${CLAUDE_PLUGIN_ROOT})
     hook_lib.js                      #   shared: profile resolution + safe command execution
+    agent_host.js                    #   another host's tool call read into the shape the guards judge (Codex's apply_patch, spawn_agent)
     guard_policy.js                  #   the write policy (pure functions, unit-tested)
     post_edit.js                     #   PostToolUse: format + analyze each edit (config-driven)
     freeze_guard.js                  #   PreToolUse: default-deny writes to frozen + control-plane files

@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.75.0 — 2026-12-25
+
+- Groundwork for OpenAI Codex, which is still not supported: the write guard reads a Codex `apply_patch` call file by file, so a patch is held to the files it writes and not to words in its text, and the dispatch guard reads a `spawn_agent` call's agent type and task. A patch it cannot read whole is judged as a command, as before. Nothing changes on Claude Code.
+
 ## 0.74.2 — 2026-12-24
 
 - On macOS a long answer from a harness script could reach its reader cut off, so `report.js` sometimes stopped with "Unexpected end of JSON input" and no report. The scripts that print long results now finish writing before they exit.

@@ -16,6 +16,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const lib = require('./hook_lib.js');
+const host = require('./agent_host.js');
 const { runContextVerdict } = require('./start_context.js');
 
 const { activeRuns, findLedger } = lib;
@@ -278,6 +279,7 @@ function dispatchContext(status, runDir, sessionId, staleHours) {
 
 async function main() {
   const input = lib.readStdinJson();
+  if (input) input.tool_input = host.dispatchInput(input);
   if (!input) process.exit(0);
 
   const root = lib.runRoot(input);

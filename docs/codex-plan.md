@@ -43,27 +43,19 @@ Three differences change what can be promised:
 - **Not every tool reaches a hook.** The docs call hooks "a useful guardrail, not a complete enforcement boundary", and no separate
   file-reading tool was found. The fence around reading signing keys would rest on shell commands alone.
 
-## What today's hooks do with Codex's calls
+## What the guards do with Codex's calls
 
-The current write guard was given Codex-shaped `apply_patch` calls during an open run. `tests/codex_payloads.test.js` repeats this, so the table
-stays true.
+Since 0.75.0 the guards read Codex's two differently shaped calls. `tests/codex_payloads.test.js` holds this table true.
 
-| The patch | Result | Right? |
-|---|---|---|
-| changes, adds or deletes a file under a risk path | refused | yes |
-| moves a file into a risk path, or touches one second | refused | yes |
-| edits a frozen contract | refused | yes |
-| edits an ordinary file | allowed | yes |
-| edits an ordinary file, and the new text says `git push` | refused | **no** |
-| edits an ordinary file, and the new text names a risk path | refused | **no** |
+| The call | Result |
+|---|---|
+| a patch that changes, adds, deletes or moves a file under a risk path | refused |
+| a patch that edits a frozen contract | refused |
+| a patch that edits an ordinary file, whatever its new text says | allowed |
+| a patch with a header the reader does not know | judged as a shell command, the stricter way |
+| `spawn_agent` | counted against the run's budget under its agent type and task |
 
-It works because the guard reads the patch as if it were a shell command. That errs on the safe side, and it would refuse too much ordinary
-work to be usable. A small patch parser that hands the guard the file paths fixes both wrong rows.
-
-The dispatch guard counts a `spawn_agent` call, but reads neither its `agent_type` nor its `message`. It cannot tell the judge from any other
-agent, so no verdict could be sealed. That failure is also on the safe side.
-
-This shows what the scripts do with such input. It does not show that Codex calls them.
+This shows what the scripts do with such input. It does not show that Codex calls them, which is the next thing to test.
 
 ## What carries over
 
