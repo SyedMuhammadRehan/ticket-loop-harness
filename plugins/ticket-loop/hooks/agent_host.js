@@ -6,9 +6,9 @@
 const PATCH_TOOL = 'apply_patch';
 const SPAWN_TOOL = 'spawn_agent';
 // Indented headers count: a patch reader that trims its lines would act on one.
-const PATCH_FILE = /^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/gm;
+const PATCH_FILE = /^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/gm;
 // A header line this does not know could name a file it would miss.
-const KNOWN_HEADER = /^\*\*\* (?:Begin Patch|End Patch|End of File|(?:Add File|Update File|Delete File|Move to): .+)\s*$/;
+const KNOWN_HEADER = /^\*\*\* (?:Begin Patch|End Patch|End of File|(?:Add File|Update File|Delete File|Move to):\s*\S.*)$/;
 
 // The files a patch writes, or null when the call is not a patch whose files can be read. A
 // caller that gets null judges the call as it would any command.

@@ -20,6 +20,8 @@ const DEFAULTS = {
     codegen: null,
   },
   riskPaths: [],
+  // Areas that are not fenced but are named in the record when a change touches them.
+  watchPaths: [],
   worktreePrefix: '../ticket-',
   buildResolverAgent: null,
   memoryFile: null,
@@ -249,6 +251,10 @@ function resolve(start = process.cwd()) {
       `buildResolverAgent "${cfg.buildResolverAgent}" is ignored — the loop fixes builds with its own prompts/fixer_build.md; remove the key`
     );
     cfg.buildResolverAgent = null;
+  }
+  if (!Array.isArray(cfg.watchPaths) || cfg.watchPaths.some((g) => typeof g !== 'string' || !g.trim())) {
+    warnings.push(`invalid watchPaths ${JSON.stringify(cfg.watchPaths)} — must be a list of globs; forcing none`);
+    cfg.watchPaths = [];
   }
   if (!Number.isInteger(cfg.qaScope.smallDiffLines) || cfg.qaScope.smallDiffLines < 0) {
     warnings.push(

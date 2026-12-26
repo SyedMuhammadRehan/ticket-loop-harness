@@ -51,8 +51,16 @@ Read the proposed profile before you approve it, and expect to adjust it. Three 
 - **Tests that live inside source files**, as Rust unit tests do, are not seen as test files, so the proof that a test fails without the
   change covers tests in their own files.
 
-Setup reads the repository root. In a monorepo it proposes the root's commands; a package of another stack in a subfolder needs its
-commands written by hand.
+### Monorepos
+
+- **A manifest at the root** (a JavaScript workspace, say): setup proposes the root's commands, and lists any other stack it finds in
+  a subfolder so you can add its commands.
+- **No manifest at the root:** setup looks in the top-level folders and in `apps`, `packages`, `services`, `libs`, `modules` and `crates`,
+  and proposes one command that visits each package in turn: `cd services/api && go test ./... && cd ../.. && cd web && npm test`.
+  A criterion's `run:` line then starts with `cd <package> &&` and that package's test command.
+
+Every check runs every package's tests, which is slow in a large repo. Per-package commands chosen by what a ticket touches are not
+built yet.
 
 ## Fields
 
@@ -62,6 +70,7 @@ commands written by hand.
 | `designSource` | `none` / `figma` / `openapi` — gates the design stage |
 | `verify.analyze` / `verify.test` / `verify.pubGet` / `verify.codegen` | the commands the loop runs |
 | `riskPaths` | hard-stop paths that require human clearance (auth, API contracts, migrations, deps) |
+| `watchPaths` | paths that are not fenced but are flagged: a change there goes ahead, gets the judge's full read, and is named in the report and in `verify`. For a team trying the loop that is not ready to be stopped, or for areas worth a second look but not a person's sign-off. Empty by default |
 | `worktreePrefix` | where the isolated worktree is created |
 | `buildResolverAgent` | ignored with a warning since 0.20.0 — build failures go to the plugin's own `prompts/fixer_build.md` |
 | `memoryFile` | cross-run lessons file the loop reads at the start and appends to at the end (`null` disables) |

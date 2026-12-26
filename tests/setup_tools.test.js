@@ -498,3 +498,38 @@ test('a stack\'s test files and test declarations are recognised, so a removed o
   };
   assert.deepStrictEqual(Object.fromEntries(Object.entries(declared).map(([k, text]) => [k, countDeclarations(text)])), { ruby: 2, elixir: 1, php: 1, swift: 1, cpp: 2, terraform: 1, rust: 1 });
 });
+
+test('a repo with no manifest at its root gets one profile whose commands visit each package', () => {
+  const root = repo({
+    'web/package.json': '{"scripts":{"test":"vitest","lint":"eslint ."}}',
+    'services/api/go.mod': 'module example.com/api\n',
+    'services/billing/Cargo.toml': '[package]\nname = "billing"\n',
+    'docs/readme.md': 'x\n',
+    'node_modules/dep/package.json': '{"scripts":{"test":"never"}}',
+  });
+  try {
+    const res = run(INIT, root, ['--dry-run']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    const profile = JSON.parse(res.stdout.slice(res.stdout.indexOf('{'), res.stdout.lastIndexOf('}') + 1));
+    assert.strictEqual(profile.stack, 'go+rust+node');
+    assert.strictEqual(profile.verify.test, 'cd services/api && go test ./... && cd ../.. && cd services/billing && cargo test && cd ../.. && cd web && npm test');
+    assert.deepStrictEqual(profile.riskPaths, ['services/api/go.mod', 'services/api/go.sum', 'services/billing/Cargo.toml', 'services/billing/Cargo.lock', 'web/package.json']);
+    assert.match(res.stdout, /visit each package found: services\/api \(go\), services\/billing \(rust\), web \(node\)/);
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('a repo with its own manifest keeps its commands and is told of other stacks in subfolders', () => {
+  const root = repo({ ...NODE_REPO, 'services/api/go.mod': 'module example.com/api\n', 'packages/ui/package.json': '{}' });
+  try {
+    const res = run(INIT, root, ['--dry-run']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    const profile = JSON.parse(res.stdout.slice(res.stdout.indexOf('{'), res.stdout.lastIndexOf('}') + 1));
+    assert.strictEqual(profile.stack, 'node');
+    assert.doesNotMatch(profile.verify.test, /^cd /);
+    assert.match(res.stdout, /other stacks sit in subfolders and are not in verify\.test: services\/api \(go\)/);
+  } finally {
+    rmDir(root);
+  }
+});

@@ -5,7 +5,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const { contentOf } = require('./criterion_runner.js');
-const { requireChain, requireOpen, readConfig, caps, runWorktree, riskPathsFromConfig, globToRegExp } = require('./run_core.js');
+const { requireChain, requireOpen, readConfig, caps, runWorktree, riskPathsFromConfig, watchPathsFromConfig, globToRegExp } = require('./run_core.js');
 
 const DEFAULT_BOUNDS = { maxFiles: 6, maxLines: 200 };
 
@@ -73,6 +73,14 @@ function boundsProblem(runDir) {
 // The guard judges a command by the paths it names; git apply, an archive or a junction write
 // files it never names. So the change itself is held to the fence: every changed file under a
 // riskPaths glob needs a recorded clearance for each glob it falls under.
+// The changed files under the profile's watchPaths: allowed, and named wherever the run is read.
+function watchedFiles(runDir) {
+  const globs = watchPathsFromConfig(runDir).map((g) => globToRegExp(g));
+  if (!globs.length) return [];
+  const change = changeOf(runDir);
+  return change ? change.files.filter((file) => globs.some((re) => re.test(file))).sort() : [];
+}
+
 function riskProblem(runDir) {
   const globs = riskPathsFromConfig(runDir);
   if (!globs.length) return null;
@@ -131,4 +139,4 @@ function quickState(runDir) {
   return { quick: true, quickEnded: end ? end.payload.why : null };
 }
 
-module.exports = { DEFAULT_BOUNDS, isQuick, changeOf, boundsProblem, riskProblem, escalatedAfterVerdict, cmdQuick, cmdEscalate, quickState };
+module.exports = { DEFAULT_BOUNDS, isQuick, changeOf, boundsProblem, riskProblem, watchedFiles, escalatedAfterVerdict, cmdQuick, cmdEscalate, quickState };

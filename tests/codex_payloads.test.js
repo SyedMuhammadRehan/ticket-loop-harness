@@ -18,6 +18,7 @@ const CASES = [
   ['deletes a file under a risk path', patch('*** Delete File: src/auth/x.js'), REFUSED],
   ['moves a file into a risk path', patch('*** Update File: src/a.js', '*** Move to: src/auth/x.js', '@@', '-a', '+b'), REFUSED],
   ['touches a risk path second', patch(...change('src/a.js'), ...change('src/auth/x.js')), REFUSED],
+  ['names a risk path after two spaces', patch('*** Update File:  src/auth/x.js', '@@', '-a', '+b'), REFUSED],
   ['edits a frozen contract', patch(...change('.agents/ticket-runs/T-1/done.md')), REFUSED],
   ['edits an ordinary file', patch(...change('src/a.js')), ALLOWED],
   ['adds text that says git push', patch(...change('docs/a.md', 'git push origin main')), ALLOWED],

@@ -150,6 +150,7 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     '',
     fenced(verifyText),
     `Integrity: ${verify.intact ? 'INTACT' : `TAMPERED — ${(verify.problems || []).join('; ')}`}`,
+    ...(((done && done.watched) || []).length ? [`Watched paths changed, with no clearance asked: ${done.watched.join(', ')}`] : []),
     `Stage receipts: ${(counters.gates || []).join(', ') || 'none'}`,
     ...(verify.restartedFrom ? [`Restarted from: ${verify.restartedFrom.retired}`] : []),
     '',

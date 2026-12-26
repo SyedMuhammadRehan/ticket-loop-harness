@@ -257,6 +257,55 @@ function moreStacks(root) {
   return found;
 }
 
+// Folders a monorepo keeps its packages in, beside the repo's own top-level folders.
+const PACKAGE_PARENTS = ['apps', 'packages', 'services', 'libs', 'modules', 'crates'];
+const SKIPPED_FOLDERS = /^(\.|node_modules$|vendor$|build$|dist$|target$|out$|bin$|obj$)/;
+const MAX_PACKAGES = 8;
+
+function packageFolders(root) {
+  const folders = (rel) => {
+    try {
+      return fs.readdirSync(path.join(root, rel), { withFileTypes: true }).filter((e) => e.isDirectory() && !SKIPPED_FOLDERS.test(e.name)).map((e) => (rel ? `${rel}/${e.name}` : e.name));
+    } catch {
+      return [];
+    }
+  };
+  const top = folders('');
+  return [...top, ...top.filter((d) => PACKAGE_PARENTS.includes(d)).flatMap(folders)].sort();
+}
+
+// The packages of a repo whose root has no manifest of its own, each with the stack found there.
+function packageStacks(root) {
+  return packageFolders(root)
+    .map((rel) => ({ rel, stack: detectStack(path.join(root, rel))[0] }))
+    .filter((p) => p.stack)
+    .slice(0, MAX_PACKAGES);
+}
+
+// One command that runs each package's own, in its folder. `cd` and `&&` read the same in cmd.exe and sh.
+function inEach(packages, key) {
+  const steps = packages.filter((p) => p.stack.verify[key]);
+  if (!steps.length) return null;
+  return steps.map((p) => `cd ${p.rel} && ${p.stack.verify[key]} && cd ${p.rel.split('/').map(() => '..').join('/')}`).join(' && ').replace(/ && cd [./]+$/, '');
+}
+
+function combined(packages) {
+  return {
+    stack: [...new Set(packages.map((p) => p.stack.stack))].join('+'),
+    verify: Object.fromEntries(['analyze', 'test', 'pubGet', 'codegen'].map((key) => [key, inEach(packages, key)])),
+    extensions: [...new Set(packages.flatMap((p) => p.stack.extensions))],
+    exclude: null,
+    postEdit: null,
+    riskPaths: [...new Set(packages.flatMap((p) => p.stack.riskPaths.map((g) => (g.startsWith('**/') ? g : `${p.rel}/${g}`))))],
+    deps: { dir: null, lockfile: null },
+    inferred: [
+      `no manifest at the repo root, so the commands visit each package found: ${packages.map((p) => `${p.rel} (${p.stack.stack})`).join(', ')}`,
+      ...packages.filter((p) => !p.stack.verify.test).map((p) => `${p.rel} names no test command, so verify.test leaves it out`),
+      'every criterion\'s run: line starts with cd <package> && and then that package\'s test command',
+    ],
+  };
+}
+
 function defaultBranch(root) {
   const remote = git(root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
   if (remote) return remote.replace(/^origin\//, '');
@@ -275,7 +324,9 @@ function ticketSource(root) {
 }
 
 function buildProfile(root) {
-  const stacks = detectStack(root);
+  let stacks = detectStack(root);
+  const packages = stacks.length === 0 ? packageStacks(root) : [];
+  if (packages.length) stacks = [combined(packages)];
   if (stacks.length === 0) return { error: 'no manifest of a stack this knows was found at the repo root (Dart, Node, Python, Go, Rust, Gradle, Maven, .NET, Ruby, PHP, Elixir, Swift, CMake, Terraform); copy a profile from config.example.json and set verify.test by hand' };
   const s = stacks[0];
   const base = defaultBranch(root);
@@ -297,6 +348,8 @@ function buildProfile(root) {
     hooks,
   };
   const review = [];
+  const elsewhere = packages.length ? [] : packageStacks(root).filter((p) => p.stack.stack !== s.stack);
+  if (elsewhere.length) review.push(`other stacks sit in subfolders and are not in verify.test: ${elsewhere.map((p) => `${p.rel} (${p.stack.stack})`).join(', ')}; add their commands if tickets touch them`);
   if (stacks.length > 1) review.push(`several stacks found (${stacks.map((x) => x.stack).join(', ')}); the profile uses ${s.stack}`);
   if (s.verify.test === null) review.push('verify.test could not be found; set it before the first run');
   if (s.verify.analyze === null) review.push('verify.analyze could not be found; optional, but set the repo\'s linter or type checker if it has one');

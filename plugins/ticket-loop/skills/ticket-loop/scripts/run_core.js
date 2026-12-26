@@ -312,6 +312,11 @@ function riskPathsFromConfig(runDir) {
   return Array.isArray(cfg.riskPaths) ? cfg.riskPaths : [];
 }
 
+function watchPathsFromConfig(runDir) {
+  const cfg = readConfig(runDir);
+  return Array.isArray(cfg.watchPaths) ? cfg.watchPaths.filter((g) => typeof g === 'string' && g.trim()) : [];
+}
+
 function clearancesPath(runDir) {
   return path.join(runDir, 'clearances.json');
 }
@@ -448,6 +453,7 @@ module.exports = {
   closedAtOf,
   committedProfileAtClose,
   riskPathsFromConfig,
+  watchPathsFromConfig,
   clearancesPath,
   mirrorClearances,
   closedRunControlPlane,

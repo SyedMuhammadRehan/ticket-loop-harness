@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { rmDir, judge, draftOf, PASSES, FAILS, SCRIPTS_DIR, HOOKS_DIR } = require('./helpers.js');
+const { rmDir, judge, ledger, draftOf, PASSES, FAILS, SCRIPTS_DIR, HOOKS_DIR } = require('./helpers.js');
 const { TICKET, FIX, git, profileOf, begun, built } = require('./quick_helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { unfilledPlaceholders } = require(path.join(HOOKS_DIR, 'dispatch_guard.js'));
@@ -318,6 +318,32 @@ test('contract refuses a run whose begin did not finish', () => {
     assert.strictEqual(res.status, 1, res.stdout + res.stderr);
     assert.match(res.stderr, /quick\.js begin/);
     assert.deepStrictEqual(env.gates(), []);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('a change under a watched path goes ahead, and is named to the judge, in verify and in the report', () => {
+  const env = built({ profile: profileOf({ watchPaths: ['src/**'] }) });
+  try {
+    const res = env.check();
+    assert.strictEqual(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout, /^description: qa: contract \[full\]$/m, 'a watched path is read in full');
+    assert.match(promptOf(res.stdout), /paths this repo watches: src\/tax\.js/);
+    assert.deepStrictEqual(JSON.parse(ledger(env.root, ['verify', env.runDir]).stdout).completeness.watched, ['src/tax.js']);
+    assert.strictEqual(judge(env.root, env.runDir, 'APPROVE').status, 0);
+    assert.strictEqual(env.finish().status, 0);
+    assert.match(fs.readFileSync(path.join(env.runDir, 'report.md'), 'utf8'), /^Watched paths changed, with no clearance asked: src\/tax\.js$/m);
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('a run that touches no watched path says nothing of them', () => {
+  const env = built({ profile: profileOf({ watchPaths: ['docs/**'] }) });
+  try {
+    assert.strictEqual(env.check().status, 0);
+    assert.strictEqual('watched' in JSON.parse(ledger(env.root, ['verify', env.runDir]).stdout).completeness, false);
   } finally {
     rmDir(env.parent);
   }

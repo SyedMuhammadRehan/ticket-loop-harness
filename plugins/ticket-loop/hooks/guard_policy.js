@@ -889,19 +889,75 @@ function maskShellOperators(stmt) {
   return out;
 }
 
+const WILDCARD = /[*?[]/;
+
+// No file system holds a longer name, and a pattern that long is slow to try.
+const MAX_NAME_CHARS = 255;
+
+function segmentPattern(segment) {
+  if (segment.length > MAX_NAME_CHARS) return /^$/;
+  const body = segment.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*+/g, '[^/]*').replace(/\?/g, '[^/]');
+  try {
+    return new RegExp(`^${body}$`, 'i');
+  } catch {
+    return /^.*$/;
+  }
+}
+
+// A word with a wildcard the shell expands: the risk area it can reach, folder by folder.
+function wildcardArea(token, areas, opts) {
+  if (!WILDCARD.test(token)) return null;
+  const cleared = new Set(opts.cleared || []);
+  const words = token.split('/').filter(Boolean);
+  return (
+    areas.find((area) => {
+      if (!area.literal || cleared.has(area.glob)) return false;
+      const folders = area.literal.split('/').filter(Boolean);
+      return words.slice(0, folders.length).every((word, i) => word === '**' || segmentPattern(word).test(folders[i]));
+    }) || null
+  );
+}
+
 // The file itself, anything under it as a directory, or an ancestor of a risk area.
 function riskHitForToken(token, areas, opts) {
   const t = normalisePath(token);
   if (!t) return null;
   const direct = riskVerdict(t, opts) || riskVerdict(`${t}/x`, opts);
   if (direct) return direct;
+  const wild = wildcardArea(t, areas, opts);
+  if (wild) return riskVerdict(`${wild.literal}/x`, opts);
   const cleared = new Set(opts.cleared || []);
   const area = areas.find((a) => !cleared.has(a.glob) && a.literal.startsWith(`${t}/`));
   return area ? riskVerdict(`${area.literal}/x`, opts) : null;
 }
 
 // null when the command is fine, otherwise { reason, hit }.
+// What the shell makes of a word once its empty expansions, escapes and quote pairs are gone:
+// `tic""ket`, `tic$@ket` and `tic\ket` all name `ticket`.
+function plainSpelling(raw, shell) {
+  const noEmpty = raw.replace(/\$(?:[@*]|\{[@*]\})/g, '').replace(/""|''/g, '');
+  if (shell !== 'bash') return noEmpty.replace(/[`^]/g, '');
+  const ansi = noEmpty.replace(/\$'((?:[^'\\]|\\.)*)'/g, (whole, body) =>
+    body
+      .replace(/\\x([0-9a-f]{1,2})/gi, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\u([0-9a-f]{1,4})/gi, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/\\([0-7]{1,3})/g, (m, oct) => String.fromCharCode(parseInt(oct, 8)))
+  );
+  return ansi.replace(/\\([^\n])/g, '$1');
+}
+
+// A command is judged as written, and again as the shell would read it when that differs.
 function commandVerdict(cmd, opts = {}) {
+  const raw = String(cmd);
+  const written = verdictAsWritten(raw, opts);
+  if (written || isSanctioned(raw, opts)) return written;
+  const plain = plainSpelling(raw, opts.shell);
+  if (plain === raw) return null;
+  const read = verdictAsWritten(plain, opts);
+  return read ? { ...read, reason: `${read.reason} (as the shell reads it, with its escapes and empty expansions taken out)` } : null;
+}
+
+function verdictAsWritten(cmd, opts = {}) {
   const runActive = !!opts.runActive;
   const raw = String(cmd);
   const lower = raw.toLowerCase();
@@ -921,7 +977,7 @@ function commandVerdict(cmd, opts = {}) {
     if (protectedRefs(wrapped.dir.toLowerCase(), runActive).length > 0) {
       return { reason: 'run_in.js is for the ticket worktree; it may not run a command inside a protected directory', hit: 'run_in directory' };
     }
-    return commandVerdict(wrapped.command, opts);
+    return verdictAsWritten(wrapped.command, opts);
   }
 
   if (isSanctioned(raw, opts)) return null;

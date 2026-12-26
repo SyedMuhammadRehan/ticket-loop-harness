@@ -255,3 +255,57 @@ test('a suite that passes with fewer tests than the base declared is a removal, 
     rmDir(env.parent);
   }
 });
+
+test('an Edit or Write through a junction into the run folder is refused as a write to the frozen file itself', (t) => {
+  const env = Q.setupRepo({ profile: Q.profileOf() });
+  try {
+    ok(env.begin(), 'begin');
+    const alias = path.join(env.root, 'lnk');
+    try {
+      fs.symlinkSync(env.runDir, alias, 'junction');
+    } catch (err) {
+      t.skip(`this platform made no junction or symlink: ${err.code}`);
+      return;
+    }
+    for (const [file, says] of [['done.md', /frozen run artifact/], ['budget.json', /frozen run artifact|control plane/]]) {
+      const res = runScript(FREEZE_GUARD, [], { input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: path.join(alias, file) }, cwd: env.root }), cwd: env.root });
+      assert.strictEqual(res.status, 2, `${file}: ${res.stderr}`);
+      assert.match(res.stderr, says);
+    }
+  } finally {
+    rmDir(env.parent);
+  }
+});
+
+test('a path spelled with an empty expansion, an escape or a quote pair is read as the shell reads it', () => {
+  const during = { runActive: true, riskPaths: ['src/auth/**'], shell: 'bash' };
+  const denied = (cmd, opts = during) => policy.commandVerdict(cmd, opts) !== null;
+  for (const cmd of [
+    'echo y > .agents/ticket-loop.con$@fig.json',
+    'cd .agents/ticket-$@runs/T-1 && echo y > done.md',
+    'echo y > .agents/ticket-$@runs/T-1/stop-greens.json',
+    "echo y > .agents/$'ticket-\\x72uns'/T-1/done.md",
+    'echo y > src/au\\th/x.js',
+    'printf y | tee src/a""uth/x.js',
+    'echo y > src/au${*}th/x.js',
+  ]) {
+    assert.ok(denied(cmd), cmd);
+  }
+  assert.ok(denied('cmd /c "echo y> .agents\\ticket^-runs\\T-1\\done.md"', { ...during, shell: 'other' }), 'a cmd caret');
+  assert.ok(denied('rm .agents/ticket-$@runs/T-1/done.md', { runActive: false, shell: 'bash' }), 'with no run open as well');
+  for (const cmd of ['echo "a\\nb" > notes.txt', 'git commit -m "it\\\'s done"', 'echo "" > src/app.js', 'grep -n "" src/app.js', 'npm test -- --grep "$@"']) {
+    assert.ok(!denied(cmd), `an ordinary command is still let through: ${cmd}`);
+  }
+});
+
+test('a wildcard that reaches into a risk area is a write to it, and one that cannot is not', () => {
+  const during = { runActive: true, riskPaths: ['src/auth/**'], shell: 'other' };
+  const hit = (cmd) => (policy.commandVerdict(cmd, during) || {}).hit;
+  for (const cmd of ['Set-Content src/aut?/x.js y', 'Set-Content src/*/x.js y', 'Set-Content s*/auth/x.js y', 'Remove-Item src/a[tu]th/x.js']) {
+    assert.strictEqual(hit(cmd), 'risk-tier path', cmd);
+  }
+  for (const cmd of ['Set-Content src/app?.js y', 'Set-Content lib/*/x.js y', 'Set-Content src/aut.js y']) {
+    assert.strictEqual(policy.commandVerdict(cmd, during), null, cmd);
+  }
+  assert.strictEqual(policy.commandVerdict('Set-Content src/aut?/x.js y', { ...during, cleared: ['src/auth/**'] }), null, 'a cleared area is open');
+});
