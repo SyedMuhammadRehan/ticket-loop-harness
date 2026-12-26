@@ -160,6 +160,12 @@ the judge alone. The first table is every ticket and model run both ways; most o
 | Ledgerline L06, Opus 5.5 (December 9 and 10) | loop | 2 of 3 | $6.53 | 16.7 | 10.78M |
 | Ledgerline L06, Opus 5.5 (December 9 and 10) | plain | 1 of 3 | $0.86 | 2.3 | 0.72M |
 
+| Ledgerline, 6 tickets, 3 runs each, Opus 5.6 (0.74.2) | Right | Median cost | Total cost | Median tokens | Its judge stopped the work |
+|---|---|---|---|---|---|
+| plain | 18 of 18 | $0.51 | $9.44 | 0.24M | no judge |
+| review | 18 of 18 | $1.08 | $20.40 | 0.49M | 0 of 18 |
+| loop | 17 of 18 | $1.56 | $38.70 | 1.46M | 4 of 17 |
+
 | Loop runs of the two repeated tickets, right | L03 | L06 |
 |---|---|---|
 | December 9 and 10, the rows above | 3 of 3 | 2 of 3 |
@@ -169,23 +175,26 @@ the judge alone. The first table is every ticket and model run both ways; most o
 | **all on Opus 5.5** | 8 of 12 | 8 of 12 |
 | 0.73.0, Opus 5.6 | 2 of 4 | 2 of 2 |
 | 0.73.0 without two stages, not shipped, Opus 5.6 | 4 of 4 | 2 of 2 |
+| 0.74.2, Opus 5.6, the three-arm round | 3 of 3 | 3 of 3 |
 
 | Every loop run on the bench, all versions, shipped or not | |
 |---|---|
-| **Passed by its own record while a hidden test fails** | **5 of 34** |
+| **Passed by its own record while a hidden test fails** | **5 of 49** |
 <!-- bench:end -->
 
 Read it with these in mind:
 
 - **On most tickets the loop changed nothing but the bill.** A plain session got them right for a sixth of the cost or
   less.
+- **On the newest model the bench shows no gain at all.** In the second table, `review` is a plain session followed by one
+  [`/qa-check`](docs/usage.md). Plain Opus 5.6 passed every hidden test for a third of the loop's cost, and the review found nothing to
+  stop. These tickets have become too easy to say what the loop is worth; harder ones are [next](ROADMAP.md#planned).
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.
 - **A passing run can still be wrong.** In five runs the record passed and a hidden test did not, each time because the
   contract had scoped the defect out. Read the "Out of scope" lines of every contract.
-- **The bench is a development set.** The harness was tuned on these tickets, and each figure in the first table rests on one to three runs a ticket. Nobody has
-  yet measured the loop against a plain session followed by one review, which is the comparison that matters most.
+- **The bench is a development set.** The harness was tuned on these tickets, and each figure rests on one to three runs a ticket.
 
 ## Known limits
 

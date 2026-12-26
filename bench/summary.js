@@ -15,6 +15,11 @@ const RECORD_PASSED = 'the run passed by its own record';
 const HIDDEN = 'hidden tests';
 const MS_PER_MINUTE = 60000;
 
+// Six Ledgerline tickets, three runs each, in every arm. `review` is a plain session, the one-pass
+// judge over what it left, and one more plain session when the judge stopped the work.
+const THREE_ARMS = 'three-arms';
+const ARMS = ['plain', 'review', 'loop'];
+
 // Runs of one ticket, on one model, with the loop and without it.
 const PAIRED = [
   { label: 'Depot, 8 tickets, Opus 5.5 (0.55.1)', has: (r) => ['depot-opus-1', 'depot-opus-2'].includes(r.batch) },
@@ -33,6 +38,7 @@ const ROUNDS = [
   { label: '**all on Opus 5.5**', has: (r) => r.model === 'claude-opus-5-5' },
   { label: '0.73.0, Opus 5.6', has: (r) => r.batch.startsWith('short-path-control') },
   { label: '0.73.0 without two stages, not shipped, Opus 5.6', has: (r) => r.batch.startsWith('short-path-variant') },
+  { label: '0.74.2, Opus 5.6, the three-arm round', has: (r) => r.batch === THREE_ARMS },
 ];
 
 const JUDGED = [
@@ -67,6 +73,22 @@ function pairedTable(runs) {
   );
   return [
     '| Same ticket, same model | Arm | Right | Median cost | Median minutes | Median tokens |',
+    '|---|---|---|---|---|---|',
+    ...rows,
+  ].join('\n');
+}
+
+function threeArmTable(runs) {
+  const rows = ARMS.map((arm) => {
+    const mine = runs.filter((r) => r.batch === THREE_ARMS && r.arm === arm);
+    const stopped =
+      arm === 'review' ? share(mine, (r) => r.review.blocked === true)
+      : arm === 'loop' ? share(mine.filter((r) => r.report), (r) => r.report.blockVerdicts > 0)
+      : 'no judge';
+    return `| ${arm} | ${share(mine, (r) => rightNow(r) === true)} | ${money(median(mine.map((r) => r.costUsd)))} | ${money(sumCost(mine))} | ${(median(mine.map(tokensOf)) / 1e6).toFixed(2)}M | ${stopped} |`;
+  });
+  return [
+    '| Ledgerline, 6 tickets, 3 runs each, Opus 5.6 (0.74.2) | Right | Median cost | Total cost | Median tokens | Its judge stopped the work |',
     '|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
@@ -109,7 +131,7 @@ function judgeTable(runs) {
 }
 
 function render(runs) {
-  const spend = ['loop', 'plain', 'judge'].map((arm) => {
+  const spend = ['loop', 'plain', 'review', 'judge'].map((arm) => {
     const mine = runs.filter((r) => r.arm === arm);
     return `${mine.length} ${arm} (${money(sumCost(mine))})`;
   });
@@ -117,6 +139,7 @@ function render(runs) {
   return [
     `${runs.length} headless runs, ${dates[0]} to ${dates[dates.length - 1]}: ${spend.join(', ')}. Cost is Claude Code's own figure at list price.`,
     pairedTable(runs),
+    threeArmTable(runs),
     repeatedTable(runs),
     loopFacts(runs),
     judgeTable(runs),

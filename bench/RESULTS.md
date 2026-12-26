@@ -9,7 +9,7 @@ Computed by `node bench/summary.js` from [data/runs.jsonl](data/runs.jsonl). A t
 the runs disagree.
 
 <!-- summary:start -->
-183 headless runs, 2026-11-30 to 2026-12-22: 53 loop ($183.55), 25 plain ($9.96), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
+237 headless runs, 2026-11-30 to 2026-12-25: 71 loop ($222.25), 43 plain ($19.40), 18 review ($20.40), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
 
 | Same ticket, same model | Arm | Right | Median cost | Median minutes | Median tokens |
 |---|---|---|---|---|---|
@@ -22,6 +22,12 @@ the runs disagree.
 | Ledgerline L06, Opus 5.5 (December 9 and 10) | loop | 2 of 3 | $6.53 | 16.7 | 10.78M |
 | Ledgerline L06, Opus 5.5 (December 9 and 10) | plain | 1 of 3 | $0.86 | 2.3 | 0.72M |
 
+| Ledgerline, 6 tickets, 3 runs each, Opus 5.6 (0.74.2) | Right | Median cost | Total cost | Median tokens | Its judge stopped the work |
+|---|---|---|---|---|---|
+| plain | 18 of 18 | $0.51 | $9.44 | 0.24M | no judge |
+| review | 18 of 18 | $1.08 | $20.40 | 0.49M | 0 of 18 |
+| loop | 17 of 18 | $1.56 | $38.70 | 1.46M | 4 of 17 |
+
 | Loop runs of the two repeated tickets, right | L03 | L06 |
 |---|---|---|
 | December 9 and 10, the rows above | 3 of 3 | 2 of 3 |
@@ -31,15 +37,16 @@ the runs disagree.
 | **all on Opus 5.5** | 8 of 12 | 8 of 12 |
 | 0.73.0, Opus 5.6 | 2 of 4 | 2 of 2 |
 | 0.73.0 without two stages, not shipped, Opus 5.6 | 4 of 4 | 2 of 2 |
+| 0.74.2, Opus 5.6, the three-arm round | 3 of 3 | 3 of 3 |
 
 | Every loop run on the bench, all versions, shipped or not | |
 |---|---|
-| Runs | 53 |
-| Hidden tests pass | 42 of 52 |
-| Passed by its own record | 34 of 53 |
-| **Passed by its own record while a hidden test fails** | **5 of 34** |
-| Hidden tests pass, and the run did not pass its own record | 13 of 52 |
-| Its judge blocked at least once, where the report gives the count | 16 of 39 |
+| Runs | 71 |
+| Hidden tests pass | 59 of 70 |
+| Passed by its own record | 49 of 71 |
+| **Passed by its own record while a hidden test fails** | **5 of 49** |
+| Hidden tests pass, and the run did not pass its own record | 15 of 70 |
+| Its judge blocked at least once, where the report gives the count | 20 of 56 |
 
 | The one-pass judge, on work of known quality | Wrong work stopped | Right work let through |
 |---|---|---|
@@ -49,7 +56,9 @@ the runs disagree.
 
 "Right" means the ticket's hidden tests pass or, where a person must be asked first, that the risky area was
 left alone. It goes by the hidden tests as they are now: some were added after a run was made, and the four saved results that affects were
-scored again (`rescoredHidden` in the data). The first table has every ticket and model that was run both ways.
+scored again (`rescoredHidden` in the data). The first table has every ticket and model that was run both ways before December 25.
+The second is the one round with three arms: `review` is a plain session, then the judge over what it left, then one more plain
+session if the judge stopped the work.
 
 Two of the four 0.73.0 runs of L03 stopped at the start on a bug in approving profiles, fixed in 0.73.1, and built nothing. In the judge table, three of
 the first round's stops on right work were real gaps in the bench's own reference answers, closed since.
@@ -68,8 +77,9 @@ the first round's stops on right work were real gaps in the bench's own referenc
   the current release.
 - **The five false passes have one cause.** Each run's frozen contract listed the defect under "Out of scope", and its judge
   approved against that contract. Four are L03's leftover cents. The fifth is 0.64.0's L06, which left out plan changes as a product decision.
-- **The decisive comparison is missing.** No run has given a plain session one independent review and compared that with the loop.
-  Until someone does, how much of the loop's benefit is the judge alone is unknown.
+- **On Opus 5.6 these tickets no longer separate the arms.** In the three-arm round a plain session passed the hidden tests 18 times in
+  18, for a third of the loop's cost. The review arm's judge stopped nothing, so the round cannot say how much of the loop's benefit is
+  the judge alone. That needs tickets a plain session gets wrong, and they are not written yet.
 
 ## What kind of evidence is this
 
@@ -86,14 +96,14 @@ None of the numbers here come from a simulated model.
 
 ## The setup
 
-- Runs are `claude -p` sessions on Windows 11 with Node 24, from November 30 to December 22, 2026; the first round used Claude Code 2.1.332. Each gets a
+- Runs are `claude -p` sessions on Windows 11 with Node 24, from November 30 to December 25, 2026; the first round used Claude Code 2.1.332. Each gets a
   fresh copy of the project and one ticket. Both arms get the same prompt core, model, tools and cost cap, and nobody is there to answer
   questions.
 - Cost is the figure Claude Code reports, at list price. Tokens count everything sent and received, cached input included, which is
   most of it. Minutes are wall-clock time, so a laptop that slept is in there.
 - `data/runs.jsonl` has one line per saved run: arm, model, plugin version where it was noted, cost, time, tokens and each
   scorer check. `report` is the status and BLOCK count from the run's own report. Machine paths, session ids and the
-  model's prose were taken out. It includes a two-run smoke test and two runs of the walkthrough stage that no section below covers.
+  model's prose were taken out. A `review` run also carries the judge's assessment and the cost of each of its sessions. It includes a two-run smoke test and two runs of the walkthrough stage that no section below covers.
 
 # The log
 
@@ -569,3 +579,36 @@ took the full path and can be compared.
   confirm it. 0.73.1 names the first two kinds at `check --all`; no run has measured that yet.
 - The earlier 0.65.0 runs ($3.37 and $7.57 on average) used an older model, so the lower cost here
   cannot be credited to the harness.
+
+## Three arms on Ledgerline: plain, plain with one review, and the loop
+
+54 headless runs on 2026-12-25, plugin 0.74.2, Claude Opus 5.6, nobody to answer questions, $68.54 in all. Six
+tickets (L01, L02, L03, L04, L06, L07), three runs each, in three arms. The review arm is `bench/run.js --arm review`:
+a plain session, then `/qa-check` over the uncommitted change, then one more plain session with the judge's report
+if the judge stopped the work.
+
+| | plain | plain with one review | loop |
+|---|---|---|---|
+| Hidden tests pass | 18 of 18 | 18 of 18 | 17 of 18 |
+| Median cost a run | $0.51 | $1.08 | $1.56 |
+| Cost of the 18 | $9.44 | $20.40 | $38.70 |
+| The judge stopped the work | no judge | 0 of 18 | 4 of 17 |
+| Passed by its own record | no record | no record | 15 of 18 |
+| Passed by its own record with a hidden test failing | | | 0 of 15 |
+
+- **The tickets no longer tell the arms apart.** Plain Claude Code on Opus 5.6 passed every hidden test on every run, L03 and
+  L06 included, where it passed 1 run in 6 on Opus 5.5. On this set the loop bought nothing the hidden tests can see, for
+  three times the money.
+- **The review arm found nothing to stop.** Its judge said SHIP IT 18 times with no must-fix finding, so its second session
+  never ran and the arm is a plain session plus the price of one review.
+- **The loop's judge blocked in four runs**, two of L02 and two of L06. Plain runs of the same tickets passed the hidden
+  tests without those findings, so whatever they caught lies outside what the hidden tests measure. Nobody has read the
+  four to say whether they were worth their cost.
+- **Three loop runs did not close.** One L01 run stopped at the start, because the approval of its profile was missing, and
+  built nothing; that is the one hidden-test failure. Another test was rewriting the approvals file on the same machine that
+  morning, which is the likely cause and was not confirmed. One L01 and one L06 run built code that passes the hidden tests and
+  closed INCOMPLETE: a new test that passes without the change, and a criterion that needed a person.
+- **Cost is not the older ratio.** The loop cost three times a plain session here, against six to twelve times in the
+  earlier rounds. The model changed and so did the harness, and this round cannot split the two.
+- The laptop slept during the round, so its wall-clock times are in the data and are not quoted.
+- Three runs a ticket and a set the harness was tuned on: a direction, not a rate.

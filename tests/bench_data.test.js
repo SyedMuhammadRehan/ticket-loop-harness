@@ -19,9 +19,10 @@ test('every committed run is one of a kind and carries what the tables read', ()
   const runs = readRuns();
   assert.strictEqual(new Set(runs.map((r) => r.run)).size, runs.length, 'a run is listed twice');
   for (const r of runs) {
-    assert.ok(['loop', 'plain', 'judge'].includes(r.arm), r.run);
+    assert.ok(['loop', 'plain', 'review', 'judge'].includes(r.arm), r.run);
     assert.ok(Number.isFinite(r.costUsd) && Number.isFinite(r.wallMs) && r.model, r.run);
     assert.ok(r.arm === 'judge' ? r.judge : r.score.checks.length > 0, r.run);
+    if (r.arm === 'review') assert.strictEqual(typeof r.review.blocked, 'boolean', r.run);
   }
 });
 
