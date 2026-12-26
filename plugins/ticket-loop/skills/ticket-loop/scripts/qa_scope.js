@@ -3,8 +3,12 @@
 const path = require('path');
 const chain = require('./chain.js');
 const { importersOf } = require('./importers.js');
+
+// Source the import graph cannot read. A focused read lists the importers of what changed; for
+// these it would list none and say so as if there were none.
+const UNTRACED_SOURCE = /\.(rs|java|kt|kts|scala|groovy|cs|fs|vb|rb|php|ex|exs|swift|m|mm|c|cc|cpp|cxx|h|hpp|tf|sql|vue|svelte|lua|r|jl|zig|sh|ps1)$/i;
 const { escalatedAfterVerdict } = require('./quick_bounds.js');
-const { caps, requireChain, requireOpen, readConfig, gitLines, riskPathsFromConfig, globToRegExp } = require('./run_core.js');
+const { caps, requireChain, requireOpen, readConfig, gitLines, riskPathsFromConfig, watchPathsFromConfig, globToRegExp } = require('./run_core.js');
 
 const DEFAULT_SMALL_DIFF_LINES = 60;
 // A verdict with no scope receipt before it yields nothing; the next review is sized from scratch.
@@ -91,7 +95,12 @@ function cmdQaScope(runDir, worktree, baseRef) {
   const reasons = [];
   if (!readable) reasons.push('the diff could not be read, so its size is unknown');
   if (touchedRiskPaths.length) reasons.push(`risk paths touched: ${touchedRiskPaths.join(', ')}`);
+  const watchPaths = withRun ? watchPathsFromConfig(runDir) : [];
+  const touchedWatchPaths = [...files].filter((f) => watchPaths.some((g) => globToRegExp(g).test(f)));
+  if (touchedWatchPaths.length) reasons.push(`watched paths touched: ${touchedWatchPaths.join(', ')}`);
   if (added > threshold) reasons.push(`${added} inserted line(s) exceeds qaScope.smallDiffLines (${threshold})`);
+  const untraced = [...files].filter((f) => UNTRACED_SOURCE.test(f));
+  if (untraced.length) reasons.push(`who else uses ${untraced.join(', ')} cannot be traced for that language, so a focused read would name no consumer`);
 
   // Risk is judged since the verdict, not since base.
   // The last judge read a quick run; one that has left the quick path is read whole.

@@ -10,7 +10,7 @@ const { isTestFile, namedIn, changedBetween } = require('./test_files.js');
 const { modelProblems, openDispatches, describeOpen } = require('./dispatches.js');
 const { counters } = require('./budget.js');
 const { decisionProblems } = require('./decisions.js');
-const { quickState } = require('./quick_bounds.js');
+const { quickState, watchedFiles } = require('./quick_bounds.js');
 const walkthrough = require('./walkthrough.js');
 
 const PASSING_VERDICTS = ['APPROVE', 'APPROVE_WITH_COMMENTS'];
@@ -363,7 +363,8 @@ function completeness(runDir) {
     criteria.every((c) => c.result === 'PASS' && c.by !== 'asserted' && c.atHead !== false && c.evidence !== 0) &&
     criteria.every((c) => c.testFirst !== 'test-changed') &&
     (!requireTestFirst || criteria.every((c) => !c.testFirst || c.testFirst === 'proven'));
-  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...quickState(runDir), passed };
+  const watched = watchedFiles(runDir);
+  return { verdict, frozenCriteria: criteria.length, criteria, requireTestFirst, wholeSuite, explain, head, ...(watched.length ? { watched } : {}), ...quickState(runDir), passed };
 }
 
 function cmdVerify(runDir) {

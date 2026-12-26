@@ -18,6 +18,7 @@ const CASES = [
   ['deletes a file under a risk path', patch('*** Delete File: src/auth/x.js'), REFUSED],
   ['moves a file into a risk path', patch('*** Update File: src/a.js', '*** Move to: src/auth/x.js', '@@', '-a', '+b'), REFUSED],
   ['touches a risk path second', patch(...change('src/a.js'), ...change('src/auth/x.js')), REFUSED],
+  ['names a risk path after two spaces', patch('*** Update File:  src/auth/x.js', '@@', '-a', '+b'), REFUSED],
   ['edits a frozen contract', patch(...change('.agents/ticket-runs/T-1/done.md')), REFUSED],
   ['edits an ordinary file', patch(...change('src/a.js')), ALLOWED],
   ['adds text that says git push', patch(...change('docs/a.md', 'git push origin main')), ALLOWED],
@@ -51,7 +52,8 @@ test('a patch gives up its files, and one that cannot be read whole gives none',
   const call = (command, tool_name = 'apply_patch') => ({ tool_name, tool_input: { command } });
   assert.deepStrictEqual(patchTargets(call(patch(...change('a.js'), '*** Move to: b.js', '*** Delete File: c.js', '*** End of File'))), ['a.js', 'b.js', 'c.js']);
   assert.deepStrictEqual(patchTargets(call(patch(...change('a.js', '*** Add File: not/a/header')))), ['a.js'], 'a line of the new text is not a header');
-  for (const unread of [patch('*** Copy File: a.js'), patch(), 'rm -rf x', undefined]) assert.strictEqual(patchTargets(call(unread)), null);
+  assert.deepStrictEqual(patchTargets(call(patch('  *** Update File: secrets/k.js', '@@', '-a', '+b'))), ['secrets/k.js'], 'an indented header still names its file');
+  for (const unread of [patch('*** Copy File: a.js'), patch('***Update File: a.js'), patch(' *** update file: a.js'), patch(), 'rm -rf x', undefined]) assert.strictEqual(patchTargets(call(unread)), null);
   assert.strictEqual(patchTargets(call(patch(...change('a.js')), 'Bash')), null, 'only the patch tool is read as a patch');
 });
 

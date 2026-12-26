@@ -2,6 +2,15 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.76.0 — 2026-12-26
+
+- Setup proposes a profile for ten more stacks: Rust, Gradle and Maven, Android, .NET, Ruby, PHP, Elixir, Swift, CMake and Terraform. Their test files and test declarations are recognised, so a removed test or one that proves nothing shows there too. None has had a real run yet; docs/configuration.md says how far each stack has been tried.
+- A small change in a language whose imports cannot be traced gets the judge's full read, where it used to get a focused read that listed no importers.
+- The reader for a Codex patch takes an indented header for the file it names.
+- In a repo with no manifest at its root, setup proposes one profile whose commands visit each package it finds; with one, it lists other stacks found in subfolders.
+- `watchPaths`: paths that are flagged and not fenced. A change there goes ahead, gets the judge's full read, and is named to the judge, in `verify` and in the report.
+- From an adversarial review of the guards: an Edit or Write through a junction into the run folder is refused as a write to the frozen file or profile it lands on; a command is judged again as the shell reads it, so `con$@fig.json`, `au\th` and `$'\x72uns'` no longer slip a protected name past; a wildcard that can reach into a risk area (`src/aut?/x.js`) is a write to it; a patch header with extra spaces after the colon is read for its file.
+
 ## 0.75.0 — 2026-12-25
 
 - Groundwork for OpenAI Codex, which is still not supported: the write guard reads a Codex `apply_patch` call file by file, so a patch is held to the files it writes and not to words in its text, and the dispatch guard reads a `spawn_agent` call's agent type and task. A patch it cannot read whole is judged as a command, as before. Nothing changes on Claude Code.

@@ -65,7 +65,8 @@ function checkResults(runDir, worktree) {
   const done = completeness(runDir);
   const criteria = done.criteria.map((c) => `${c.id} ${c.result}${c.by ? ` by ${c.by}` : ''}${c.atHead === false ? ' (the tip has moved since)' : ''}`);
   const whole = done.wholeSuite || {};
-  return `${criteria.join('; ') || 'no criterion checked'}. Whole suite: test ${whole.test || 'none'}, analyze ${whole.analyze || 'none'}.${testEdits(runDir, worktree)}`;
+  const watched = (done.watched || []).length ? `\nThe change touches paths this repo watches: ${done.watched.join(', ')}. No person cleared them; read them as closely as a risk path.` : '';
+  return `${criteria.join('; ') || 'no criterion checked'}. Whole suite: test ${whole.test || 'none'}, analyze ${whole.analyze || 'none'}.${testEdits(runDir, worktree)}${watched}`;
 }
 
 function conventions(runDir) {

@@ -68,11 +68,24 @@ test('init writes a profile the preflight accepts, with run state gitignored', (
   }
 });
 
-test('init detects flutter, python and go from their manifests', () => {
+test('init detects each stack from its manifest, and leaves a command unset where the repo does not name its tool', () => {
   for (const [files, stack, testCmd] of [
     [{ 'pubspec.yaml': 'name: shop\ndependencies:\n  flutter:\n    sdk: flutter\n' }, 'flutter', 'flutter test'],
     [{ 'pyproject.toml': '[tool.pytest]\n[tool.ruff]\n' }, 'python', 'pytest -q'],
     [{ 'go.mod': 'module example.com/x\n' }, 'go', 'go test ./...'],
+    [{ 'Cargo.toml': '[package]\nname = "x"\n' }, 'rust', 'cargo test'],
+    [{ 'build.gradle.kts': 'plugins { kotlin("jvm") }\n', gradlew: '#!/bin/sh\n' }, 'gradle', './gradlew test'],
+    [{ 'settings.gradle': '', 'app/build.gradle': 'plugins { id "com.android.application" }\nandroid {\n}\n' }, 'android', 'gradle testDebugUnitTest'],
+    [{ 'pom.xml': '<project/>\n' }, 'maven', 'mvn -q test'],
+    [{ 'Shop.sln': '\n' }, 'dotnet', 'dotnet test'],
+    [{ Gemfile: "gem 'rspec'\n" }, 'ruby', 'bundle exec rspec'],
+    [{ Gemfile: "gem 'rails'\n" }, 'ruby', null],
+    [{ 'composer.json': '{"require-dev":{"phpunit/phpunit":"^11"}}' }, 'php', 'vendor/bin/phpunit'],
+    [{ 'mix.exs': 'defmodule X.MixProject do\nend\n' }, 'elixir', 'mix test'],
+    [{ 'Package.swift': '// swift-tools-version:5.9\n' }, 'swift', 'swift test'],
+    [{ 'CMakeLists.txt': 'project(x)\n' }, 'cmake', 'ctest --test-dir build --output-on-failure'],
+    [{ 'main.tf': 'terraform {}\n', 'net.tftest.hcl': 'run "x" {}\n' }, 'terraform', 'terraform test'],
+    [{ 'main.tf': 'terraform {}\n' }, 'terraform', null],
   ]) {
     const root = repo(files);
     try {
@@ -465,5 +478,58 @@ test('init proposes the install a python repo declares: requirements, poetry, or
     } finally {
       rmDir(root);
     }
+  }
+});
+
+test('a stack\'s test files and test declarations are recognised, so a removed or unproven test shows', () => {
+  const { isTestFile, countDeclarations } = require(path.join(SCRIPTS_DIR, 'test_files.js'));
+  for (const file of ['tests/api.rs', 'src/test/java/ShopTest.java', 'spec/models/order_spec.rb', 'tests/Unit/OrderTest.php', 'test/shop_test.exs', 'Tests/ShopTests/CartTests.swift', 'src/test_money.cpp', 'net.tftest.hcl', 'Shop.Tests/OrderTests.cs']) {
+    assert.ok(isTestFile(file), file);
+  }
+  for (const file of ['src/lib.rs', 'app/models/order.rb', 'src/Order.php', 'lib/shop.ex', 'main.tf', 'src/money.cpp']) assert.ok(!isTestFile(file), file);
+  const declared = {
+    ruby: "  it 'refunds' do\n  end\n  it \"rounds\" do\n  end\n",
+    elixir: '  test "refunds" do\n  end\n',
+    php: '    public function testRefund(): void {}\n    #[Test]\n    public function rounds(): void {}\n',
+    swift: '    func testRefund() {}\n',
+    cpp: 'TEST(Money, Rounds) {}\nTEST_F(Cart, Totals) {}\n',
+    terraform: 'run "plan_is_clean" {\n}\n',
+    rust: '    #[test]\n    fn rounds() {}\n',
+  };
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(declared).map(([k, text]) => [k, countDeclarations(text)])), { ruby: 2, elixir: 1, php: 1, swift: 1, cpp: 2, terraform: 1, rust: 1 });
+});
+
+test('a repo with no manifest at its root gets one profile whose commands visit each package', () => {
+  const root = repo({
+    'web/package.json': '{"scripts":{"test":"vitest","lint":"eslint ."}}',
+    'services/api/go.mod': 'module example.com/api\n',
+    'services/billing/Cargo.toml': '[package]\nname = "billing"\n',
+    'docs/readme.md': 'x\n',
+    'node_modules/dep/package.json': '{"scripts":{"test":"never"}}',
+  });
+  try {
+    const res = run(INIT, root, ['--dry-run']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    const profile = JSON.parse(res.stdout.slice(res.stdout.indexOf('{'), res.stdout.lastIndexOf('}') + 1));
+    assert.strictEqual(profile.stack, 'go+rust+node');
+    assert.strictEqual(profile.verify.test, 'cd services/api && go test ./... && cd ../.. && cd services/billing && cargo test && cd ../.. && cd web && npm test');
+    assert.deepStrictEqual(profile.riskPaths, ['services/api/go.mod', 'services/api/go.sum', 'services/billing/Cargo.toml', 'services/billing/Cargo.lock', 'web/package.json']);
+    assert.match(res.stdout, /visit each package found: services\/api \(go\), services\/billing \(rust\), web \(node\)/);
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('a repo with its own manifest keeps its commands and is told of other stacks in subfolders', () => {
+  const root = repo({ ...NODE_REPO, 'services/api/go.mod': 'module example.com/api\n', 'packages/ui/package.json': '{}' });
+  try {
+    const res = run(INIT, root, ['--dry-run']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    const profile = JSON.parse(res.stdout.slice(res.stdout.indexOf('{'), res.stdout.lastIndexOf('}') + 1));
+    assert.strictEqual(profile.stack, 'node');
+    assert.doesNotMatch(profile.verify.test, /^cd /);
+    assert.match(res.stdout, /other stacks sit in subfolders and are not in verify\.test: services\/api \(go\)/);
+  } finally {
+    rmDir(root);
   }
 });

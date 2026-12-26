@@ -157,12 +157,15 @@ function main() {
   }
 
   for (const target of targets) {
-    const verdict = policy.pathVerdict(target, { runActive });
-    if (verdict) deny(`${target} is a ${verdict.reason}.`, arming());
+    const cwd = input.cwd || process.cwd();
+    const landing = landsAt(path.resolve(cwd, target), realpath);
+    // A junction names one folder and writes another, so the place the write lands is judged too.
+    for (const spelled of new Set([target, landing])) {
+      const verdict = policy.pathVerdict(spelled, { runActive });
+      if (verdict) deny(`${target} is a ${verdict.reason}.`, arming());
+    }
 
     if (runActive) {
-      const cwd = input.cwd || process.cwd();
-      const landing = landsAt(path.resolve(cwd, target), realpath);
       for (const spelled of new Set([target, landing])) {
         const risk = policy.riskVerdict(spelled, {
           runActive,

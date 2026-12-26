@@ -21,6 +21,47 @@ A small Node profile:
 
 With no profile the loop asks or falls back to logic-only checks. It never assumes a stack.
 
+## Stacks
+
+Any stack works once `verify.test` is a command that exits non-zero on failure. What differs is how much setup
+finds for you and how much has been tried.
+
+| Stack | Setup detects it from | How far it has been tried |
+|---|---|---|
+| Node, TypeScript | `package.json` | real runs, and the bench |
+| Flutter, Dart | `pubspec.yaml` | real runs |
+| Python | `pyproject.toml`, `requirements.txt`, `setup.py` | tests of the scripts only |
+| Go | `go.mod` | tests of the scripts only |
+| Rust | `Cargo.toml` | detection only |
+| Kotlin and Java (Gradle, Maven), Android | `build.gradle*`, `settings.gradle*`, `pom.xml` | detection only |
+| .NET | `*.sln`, `*.csproj`, `*.fsproj` | detection only |
+| Ruby | `Gemfile` | detection only |
+| PHP | `composer.json` | detection only |
+| Elixir | `mix.exs` | detection only |
+| Swift packages | `Package.swift` | detection only |
+| C and C++ with CMake | `CMakeLists.txt` | detection only |
+| Terraform | `*.tf` | detection only |
+
+"Detection only" means setup proposes the commands and nobody has yet taken a ticket through the loop on that stack.
+Read the proposed profile before you approve it, and expect to adjust it. Three things are narrower outside the first four rows:
+
+- **The judge always reads the whole change.** The focused read lists who imports a changed file, and imports are traced only for
+  JavaScript and TypeScript, Dart, Python and Go.
+- **Read hints** for long files cover the same four.
+- **Tests that live inside source files**, as Rust unit tests do, are not seen as test files, so the proof that a test fails without the
+  change covers tests in their own files.
+
+### Monorepos
+
+- **A manifest at the root** (a JavaScript workspace, say): setup proposes the root's commands, and lists any other stack it finds in
+  a subfolder so you can add its commands.
+- **No manifest at the root:** setup looks in the top-level folders and in `apps`, `packages`, `services`, `libs`, `modules` and `crates`,
+  and proposes one command that visits each package in turn: `cd services/api && go test ./... && cd ../.. && cd web && npm test`.
+  A criterion's `run:` line then starts with `cd <package> &&` and that package's test command.
+
+Every check runs every package's tests, which is slow in a large repo. Per-package commands chosen by what a ticket touches are not
+built yet.
+
 ## Fields
 
 | Field | What it drives |
@@ -29,6 +70,7 @@ With no profile the loop asks or falls back to logic-only checks. It never assum
 | `designSource` | `none` / `figma` / `openapi` — gates the design stage |
 | `verify.analyze` / `verify.test` / `verify.pubGet` / `verify.codegen` | the commands the loop runs |
 | `riskPaths` | hard-stop paths that require human clearance (auth, API contracts, migrations, deps) |
+| `watchPaths` | paths that are not fenced but are flagged: a change there goes ahead, gets the judge's full read, and is named in the report and in `verify`. For a team trying the loop that is not ready to be stopped, or for areas worth a second look but not a person's sign-off. Empty by default |
 | `worktreePrefix` | where the isolated worktree is created |
 | `buildResolverAgent` | ignored with a warning since 0.20.0 — build failures go to the plugin's own `prompts/fixer_build.md` |
 | `memoryFile` | cross-run lessons file the loop reads at the start and appends to at the end (`null` disables) |

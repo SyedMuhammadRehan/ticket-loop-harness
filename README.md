@@ -108,9 +108,9 @@ and a budget caps how many subagents a run may start.
   proposes new ones for you to keep or drop.
 - **A merge check for CI.** Runs can be signed (Ed25519). [`ci_check.js`](docs/ci.md) verifies the signature on a pull
   request, reruns the tests on the runner, and can refuse tests that pass without the change.
-- **Any stack.** The playbook names no language. Your test and lint commands come from
-  [the profile](docs/configuration.md), which setup detects from your manifests; worked examples ship for Flutter, Python
-  and Go.
+- **Any stack with a test command.** The playbook names no language. Your test and lint commands come from
+  [the profile](docs/configuration.md), which setup proposes for [14 stacks](docs/configuration.md#stacks). Only Node and Flutter have had
+  real runs so far; the page says how far each has been tried.
 
 [Architecture](docs/architecture.md) has the full lifecycle, the enforcement diagram and a map of every file.
 
