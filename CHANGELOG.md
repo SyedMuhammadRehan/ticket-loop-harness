@@ -2,6 +2,12 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.76.0 — 2026-12-26
+
+- Setup proposes a profile for ten more stacks: Rust, Gradle and Maven, Android, .NET, Ruby, PHP, Elixir, Swift, CMake and Terraform. Their test files and test declarations are recognised, so a removed test or one that proves nothing shows there too. None has had a real run yet; docs/configuration.md says how far each stack has been tried.
+- A small change in a language whose imports cannot be traced gets the judge's full read, where it used to get a focused read that listed no importers.
+- The reader for a Codex patch takes an indented header for the file it names.
+
 ## 0.75.0 — 2026-12-25
 
 - Groundwork for OpenAI Codex, which is still not supported: the write guard reads a Codex `apply_patch` call file by file, so a patch is held to the files it writes and not to words in its text, and the dispatch guard reads a `spawn_agent` call's agent type and task. A patch it cannot read whole is judged as a command, as before. Nothing changes on Claude Code.

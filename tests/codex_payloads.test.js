@@ -51,7 +51,8 @@ test('a patch gives up its files, and one that cannot be read whole gives none',
   const call = (command, tool_name = 'apply_patch') => ({ tool_name, tool_input: { command } });
   assert.deepStrictEqual(patchTargets(call(patch(...change('a.js'), '*** Move to: b.js', '*** Delete File: c.js', '*** End of File'))), ['a.js', 'b.js', 'c.js']);
   assert.deepStrictEqual(patchTargets(call(patch(...change('a.js', '*** Add File: not/a/header')))), ['a.js'], 'a line of the new text is not a header');
-  for (const unread of [patch('*** Copy File: a.js'), patch(), 'rm -rf x', undefined]) assert.strictEqual(patchTargets(call(unread)), null);
+  assert.deepStrictEqual(patchTargets(call(patch('  *** Update File: secrets/k.js', '@@', '-a', '+b'))), ['secrets/k.js'], 'an indented header still names its file');
+  for (const unread of [patch('*** Copy File: a.js'), patch('***Update File: a.js'), patch(' *** update file: a.js'), patch(), 'rm -rf x', undefined]) assert.strictEqual(patchTargets(call(unread)), null);
   assert.strictEqual(patchTargets(call(patch(...change('a.js')), 'Bash')), null, 'only the patch tool is read as a patch');
 });
 

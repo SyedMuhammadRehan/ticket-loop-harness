@@ -10,8 +10,9 @@ const TEST_PATH = [
   /(^|\/)(test|tests|__tests__|spec|specs|integration_test)\//i,
   /\.(test|spec)\.[^/]+$/i,
   /_(test|spec)\.[^/]+$/i,
-  /(^|\/)test_[^/]+\.py$/i,
-  /(^|\/)[^/]+Tests?\.(cs|java|kt|swift)$/,
+  /(^|\/)test_[^/]+\.(py|c|cc|cpp|cxx)$/i,
+  /(^|\/)[^/]+Tests?\.(cs|fs|java|kt|swift|php|scala|groovy)$/,
+  /\.tftest\.hcl$/,
 ];
 
 // What a test reads rather than what it tests. A test failing for want of one says nothing of the change.
@@ -27,6 +28,11 @@ const DECLARATION = new RegExp(
     String.raw`^\s*@(?:Test|ParameterizedTest)\b`,
     String.raw`^\s*\[(?:Fact|Theory|Test|TestMethod|TestCase)\b`,
     String.raw`^\s*#\[(?:tokio::)?test\]`,
+    String.raw`^\s*(?:it|test|specify|scenario)\s+["']`,
+    String.raw`^\s*(?:public\s+)?function\s+test\w*\s*\(`,
+    String.raw`^\s*func\s+test\w*\s*\(`,
+    String.raw`^\s*(?:TEST|TEST_F|TEST_P|TEST_CASE|BOOST_AUTO_TEST_CASE)\s*\(`,
+    String.raw`^\s*run\s+"[^"]+"\s*\{`,
   ].join('|'),
   'gm'
 );

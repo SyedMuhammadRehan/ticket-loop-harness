@@ -127,6 +127,20 @@ test('committed and uncommitted work are both counted', () => {
   }
 });
 
+test('a small change in a language whose imports cannot be traced is read in full', () => {
+  const { root, runDir } = mkRepo(CONFIG);
+  try {
+    fs.writeFileSync(path.join(root, 'src', 'money.rs'), 'pub fn cents(n: i64) -> i64 { n }\n');
+    git(root, 'add', '-A');
+    git(root, 'commit', '-qm', 'rust');
+    const out = scopeOf(root, runDir);
+    assert.strictEqual(out.scope, 'FULL', JSON.stringify(out));
+    assert.match(out.why.join(' '), /src\/money\.rs cannot be traced/);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('the label carries the scope, so a focused review cannot pass itself off as full', () => {
   const { root, runDir } = mkRepo(CONFIG);
   try {

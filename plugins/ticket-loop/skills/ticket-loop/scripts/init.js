@@ -31,14 +31,18 @@ function findRoot(start) {
 
 // A test excluded in the runner's config passes by not running, so that config needs a person's
 // clearance as a manifest does.
-const RUNNER_CONFIG = /^((jest|vitest|playwright)\.config\.[cm]?[jt]s|\.mocharc(\.[a-z]+)?|pytest\.ini|tox\.ini|conftest\.py|dart_test\.yaml)$/;
+const RUNNER_CONFIG = /^((jest|vitest|playwright|cypress|karma)\.config\.[cm]?[jt]s|karma\.conf\.[cm]?js|\.mocharc(\.[a-z]+)?|pytest\.ini|tox\.ini|conftest\.py|dart_test\.yaml|phpunit\.xml(\.dist)?|\.rspec)$/;
 
-function runnerConfigs(root) {
+function rootFiles(root) {
   try {
-    return fs.readdirSync(root).filter((f) => RUNNER_CONFIG.test(f)).sort();
+    return fs.readdirSync(root);
   } catch {
     return [];
   }
+}
+
+function runnerConfigs(root) {
+  return rootFiles(root).filter((f) => RUNNER_CONFIG.test(f)).sort();
 }
 
 function read(root, rel) {
@@ -110,7 +114,10 @@ function detectStack(root) {
         pubGet: install,
         codegen: null,
       },
-      inferred: lock || !hasDeps ? [] : ['no lockfile found, so verify.pubGet is npm install; commit a lockfile and switch to npm ci so every run installs the same tree'],
+      inferred: [
+        ...(lock || !hasDeps ? [] : ['no lockfile found, so verify.pubGet is npm install; commit a lockfile and switch to npm ci so every run installs the same tree']),
+        ...(/"workspaces"/.test(pkgText) || ['pnpm-workspace.yaml', 'turbo.json', 'nx.json', 'lerna.json'].some((f) => read(root, f) !== null) ? ['this is a workspace root, so verify.test runs every package; narrow it if a ticket only ever touches one'] : []),
+      ],
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'],
       exclude: '\\.d\\.ts$',
       postEdit: null,
@@ -155,6 +162,98 @@ function detectStack(root) {
       deps: { dir: null, lockfile: null },
     });
   }
+  return [...found, ...moreStacks(root)];
+}
+
+// The stacks whose commands follow from the manifest alone. A command is left null where the repo
+// does not say which tool it uses.
+function moreStacks(root) {
+  const found = [];
+  const has = (rel) => read(root, rel) !== null;
+  const names = rootFiles(root);
+  const add = (stack, verify, extensions, riskPaths, rest = {}) => found.push({ stack, verify: { analyze: null, test: null, pubGet: null, codegen: null, ...verify }, extensions, exclude: null, postEdit: null, riskPaths, deps: { dir: null, lockfile: null }, ...rest });
+
+  if (has('Cargo.toml')) {
+    add('rust', { analyze: 'cargo check --all-targets', test: 'cargo test', pubGet: 'cargo fetch' }, ['.rs'], ['Cargo.toml', 'Cargo.lock'], { postEdit: { format: 'rustfmt {file}' } });
+  }
+  const gradleFile = ['build.gradle.kts', 'build.gradle', 'settings.gradle.kts', 'settings.gradle'].find(has);
+  if (gradleFile) {
+    const gradle = has('gradlew') ? './gradlew' : 'gradle';
+    const text = ['build.gradle.kts', 'build.gradle', 'app/build.gradle.kts', 'app/build.gradle'].map((f) => read(root, f) || '').join('\n');
+    const android = /com\.android\.(application|library)|\bandroid\s*\{/.test(text);
+    add(
+      android ? 'android' : 'gradle',
+      android ? { analyze: `${gradle} lintDebug`, test: `${gradle} testDebugUnitTest` } : { test: `${gradle} test` },
+      ['.kt', '.java', '.kts', '.gradle'],
+      ['**/build.gradle', '**/build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle/**'],
+      { inferred: gradle === './gradlew' ? ['verify.test starts with ./gradlew; on Windows outside Git Bash it is gradlew.bat'] : [] }
+    );
+  }
+  if (has('pom.xml')) {
+    add('maven', { test: `${has('mvnw') ? './mvnw' : 'mvn'} -q test` }, ['.java', '.kt'], ['**/pom.xml']);
+  }
+  if (names.some((f) => /\.(sln|slnx|csproj|fsproj)$/i.test(f))) {
+    add('dotnet', { analyze: 'dotnet build', test: 'dotnet test', pubGet: 'dotnet restore' }, ['.cs', '.fs'], ['**/*.csproj', '**/*.fsproj', '*.sln', 'Directory.Packages.props', '**/Migrations/**']);
+  }
+  const gemfile = read(root, 'Gemfile');
+  if (gemfile !== null) {
+    const rspec = /\brspec\b/.test(gemfile) || has('.rspec');
+    add(
+      'ruby',
+      { analyze: /\brubocop\b/.test(gemfile) ? 'bundle exec rubocop' : null, test: rspec ? 'bundle exec rspec' : has('Rakefile') ? 'bundle exec rake test' : null, pubGet: 'bundle install' },
+      ['.rb'],
+      ['Gemfile', 'Gemfile.lock', 'db/migrate/**']
+    );
+  }
+  const composer = read(root, 'composer.json');
+  if (composer !== null) {
+    let scripts = {};
+    try {
+      scripts = JSON.parse(composer).scripts || {};
+    } catch {
+      scripts = {};
+    }
+    const test = scripts.test ? 'composer test' : /"pestphp\/pest"/.test(composer) ? 'vendor/bin/pest' : /"phpunit\/phpunit"/.test(composer) ? 'vendor/bin/phpunit' : null;
+    add(
+      'php',
+      { analyze: /"phpstan\/phpstan"/.test(composer) ? 'vendor/bin/phpstan analyse' : null, test, pubGet: 'composer install' },
+      ['.php'],
+      ['composer.json', 'composer.lock', 'database/migrations/**'],
+      { deps: { dir: 'vendor', lockfile: has('composer.lock') ? 'composer.lock' : null } }
+    );
+  }
+  const mix = read(root, 'mix.exs');
+  if (mix !== null) {
+    add(
+      'elixir',
+      { analyze: /:credo\b/.test(mix) ? 'mix credo' : 'mix compile --warnings-as-errors', test: 'mix test', pubGet: 'mix deps.get' },
+      ['.ex', '.exs'],
+      ['mix.exs', 'mix.lock', 'priv/repo/migrations/**'],
+      { postEdit: { format: 'mix format {file}' } }
+    );
+  }
+  if (has('Package.swift')) {
+    add('swift', { analyze: 'swift build', test: 'swift test', pubGet: 'swift package resolve' }, ['.swift'], ['Package.swift', 'Package.resolved']);
+  }
+  if (has('CMakeLists.txt')) {
+    add(
+      'cmake',
+      { test: 'ctest --test-dir build --output-on-failure', pubGet: 'cmake -S . -B build', codegen: 'cmake --build build' },
+      ['.c', '.cc', '.cpp', '.cxx', '.h', '.hpp'],
+      ['**/CMakeLists.txt'],
+      { inferred: ['verify.test runs ctest over build/, which verify.codegen builds once at the start of a run; a test command that builds first catches a change that does not compile'] }
+    );
+  }
+  if (names.some((f) => f.endsWith('.tf'))) {
+    const tests = names.some((f) => f.endsWith('.tftest.hcl')) || fs.existsSync(path.join(root, 'tests'));
+    add(
+      'terraform',
+      { analyze: 'terraform validate', test: tests ? 'terraform test' : null, pubGet: 'terraform init -backend=false' },
+      ['.tf', '.hcl'],
+      ['**/*.tfstate', '**/*.tfvars', '**/backend.tf', '.terraform.lock.hcl'],
+      { postEdit: { format: 'terraform fmt {file}' } }
+    );
+  }
   return found;
 }
 
@@ -177,7 +276,7 @@ function ticketSource(root) {
 
 function buildProfile(root) {
   const stacks = detectStack(root);
-  if (stacks.length === 0) return { error: 'no pubspec.yaml, package.json, pyproject.toml, requirements.txt, setup.py or go.mod found; copy a profile from config.example.json instead' };
+  if (stacks.length === 0) return { error: 'no manifest of a stack this knows was found at the repo root (Dart, Node, Python, Go, Rust, Gradle, Maven, .NET, Ruby, PHP, Elixir, Swift, CMake, Terraform); copy a profile from config.example.json and set verify.test by hand' };
   const s = stacks[0];
   const base = defaultBranch(root);
   const ticket = ticketSource(root);
@@ -202,7 +301,10 @@ function buildProfile(root) {
   if (s.verify.test === null) review.push('verify.test could not be found; set it before the first run');
   if (s.verify.analyze === null) review.push('verify.analyze could not be found; optional, but set the repo\'s linter or type checker if it has one');
   review.push(...(s.inferred || []));
-  if (s.verify.pubGet) review.push(`verify.pubGet (${s.verify.pubGet}) runs at the start of every run; point it at a virtualenv or project-local install if it would touch a global one`);
+  if (s.verify.pubGet) {
+    const global = /^pip /.test(s.verify.pubGet) ? '; point it at a virtualenv if it would touch a global install' : '';
+    review.push(`verify.pubGet (${s.verify.pubGet}) runs at the start of every run${global}`);
+  }
   review.push('commit the profile and the .gitignore change to your default branch: runs work in a worktree cut from it, and the team shares one profile');
   if (ticket.note) review.push(ticket.note);
   review.push(`baseRef is ${base}; change it if tickets branch from somewhere else`);
