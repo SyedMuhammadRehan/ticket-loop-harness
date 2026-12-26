@@ -194,8 +194,9 @@ uphold" and must stay there rather than migrating into this table:
 - whether the work is actually *good* — every row above proves the record is intact, none
   proves the output is right
 - whether an out-of-scope line leaves an acceptance criterion unmet for some of its inputs:
-  Stage 6 says such a case is a criterion and the judge is told to block it, but no code can
-  tell which inputs an AC covers
+  Stage 6 says such a case is a criterion, and a passing verdict must rule on each line (row
+  533), but no code can tell which inputs an AC covers, whether a ruling is right, or that an
+  exclusion written under some other heading is one
 
 ## Write guard: disguises and side doors
 
@@ -751,3 +752,6 @@ uphold" and must stay there rather than migrating into this table:
 | 530 | A command is judged again as the shell reads it, with empty expansions, escapes and quote pairs taken out | `guard_policy.js` → `plainSpelling` | `holes.test.js` :: `a path spelled with an empty expansion, an escape or a quote pair is read as the shell reads it` | `con$@fig.json` wrote the profile mid-run, and the same splice deleted a closed run's contract |
 | 531 | A wildcard that can reach into a risk area is a write to it | `guard_policy.js` → `wildcardArea` | `holes.test.js` :: `a wildcard that reaches into a risk area is a write to it, and one that cannot is not` | `Set-Content src/aut?/x.js` wrote under `src/auth/**` unrefused |
 | 532 | A repo with no manifest at its root gets commands that visit each package found, and never a package under a dependency folder | `init.js` → `packageStacks` | `setup_tools.test.js` :: `a repo with no manifest at its root gets one profile whose commands visit each package` | Setup answered a mixed-stack repo with "no manifest found" and left the person to write the profile by hand |
+| 533 | A passing verdict carries the judge's ruling on every out-of-scope line of the frozen contract, and the report lists each line with its ruling | `scope_rulings.js` → `scopeRulings` | `scope_rulings.test.js` :: `a passing verdict with no ruling on an out-of-scope line is refused, and nothing is sealed` | All five bench runs that passed their own record with a hidden test failing had scoped the defect out, and the judge was only told to test such lines |
+| 535 | Every case under "Out of scope" is a `- ` line under the one heading of that name, so none escapes a ruling | `scope_rulings.js` → `scopeProblems` | `scope_rulings.test.js` :: `an exclusion the judge would not be asked about is refused when the contract is validated` | A `*` bullet, a paragraph or a second heading left a case out with no ruling owed |
+| 534 | A run's first record says whether a hook saw the command that started it, and the report says when none did | `init_run.js` → `hookAnswered` | `start_context.test.js` :: `a run records whether a hook saw the command that started it, and its report says when none did` | A run in a session that loads no hooks looked like any other and was not protected |

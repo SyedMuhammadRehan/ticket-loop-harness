@@ -16,7 +16,7 @@
 //                                                  --by command runs the criterion's frozen run:
 //   ledger.js baseline <runDir> --cwd <wt>         whole suite + analyzer on the untouched base
 //   ledger.js suite <runDir> --cwd <wt>            the same at the tip, compared with the baseline
-//   ledger.js verdict <runDir> <v> [--inputs f] [--finding x]  record the QA verdict, what it judged, its findings
+//   ledger.js verdict <runDir> <v> [--inputs f] [--finding x] [--scope x]  record the QA verdict, what it judged, its findings, its ruling on each out-of-scope line
 //   ledger.js close <runDir>                       end the run (needs a report receipt)
 //   ledger.js archive <runDir>                     sanctioned CLEAN-RESTART move
 //   ledger.js status <runDir>                      counters as JSON
@@ -666,6 +666,7 @@ function main() {
   const evidence = takeFlag(argv, '--evidence');
   const inputs = takeFlag(argv, '--inputs');
   const findingArgs = takeFlag(argv, '--finding');
+  const scopeArgs = takeFlag(argv, '--scope');
   const byPerson = takeFlag(argv, '--by-person')[0];
   const pauseNote = takeFlag(argv, '--note')[0];
   const revisionReason = takeFlag(argv, '--reason')[0];
@@ -730,6 +731,7 @@ function main() {
         '       ledger.js baseline <runDir> --cwd <worktree>  (before any change: the whole suite and analyzer on the base)\n' +
         '       ledger.js suite <runDir> --cwd <worktree>  (at the tip: the same, compared with the baseline)\n' +
         '       ledger.js verdict <runDir> <verdict> [--inputs <file>]... [--finding "[BLOCK|COMMENT] <file:line|C<n>> — <text>"]...\n' +
+        '                 [--scope "<n> — <ruling on out-of-scope line n>"]...  (a passing verdict rules on every line)\n' +
         '       ledger.js close <runDir> | archive <runDir> | status <runDir> | verify <runDir> | protocol\n' +
         '       ledger.js keygen | export <runDir> --out <file> [--worktree <path>]\n' +
         '       ledger.js pause <runDir> --note "<what is in flight>"  (hand the run to a new session; writes resume.md)\n' +
@@ -780,7 +782,7 @@ function main() {
       if (rest[0] === '--all') return cmdCheckAll(runDir, rest.slice(1), { cwd: checkCwd, timeoutMs, method: checkMethod });
       return cmdCheck(runDir, rest[0], rest[1], checkMethod, rest.slice(2).join(' '), { cwd: checkCwd, timeoutMs });
     case 'verdict':
-      return cmdVerdict(runDir, rest[0], inputs, findingArgs);
+      return cmdVerdict(runDir, rest[0], inputs, findingArgs, scopeArgs);
     case 'close':
       return cmdClose(runDir);
     case 'archive':

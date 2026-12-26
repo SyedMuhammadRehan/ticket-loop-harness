@@ -33,8 +33,8 @@ const TEMPLATES = {
     perDispatch: ['EXPECTED', 'ACTUAL', 'FILES', 'LEDGER_FORBIDDEN'],
   },
   'qa_agent.md': {
-    required: ['TICKET', 'RUN_DIR', 'SCRIPTS_DIR', 'WORKTREE_PATH', 'BASE_SHA', 'DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE'],
-    perDispatch: ['DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE'],
+    required: ['TICKET', 'RUN_DIR', 'SCRIPTS_DIR', 'WORKTREE_PATH', 'BASE_SHA', 'DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE', 'SCOPE_LINES'],
+    perDispatch: ['DIFF', 'CHECK_RESULTS', 'CONVENTIONS', 'QA_SCOPE', 'SCOPE_LINES'],
   },
   'explainer.md': {
     required: ['TICKET', 'RUN_DIR', 'SCRIPTS_DIR', 'WORKTREE_PATH', 'BASE_SHA', 'STACK', 'FORM', 'MAX_EXCERPT_LINES', 'OUTPUT_PATH'],

@@ -187,13 +187,14 @@ Read it with these in mind:
 - **On most tickets the loop changed nothing but the bill.** A plain session got them right for a sixth of the cost or
   less.
 - **On the newest model the bench shows no gain at all.** In the second table, `review` is a plain session followed by one
-  [`/qa-check`](docs/usage.md). Plain Opus 5.6 passed every hidden test for a third of the loop's cost, and the review found nothing to
+  [`/qa-check`](docs/usage.md). Plain Opus 5.6 passed every hidden test for a quarter of what the loop cost in all, and the review found nothing to
   stop. These tickets have become too easy to say what the loop is worth; harder ones are [next](ROADMAP.md#planned).
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.
 - **A passing run can still be wrong.** In five runs the record passed and a hidden test did not, each time because the
-  contract had scoped the defect out. Read the "Out of scope" lines of every contract.
+  contract had scoped the defect out. Since 0.77.0 the judge must rule on each "Out of scope" line and the report lists them with
+  the rulings; read them, because no code can tell whether a ruling is right.
 - **The bench is a development set.** The harness was tuned on these tickets, and each figure rests on one to three runs a ticket.
 
 ## Known limits
@@ -201,7 +202,9 @@ Read it with these in mind:
 - **Claude Code only.** Codex support is [planned](ROADMAP.md#openai-codex-support), not built. Codex can already install this plugin and list its
   skills, but nobody has shown the gates work there, so do not run the loop on it.
 - **Hooks are the fence.** A session that does not load them has no gates. Claude Code's cloud threads do not apply a
-  repo's hooks, so run the loop locally.
+  repo's hooks, so run the loop locally. A run started where no hook answered says so in its report; it is not refused yet.
+- **The agent shares your machine.** The hooks stop the routes they know. For a harder boundary run the session in a
+  [sandbox or container](docs/usage.md#a-sandbox-under-the-hooks), with the hooks as the second layer.
 - **Tamper-evident, not tamper-proof.** A script the agent writes is not inspected, and could reach the record or its
   key. [Residual risk](docs/how-it-stays-honest.md#residual-risk-stated-plainly) lists every known route.
 - **Unattended runs can stop short.** One that needs an answer stops and asks. With nobody there it stays open.

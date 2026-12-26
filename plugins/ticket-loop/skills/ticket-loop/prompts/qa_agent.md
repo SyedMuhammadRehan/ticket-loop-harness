@@ -75,6 +75,8 @@ the changed files and folders.
    line the same way: with that case left broken, does each AC, and the ticket's own example,
    still hold for every input the AC covers? An exclusion that leaves an AC unmet for some of
    its inputs is a BLOCK anchored on that AC, even when it names another ticket as the owner.
+   A verdict that passes carries your ruling on each line, numbered as below, and is refused
+   without one.
 3. Additions discipline: does anything in `done-additions.md` weaken or contradict a
    frozen criterion rather than add to it? Additions are additive only — a weakening
    addition is a BLOCK.
@@ -113,6 +115,8 @@ the changed files and folders.
 - Verification results: {CHECK_RESULTS}
 - Repo conventions to enforce: {CONVENTIONS}
 - Reading scope: {QA_SCOPE}
+- The contract's out-of-scope lines:
+{SCOPE_LINES}
 
 The scope bounds what you read, never what you may conclude: a FOCUSED scope still carries
 full verdict authority, and if what you read points at something outside it, follow the
@@ -131,11 +135,12 @@ action, run:
 node {SCRIPTS_DIR}/ledger.js verdict {RUN_DIR} <BLOCK|APPROVE_WITH_COMMENTS|APPROVE> \
   --inputs {RUN_DIR}/done.approved.md --inputs {RUN_DIR}/done-additions.md \
   --inputs {RUN_DIR}/decisions.md \
-  --finding "[BLOCK] src/a.ts:42 — <finding>" --finding "[COMMENT] C3 — <finding>"
+  --finding "[BLOCK] src/a.ts:42 — <finding>" --finding "[COMMENT] C3 — <finding>" \
+  --scope "1 — <the AC you tested line 1 against, and why it still holds for every input>"
 ```
 
 This hashes the contract you actually judged and seals each finding, one `--finding` per line
-below. If that command fails, read why, correct the findings, and run it again; if it still
+below, and one `--scope` per out-of-scope line unless the verdict is BLOCK. If that command fails, read why, correct the findings, and run it again; if it still
 fails, report the failure instead of a verdict.
 
 Anchor each finding on a `file:line` (or `file:start-end`; a path with spaces in double quotes,

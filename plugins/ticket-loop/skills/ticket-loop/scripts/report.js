@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
+const { scopeLines } = require('./scope_rulings.js');
 const papercuts = require('./papercuts.js');
 const { readConfig, repoRootOf, frozenCriteria } = require('./run_core.js');
 
@@ -92,6 +93,13 @@ function checkHistory(checks) {
   return [...byId].filter(([, results]) => results.some((r) => r !== 'PASS')).map(([id, results]) => `- ${id}: ${results.join(' → ')}`);
 }
 
+// What the contract left out, with the last judge's ruling on each line.
+function scopeRulingsOf(records, lines) {
+  const last = records.filter((r) => r.kind === 'verdict').pop();
+  const ruled = new Map(((last && last.payload.scope) || []).map((s) => [s.line, s.ruling]));
+  return lines.map((text, i) => `- ${text}\n  - judge: ${ruled.get(i + 1) || 'no ruling; the last verdict did not pass, or there is none'}`);
+}
+
 function judgeRounds(records) {
   const scopes = records.filter((r) => r.kind === 'scope');
   return records.filter((r) => r.kind === 'verdict').map((v) => {
@@ -115,7 +123,7 @@ function tokensLine(costText) {
   }
 }
 
-function buildReport({ ticket, branch, worktree, duration, profile, verify, verifyText, costText, criteria = [], skips = [], assumptions, decisions, summary, records = [], approach, cuts = [], screenshots = [], toolchain, openGaps = [], actions = [] }) {
+function buildReport({ ticket, branch, worktree, duration, profile, verify, verifyText, costText, criteria = [], skips = [], assumptions, decisions, summary, records = [], approach, cuts = [], screenshots = [], toolchain, openGaps = [], actions = [], leftOut = [] }) {
   const done = verify.completeness || null;
   const counters = verify.counters || {};
   const verdict = counters.verdict || null;
@@ -140,6 +148,7 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     `Verify commands: analyze=\`${verifyCommands.analyze || 'none'}\` test=\`${verifyCommands.test || 'none'}\``,
     ...(toolchain ? [`Toolchain: ${toolchain}`] : []),
     ...(done && done.quick ? ['Path: quick'] : []),
+    ...(records.some((r) => r.kind === 'init' && r.payload.hookAnswered === false) ? ['Hooks: none answered when this run started, so its gates were not enforced in that session'] : []),
     `Walkthrough: ${walkthroughLine(done)}`,
     '',
     '## Summary',
@@ -168,6 +177,7 @@ function buildReport({ ticket, branch, worktree, duration, profile, verify, veri
     `Verdict: ${verdict ? verdict.replace(/_/g, ' ') : 'none'}`,
     ...(findings.length ? findings : ['- no findings']),
     '',
+    ...section('Left out of scope, and the judge\'s ruling on each', scopeRulingsOf(records, leftOut)),
     ...section('QA rounds', rounds),
     ...section('Design', designOf(approach)),
     '## Decisions',
@@ -260,6 +270,7 @@ function main() {
   const notes = new Map(chain.ofKind(runDir, 'check').map((r) => [r.payload.id, r.payload.note]));
   const text = buildReport({
     ticket: path.basename(path.resolve(runDir)),
+    leftOut: scopeLines(runDir),
     branch: `ticket/${path.basename(path.resolve(runDir))}`,
     worktree: path.resolve(worktree),
     duration: records.length ? `${Math.max(1, Math.round((Date.now() - Date.parse(records[0].at)) / MS_PER_MINUTE))} min` : 'unknown',

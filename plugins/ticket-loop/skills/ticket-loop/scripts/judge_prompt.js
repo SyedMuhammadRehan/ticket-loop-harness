@@ -8,6 +8,7 @@ const { spawnSync } = require('child_process');
 const chain = require('./chain.js');
 const { completeness, editedAfterRed } = require('./integrity.js');
 const { readConfig, requireChain, requireOpen, runWorktree, caps } = require('./run_core.js');
+const { scopeLines, numbered } = require('./scope_rulings.js');
 
 const TEMPLATE = path.join(__dirname, '..', 'prompts', 'qa_agent.md');
 // The dispatch hook refuses a prompt holding what it reads as an unfilled placeholder, and a diff can hold one.
@@ -103,6 +104,7 @@ function fillJudgePrompt({ runDir, worktree, scriptsDir, baseSha, scope }) {
     CHECK_RESULTS: checkResults(runDir, worktree),
     CONVENTIONS: conventions(runDir),
     QA_SCOPE: readingScope(scope),
+    SCOPE_LINES: numbered(scopeLines(runDir)) || 'none',
   };
   // One pass, so a brace in the diff is never read as a placeholder of the template.
   return fs.readFileSync(TEMPLATE, 'utf8').replace(PLACEHOLDER, (whole, name) => (name in values ? values[name] : whole));

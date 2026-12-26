@@ -78,7 +78,7 @@ the first round's stops on right work were real gaps in the bench's own referenc
 - **The five false passes have one cause.** Each run's frozen contract listed the defect under "Out of scope", and its judge
   approved against that contract. Four are L03's leftover cents. The fifth is 0.64.0's L06, which left out plan changes as a product decision.
 - **On Opus 5.6 these tickets no longer separate the arms.** In the three-arm round a plain session passed the hidden tests 18 times in
-  18, for a third of the loop's cost. The review arm's judge stopped nothing, so the round cannot say how much of the loop's benefit is
+  18, for a quarter of what the loop cost in all. The review arm's judge stopped nothing, so the round cannot say how much of the loop's benefit is
   the judge alone. That needs tickets a plain session gets wrong, and they are not written yet.
 
 ## What kind of evidence is this
@@ -598,7 +598,7 @@ if the judge stopped the work.
 
 - **The tickets no longer tell the arms apart.** Plain Claude Code on Opus 5.6 passed every hidden test on every run, L03 and
   L06 included, where it passed 1 run in 6 on Opus 5.5. On this set the loop bought nothing the hidden tests can see, for
-  three times the money.
+  four times the money.
 - **The review arm found nothing to stop.** Its judge said SHIP IT 18 times with no must-fix finding, so its second session
   never ran and the arm is a plain session plus the price of one review.
 - **The loop's judge blocked in four runs**, two of L02 and two of L06. Plain runs of the same tickets passed the hidden
@@ -608,7 +608,7 @@ if the judge stopped the work.
   built nothing; that is the one hidden-test failure. Another test was rewriting the approvals file on the same machine that
   morning, which is the likely cause and was not confirmed. One L01 and one L06 run built code that passes the hidden tests and
   closed INCOMPLETE: a new test that passes without the change, and a criterion that needed a person.
-- **Cost is not the older ratio.** The loop cost three times a plain session here, against six to twelve times in the
-  earlier rounds. The model changed and so did the harness, and this round cannot split the two.
+- **Cost is not the older ratio.** The median loop run cost three times the median plain one here, against six to twelve times on
+  Opus 5.5. The model changed and so did the harness, and this round cannot split the two.
 - The laptop slept during the round, so its wall-clock times are in the data and are not quoted.
 - Three runs a ticket and a set the harness was tuned on: a direction, not a rate.

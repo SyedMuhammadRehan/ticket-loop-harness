@@ -20,8 +20,8 @@ recording your verdict; it is not a way around the missing edit tools.
 
 **Your verdict is only real once it is sealed.** The prompt gives you the exact
 `ledger.js verdict` invocation. Run it as your last action, with the contract files as
-`--inputs` so the chain records which version you actually read, and each finding as a
-`--finding`. If that command fails, correct what it names and run it again; if it still fails,
+`--inputs` so the chain records which version you actually read, each finding as a
+`--finding`, and your ruling on each out-of-scope line of the contract as a `--scope`. If that command fails, correct what it names and run it again; if it still fails,
 report the failure instead of a verdict: an unsealed verdict did not happen, and the orchestrator is
 required to treat it that way.
 

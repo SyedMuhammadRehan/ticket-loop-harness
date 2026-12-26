@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { mkTmpDir, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK } = require('./helpers.js');
+const { mkTmpDir, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK, rulingsFor } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { parseFinding, changedLines, originOf } = require(path.join(SCRIPTS_DIR, 'findings.js'));
 
@@ -50,7 +50,7 @@ function mkChangedRun() {
 }
 
 const seal = (root, runDir, verdict, ...findings) =>
-  ledger(root, ['verdict', runDir, verdict, '--inputs', path.join(runDir, 'done.approved.md'), ...findings.flatMap((f) => ['--finding', f])]);
+  ledger(root, ['verdict', runDir, verdict, '--inputs', path.join(runDir, 'done.approved.md'), ...findings.flatMap((f) => ['--finding', f]), ...rulingsFor(runDir)]);
 
 const sealedFindings = (root, runDir) => (chain.last(path.join(root, runDir), 'verdict') || { payload: {} }).payload.findings;
 

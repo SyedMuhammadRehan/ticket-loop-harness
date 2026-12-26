@@ -192,7 +192,7 @@ function judge(root, runDir, verdict = 'APPROVE', label = 'ticket-loop:ticket-lo
     .map((f) => path.join(runDir, f))
     .filter((f) => fs.existsSync(f))
     .flatMap((f) => ['--inputs', f]);
-  return ledger(root, ['verdict', runDir, verdict, ...inputs, ...findingsFor(verdict)]);
+  return ledger(root, ['verdict', runDir, verdict, ...inputs, ...findingsFor(verdict), ...rulingsFor(runDir)]);
 }
 
 // The report as Stage 11 writes it, ready for its gate. Returns its path.
@@ -200,6 +200,12 @@ function writeReport(root, runDir, { worktree = root, env, args = [] } = {}) {
   const res = runScript(path.join(SCRIPTS_DIR, 'report.js'), [runDir, '--worktree', worktree, '--summary', 'fixture change', ...args], { cwd: root, env });
   if (res.status !== 0) throw new Error(`report failed: ${res.stderr}`);
   return path.join(runDir, 'report.md');
+}
+
+// A ruling on every out-of-scope line of the frozen contract, as a passing verdict owes.
+function rulingsFor(runDir) {
+  const { scopeLines } = require(path.join(SCRIPTS_DIR, 'scope_rulings.js'));
+  return scopeLines(runDir).flatMap((_, i) => ['--scope', `${i + 1} — tested against C1, which holds with this case left out`]);
 }
 
 // The least a verdict of each kind has to carry, anchored on a criterion so no diff is needed.
@@ -227,6 +233,8 @@ module.exports = {
   FLIPS,
   draftOf,
   freezeRun,
+  rulingsFor,
+  TEST_HOME,
   findingsFor,
   judge,
   writeReport,

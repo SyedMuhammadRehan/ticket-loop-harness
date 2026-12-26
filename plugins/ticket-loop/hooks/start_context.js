@@ -23,7 +23,36 @@ const STEP = runContext ? runContext.RUN_CONTEXT_STEP : 0;
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
 const RUN_START = /\b(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\b/;
+const STARTED = /^\s*(?:&\s*)?["']?node(?:\.exe)?["']?\s[^|;&]*?(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\s+("[^"]+"|'[^']+'|[^\s"'|;&]+)/i;
+const SEEN_NAME_CHARS = 16;
 const KEEP = /--keep-context\b/;
+
+// Where a hook leaves word that it saw a run start, for the run's first record to find. A
+// session whose hooks never run (a cloud thread, hooks not trusted, a skill copied without them)
+// leaves none.
+const SEEN_REL = path.join('.claude', 'ticket-loop', 'hook-seen');
+
+// The ticket a command starts: the last part of the run dir or the ticket id it names.
+function startedTicket(command) {
+  const m = typeof command === 'string' ? STARTED.exec(command) : null;
+  return m ? path.basename(m[1].replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '')) : null;
+}
+
+function seenFile(ticket, home = os.homedir()) {
+  return path.join(home, SEEN_REL, `${crypto.createHash('sha256').update(String(ticket)).digest('hex').slice(0, SEEN_NAME_CHARS)}.json`);
+}
+
+function noteRunStart(command, home = os.homedir()) {
+  const ticket = startedTicket(command);
+  if (!ticket) return;
+  try {
+    const file = seenFile(ticket, home);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ at: Date.now() }));
+  } catch {
+    // A home that cannot be written leaves the run reported as started without hooks.
+  }
+}
 
 function isRunStart(command) {
   return typeof command === 'string' && RUN_START.test(command) && !KEEP.test(command);
@@ -142,4 +171,4 @@ function runContextWarning(input, config, runDirs) {
   );
 }
 
-module.exports = { startVerdict, runContextVerdict, runContextWarning, currentContext, DEFAULT_LIMIT, DEFAULT_RUN_LIMIT };
+module.exports = { noteRunStart, startedTicket, seenFile, startVerdict, runContextVerdict, runContextWarning, currentContext, DEFAULT_LIMIT, DEFAULT_RUN_LIMIT };

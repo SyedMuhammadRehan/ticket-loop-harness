@@ -23,6 +23,7 @@ const path = require('path');
 const chain = require('./chain.js');
 const { resolve: resolveConfig } = require('./load_config.js');
 const { idFilterOf, RUN_TAG } = require('./run_core.js');
+const { section: sectionOf, bullets, scopeProblems } = require('./scope_rulings.js');
 
 const KINDS = ['test', 'analyzer', 'runtime', 'token', 'manual'];
 const MIN_OUT_OF_SCOPE_REASON = 8;
@@ -45,38 +46,13 @@ if (!fs.existsSync(draftPath)) {
 
 const text = fs.readFileSync(draftPath, 'utf8');
 
-const section = (name, src = text) => {
-  const parts = src.split(/^## /m);
-  const hit = parts.find((p) => p.toLowerCase().startsWith(name.toLowerCase()));
-  return hit ? hit.slice(name.length) : '';
-};
+const section = (name, src = text) => sectionOf(name, src);
 // A duplicated heading would let a second, unvalidated block hide behind the first.
 const duplicateHeadings = (names, src) =>
   names.filter((n) => {
     const re = new RegExp(`^## ${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'gim');
     return (src.match(re) || []).length > 1;
   });
-// A wrapped bullet is ONE bullet: the `| run:` and `| covered-by:` tags routinely land on a
-// continuation line. Indented non-list text continues the bullet above; unindented text ends
-// the list, so a following paragraph is not folded in.
-const bullets = (s) => {
-  const out = [];
-  let open = false;
-  for (const raw of s.split('\n')) {
-    const line = raw.trim();
-    if (line.startsWith('- ')) {
-      out.push(line);
-      open = true;
-    } else if (!line) {
-      continue;
-    } else if (!/^\s/.test(raw)) {
-      open = false;
-    } else if (open) {
-      out[out.length - 1] += ` ${line}`;
-    }
-  }
-  return out;
-};
 
 const errors = [];
 const criteria = bullets(section('Criteria'));
@@ -251,6 +227,7 @@ for (const t of realTokens) {
 
 const outOfScope = bullets(section('Out of scope'));
 if (outOfScope.length < 1) errors.push('Out of scope section is empty');
+for (const problem of scopeProblems(text)) errors.push(`done.draft.md: ${problem}`);
 
 for (const dup of duplicateHeadings(['Criteria', 'Tokens', 'Out of scope'], text)) {
   errors.push(`done.draft.md: duplicate "## ${dup}" heading — only the first would be validated`);

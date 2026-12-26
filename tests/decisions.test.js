@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { mkRun, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK, RUNNABLE_CONFIG, sealSuite, findingsFor } = require('./helpers.js');
+const { mkRun, rmDir, ledger, SCRIPTS_DIR, JUDGE_TASK, RUNNABLE_CONFIG, sealSuite, findingsFor, rulingsFor } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 const { parseDecision } = require(path.join(SCRIPTS_DIR, 'decisions.js'));
 
@@ -86,7 +86,7 @@ test('a decision after the judge passed the run is refused, and one recorded aro
     assert.strictEqual(ledger(root, ['decision', runDir, 'none']).status, 0);
     assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]).status, 0);
     const inputs = ['done.approved.md', 'done-additions.md', 'decisions.md'].flatMap((f) => ['--inputs', path.join(runDir, f)]);
-    assert.strictEqual(ledger(root, ['verdict', runDir, 'APPROVE', ...inputs]).status, 0);
+    assert.strictEqual(ledger(root, ['verdict', runDir, 'APPROVE', ...inputs, ...rulingsFor(runDir)]).status, 0);
     const late = ledger(root, ['decision', runDir, 'C1: dropped the retry | why: simpler']);
     assert.notStrictEqual(late.status, 0);
     assert.match(late.stderr, /already passed/);
@@ -108,7 +108,7 @@ test("a person's answer after the passing verdict is recorded as theirs, and is 
     assert.strictEqual(ledger(root, ['decision', runDir, 'none']).status, 0);
     assert.strictEqual(ledger(root, ['dispatch', runDir, 'ticket-loop:ticket-loop-qa: contract [full]', '--source', 'hook', ...JUDGE_TASK]).status, 0);
     const inputs = ['done.approved.md', 'done-additions.md', 'decisions.md'].flatMap((f) => ['--inputs', path.join(runDir, f)]);
-    assert.strictEqual(ledger(root, ['verdict', runDir, 'APPROVE_WITH_COMMENTS', ...inputs, ...findingsFor('APPROVE_WITH_COMMENTS')]).status, 0);
+    assert.strictEqual(ledger(root, ['verdict', runDir, 'APPROVE_WITH_COMMENTS', ...inputs, ...findingsFor('APPROVE_WITH_COMMENTS'), ...rulingsFor(runDir)]).status, 0);
     assert.notStrictEqual(ledger(root, ['decision', runDir, 'C1: keep the 0 line | why: it shows the period', '--by-person', '']).status, 0);
     const res = ledger(root, ['decision', runDir, 'C1: keep the 0 line | why: it shows the period', '--by-person', 'Rehan']);
     assert.strictEqual(res.status, 0, res.stderr);

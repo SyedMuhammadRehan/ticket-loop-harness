@@ -19,7 +19,7 @@ const { spawnSync } = require('child_process');
 const policy = require('./guard_policy.js');
 const lib = require('./hook_lib.js');
 const host = require('./agent_host.js');
-const { startVerdict, runContextVerdict, runContextWarning } = require('./start_context.js');
+const { noteRunStart, startVerdict, runContextVerdict, runContextWarning } = require('./start_context.js');
 
 const LEDGER_TIMEOUT_MS = 15000;
 
@@ -141,7 +141,7 @@ function main() {
   const runs = activeRuns(root);
   const runActive = runs.length > 0;
   // Only touch the profile when a run is in flight — outside one this hook does no I/O
-  // beyond the run-dir scan.
+  // beyond the run-dir scan and the word it leaves for a run's start.
   const config = runActive ? lib.loadConfig(root).config : {};
   const arming = () => (runActive ? armingRuns(root, runs, input.session_id, config.staleRunHours) : []);
   const realpath = (p) => fs.realpathSync.native(p);
@@ -206,6 +206,7 @@ function main() {
     }
     const tooFull = startVerdict(command, input.transcript_path, runActive ? config : lib.loadConfig(root).config);
     if (tooFull) deny(tooFull);
+    noteRunStart(command);
   }
 
   const nearLimit = runActive ? runContextWarning(input, config, runs) : null;

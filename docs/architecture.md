@@ -128,6 +128,7 @@ plugins/ticket-loop/
       evidence.js                    # the files a runtime criterion must leave behind, sealed
       decisions.js                   # the choices the build made that the contract did not fix
       findings.js                    # the judge's findings: about this change, or older than it
+      scope_rulings.js               # the contract's out-of-scope lines, and the judge's ruling on each
       run_context.js                 # how much context a run's main session may carry
       transcript_cost.js             # what a run cost, read from the session logs
       papercuts.js                   # the friction a session met in the harness itself

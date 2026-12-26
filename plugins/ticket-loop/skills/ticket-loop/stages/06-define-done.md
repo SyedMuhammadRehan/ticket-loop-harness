@@ -24,7 +24,8 @@
    it is a criterion, never an out-of-scope line, whichever ticket also touches it; out of scope
    is for what no AC asks for. When the AC does not say what the right behaviour is, the
    criterion can be that the case is refused with a clear error, and the report asks the person
-   which they want. The judge blocks an exclusion that leaves an AC unmet.
+   which they want. The judge blocks an exclusion that leaves an AC unmet, and rules on every
+   out-of-scope line in its verdict; the report shows each line with that ruling.
 
    Prove each behaviour with the strongest check the repo already has: a public conformance
    suite or a comparison against a reference implementation first, then an integration or

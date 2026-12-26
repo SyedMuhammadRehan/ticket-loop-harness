@@ -299,6 +299,9 @@ cooperate. An agent set on cheating, with a shell, is a different threat: see
   refuses a BLOCK anchored on a line the change did not touch; a bug that was already there is a
   COMMENT, reported as pre-existing. A BLOCK on a criterion (`C3`, `AC#2`) or on the run's
   contract needs no line, so old bugs cannot hold the run in the QA loop one round at a time.
+- **An exclusion gets a ruling** — a passing verdict carries one `--scope "<n> — …"` for each
+  "Out of scope" line of the frozen contract and is refused without it; the report lists each
+  line with its ruling. The ledger cannot tell whether a ruling is right.
 - **"No tokens" means no design spec** — the validator refuses a `Tokens: none` line only when a
   `design-spec.md` exists in the run dir. A profile that names Figma is the repo's default, not a
   claim that this ticket carried a design link.
@@ -566,6 +569,15 @@ breaches, and that is judgement.
   repeated in chat is paid for on every later turn.
 
 ### Yours to uphold — and visible in the report if you don't
+
+- **Whether an exclusion is fair.** A passing verdict carries the judge's ruling on every line
+  under "Out of scope", and the report prints them. No code can tell whether a ruling is right,
+  or that a case left out under some other heading is an exclusion at all. Read that section of
+  the report.
+
+- **That the hooks were running.** A run records whether a hook saw the command that started it,
+  and the report says when none did. That catches a session that loads no hooks; it is a file in
+  your home folder, so a session set on faking it can, and a run is not refused for lacking it.
 
 - **Whether the read hint is taken.** The hook shows the outline; it cannot make the model read
   a range. `ledger.js cost` per-role tokens are where an ignored hint shows up.
