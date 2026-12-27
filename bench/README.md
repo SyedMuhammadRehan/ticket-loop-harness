@@ -113,9 +113,11 @@ obvious wrong fixes for L01, L02, L05 and L07 fail.
 
 L09 to L11 were written on 2026-12-27, after plain Claude Code on Opus 5.6 passed every hidden
 test of L01 to L07. Each is a larger change across several files, with 12 to 14 hidden tests,
-and each hidden test rests on a sentence of the ticket or of `docs/ARCHITECTURE.md`. No model
-has been run on them, so nobody knows yet whether they are hard enough to tell the arms apart.
-Do not tune the harness on them before the first three-arm round.
+and each hidden test rests on a sentence of the ticket or of `docs/ARCHITECTURE.md`. They turned
+out not to be hard enough: plain Claude Code on Opus 5.6 passed every hidden test on all nine
+changes it wrote ([results](RESULTS.md#three-harder-tickets-plain-claude-code-only)). They stay
+in the suite as larger tickets; the scorer's "no existing test removed" check misfires on L09,
+which requires changing one.
 
 ## With and without the loop, headless
 
