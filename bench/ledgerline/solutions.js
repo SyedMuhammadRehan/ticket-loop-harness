@@ -331,4 +331,5 @@ module.exports = {
         "  invoice.status = invoice.total === 0 ? 'paid' : 'open';",
     },
   ],
+  ...require('./more_solutions.js'),
 };

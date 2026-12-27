@@ -24,8 +24,9 @@ item ships when its test does. Order within a section is priority.
 
 1. **Tickets that tell the arms apart.** Plain Claude Code, plain plus one review, and the loop were [run side by side](bench/RESULTS.md#three-arms-on-ledgerline-plain-plain-with-one-review-and-the-loop)
    on Opus 5.6, and plain passed every hidden test. The bench needs tickets a plain session gets wrong at least a third of the time:
-   larger changes, across several files, with a money or state rule the ticket does not spell out. Then the three arms again, published
-   whichever way they come out. If one review gets most of the benefit, the loop should shrink to match. No stage or setting is added
+   larger changes, across several files, with a money or state rule the ticket does not spell out. Three are written
+   ([L09 to L11](bench/README.md#ledgerline-the-harder-suite)) and no model has run on them. Next: plain alone, to see whether they are
+   hard enough, then the three arms, published whichever way they come out. If one review gets most of the benefit, the loop should shrink to match. No stage or setting is added
    before that answer. The runs cost real money, so they wait for a budget.
 2. **OpenAI Codex support.** Below.
 3. **Fewer false passes.** All five bench runs that passed their own record with a hidden test failing had scoped the defect out.
