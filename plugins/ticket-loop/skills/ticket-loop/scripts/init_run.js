@@ -119,6 +119,8 @@ function carriedCriteria(parentDir) {
 }
 
 function cmdInit(runDir, baseSha, opts) {
+  // Read before any refusal below, so a start that is refused does not leave the word for the next.
+  const hooked = hookAnswered(runDir);
   if (opts.followUpOf) {
     const problem = followUpProblem(runDir, opts.followUpOf, opts);
     if (problem) {
@@ -205,7 +207,6 @@ function cmdInit(runDir, baseSha, opts) {
   if (orgPolicy) configSealed.push(...chain.hashEvidence([orgPolicy.path]));
 
   const { inGit } = chain.resolveChainDir(runDir);
-  const hooked = hookAnswered(runDir);
   if (!hooked) console.error(`ledger init: WARNING: ${NO_HOOK}`);
   chain.append(runDir, 'init', {
     baseSha: baseSha || null,
