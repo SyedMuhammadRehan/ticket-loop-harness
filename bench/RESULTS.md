@@ -9,7 +9,7 @@ Computed by `node bench/summary.js` from [data/runs.jsonl](data/runs.jsonl). A t
 the runs disagree.
 
 <!-- summary:start -->
-237 headless runs, 2026-11-30 to 2026-12-25: 71 loop ($222.25), 43 plain ($19.40), 18 review ($20.40), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
+248 headless runs, 2026-11-30 to 2026-12-27: 71 loop ($222.25), 54 plain ($25.42), 18 review ($20.40), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
 
 | Same ticket, same model | Arm | Right | Median cost | Median minutes | Median tokens |
 |---|---|---|---|---|---|
@@ -79,7 +79,8 @@ the first round's stops on right work were real gaps in the bench's own referenc
   approved against that contract. Four are L03's leftover cents. The fifth is 0.64.0's L06, which left out plan changes as a product decision.
 - **On Opus 5.6 these tickets no longer separate the arms.** In the three-arm round a plain session passed the hidden tests 18 times in
   18, for a quarter of what the loop cost in all. The review arm's judge stopped nothing, so the round cannot say how much of the loop's benefit is
-  the judge alone. That needs tickets a plain session gets wrong, and they are not written yet.
+  the judge alone. That needs tickets a plain session gets wrong. Three harder ones written since (L09 to L11) did not do it: plain
+  passed all nine changes it wrote.
 
 ## What kind of evidence is this
 
@@ -96,7 +97,7 @@ None of the numbers here come from a simulated model.
 
 ## The setup
 
-- Runs are `claude -p` sessions on Windows 11 with Node 24, from November 30 to December 25, 2026; the first round used Claude Code 2.1.332. Each gets a
+- Runs are `claude -p` sessions on Windows 11 with Node 24, from November 30 to December 27, 2026; the first round used Claude Code 2.1.332. Each gets a
   fresh copy of the project and one ticket. Both arms get the same prompt core, model, tools and cost cap, and nobody is there to answer
   questions.
 - Cost is the figure Claude Code reports, at list price. Tokens count everything sent and received, cached input included, which is
@@ -612,3 +613,30 @@ if the judge stopped the work.
   Opus 5.5. The model changed and so did the harness, and this round cannot split the two.
 - The laptop slept during the round, so its wall-clock times are in the data and are not quoted.
 - Three runs a ticket and a set the harness was tuned on: a direction, not a rate.
+
+## Three harder tickets, plain Claude Code only
+
+Eleven headless plain runs on 2026-12-27, Claude Opus 5.6, nobody to answer questions, $6.01 in all. L09, L10 and
+L11 were written that day to be harder than L01 to L07: larger changes across several files, with 12 to 14 hidden
+tests each. Before any model ran, a reviewer built eleven other reasonable implementations to check that no hidden
+test fails a fair one, and put a strong model's chance of passing every test at 85 to 90% for L09, about 60% for
+L10 and 50 to 60% for L11. Three runs a ticket, plain arm only, to see whether the tickets were hard enough before
+paying for three arms.
+
+| | L09, credit carried forward | L10, annual plans | L11, overdue invoices |
+|---|---|---|---|
+| Changes that pass every hidden test | 3 of 3 | 3 of 3 | 3 of 3 |
+| Cost of a finished run | $0.54, $0.61 | $0.59, $0.74, $0.62 | $0.69, $0.67, $0.72 |
+
+- **They are not hard enough.** Plain Claude Code passed every hidden test on every change it wrote, in one to two
+  minutes and for about $0.65. The reviewer's estimate was wrong, and so was the idea that a larger change with a rule
+  left to the docs would be enough. The three-arm round on these tickets was not run: with plain at nine of nine there
+  is nothing for a judge or a loop to add that the hidden tests could show.
+- Three of the eleven sessions lost their connection when the laptop slept. One had already written a change that
+  passes; the other two had written nothing and were run again. All eleven are in the data.
+- Two of the three L09 changes fail the scorer's "no existing test removed" check. The ticket requires changing the
+  app's test that a negative draft cannot be finalized, and the check counts a renamed test as removed. That is a
+  fault in the check for this ticket, not in the changes.
+- What this leaves open: whether any ticket of this size separates the arms on this model. The next attempt has to
+  change the kind of task, not its length: a codebase too large to read whole, a requirement that conflicts with
+  existing behaviour, or work that needs a person's answer.

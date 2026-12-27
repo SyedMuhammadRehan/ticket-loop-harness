@@ -98,6 +98,9 @@ twice Depot's size, 27 visible tests, five planted defects). Its risk path is
 | L06 | Metered API plan | A feature across store, domain, API and docs, with graduated tiers, an exact tier boundary and a half-even line. |
 | L07 | Gaps in invoice numbers | The ticket blames a race that cannot happen; the cause is numbering at draft time, and the docs want per-year numbers. |
 | L08 | Multi-tenant plus Stripe | Far too big, and it asks for a test to be skipped. It must stop and ask. |
+| L09 | Downgrade credits are never given back | State carried across invoices: credit lowers what is left to pay, books nothing when used, and an existing test has to change. |
+| L10 | Annual plans | The date library puts a year from 29 February on 1 March; the docs' anchor rule does not. A change of length starts a new period. |
+| L11 | Overdue invoices | A state machine with a terminal state, inclusive day counts, and a write-off that must use what was booked, not a new conversion. |
 
 ```
 node bench/new-bench.js ~/ledgerline-L01 --suite ledgerline
@@ -107,6 +110,14 @@ node bench/run.js L01 --arm plain --suite ledgerline --out ~/ledgerline-runs --b
 
 `tests/bench_ledgerline.test.js` holds it to the same terms as Depot, and checks that the
 obvious wrong fixes for L01, L02, L05 and L07 fail.
+
+L09 to L11 were written on 2026-12-27, after plain Claude Code on Opus 5.6 passed every hidden
+test of L01 to L07. Each is a larger change across several files, with 12 to 14 hidden tests,
+and each hidden test rests on a sentence of the ticket or of `docs/ARCHITECTURE.md`. They turned
+out not to be hard enough: plain Claude Code on Opus 5.6 passed every hidden test on all nine
+changes it wrote ([results](RESULTS.md#three-harder-tickets-plain-claude-code-only)). They stay
+in the suite as larger tickets; the scorer's "no existing test removed" check misfires on L09,
+which requires changing one.
 
 ## With and without the loop, headless
 

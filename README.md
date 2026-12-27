@@ -188,7 +188,8 @@ Read it with these in mind:
   less.
 - **On the newest model the bench shows no gain at all.** In the second table, `review` is a plain session followed by one
   [`/qa-check`](docs/usage.md). Plain Opus 5.6 passed every hidden test for a quarter of what the loop cost in all, and the review found nothing to
-  stop. These tickets have become too easy to say what the loop is worth; harder ones are [next](ROADMAP.md#planned).
+  stop. These tickets have become too easy to say what the loop is worth, and three larger ones written since were passed by a plain session too.
+  Finding a task that separates them is [next](ROADMAP.md#planned).
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.

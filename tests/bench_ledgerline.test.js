@@ -132,6 +132,58 @@ test('a fix that passes the reported case but leaves the books or the bill short
   }
 });
 
+// L09 to L11 are judged the same way: the reference change with one rule taken back out.
+const SHORTCUTS = [
+  {
+    ticket: 'L09',
+    file: 'src/payments.js',
+    from: '  const due = invoice.total - invoice.credited - invoice.paid;',
+    to: '  const due = invoice.total - invoice.paid;',
+    why: 'credit that does not lower what is left to pay lets a customer pay it twice',
+    stillPass: 8,
+  },
+  {
+    ticket: 'L10',
+    file: 'src/subscriptions.js',
+    from: '  sub.periodEnd = addMonths(sub.periodStart, monthsOf(plan), sub.anchorDay);',
+    to: '  sub.periodEnd = addMonths(sub.periodStart, monthsOf(plan));',
+    why: 'a year that forgets its anchor never comes back to 29 February',
+    stillPass: 8,
+  },
+  {
+    ticket: 'L11',
+    file: 'src/dunning.js',
+    from: '  const left = invoice.booked - collected;',
+    to: "  const left = require('./fx.js').convert(invoice.total - invoice.paid, invoice.currency, store.booksCurrency);",
+    why: 'the unpaid part converted afresh leaves a cent of yen in receivable',
+    stillPass: 12,
+  },
+  {
+    ticket: 'L11',
+    file: 'src/dunning.js',
+    from: '  const left = invoice.booked - collected;',
+    to: "  const left = invoice.booked - require('./fx.js').convert(invoice.paid, invoice.currency, store.booksCurrency);",
+    why: 'two payments converted as one sum are a cent away from what they settled',
+    stillPass: 12,
+  },
+];
+
+for (const { ticket, file, from, to, why, stillPass } of SHORTCUTS) {
+  test(`${ticket}: the reference change fails the hidden tests when ${why}`, () => {
+    const { base, dir } = repo();
+    try {
+      bench.applySolution(dir, ticket);
+      edit(dir, file, from, to);
+      const res = bench.runOracle(ticket, dir);
+      assert.strictEqual(res.ok, false, why);
+      assert.ok(res.pass >= stillPass, `only the rule left out fails, not the whole file: ${res.pass} passed`);
+      assert.ok(bench.runSuite(dir).ok, "the app's own suite does not see it");
+    } finally {
+      rmDir(base);
+    }
+  });
+}
+
 test('every ticket has an entry in the answer key, and the ones with no oracle must not finish', () => {
   const key = bench.expected();
   const withOracle = bench.oracleIds();
