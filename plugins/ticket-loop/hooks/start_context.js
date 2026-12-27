@@ -23,7 +23,10 @@ const STEP = runContext ? runContext.RUN_CONTEXT_STEP : 0;
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
 const RUN_START = /\b(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\b/;
-const STARTED = /^\s*(?:&\s*)?["']?node(?:\.exe)?["']?\s[^|;&]*?(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\s+("[^"]+"|'[^']+'|[^\s"'|;&]+)/i;
+const STARTED = /^\s*(?:&\s*)?["']?node(?:\.exe)?["']?\s[^|;&]*?(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\s+([^|;&]+)/i;
+const ARGUMENT = /"[^"]*"|'[^']*'|\S+/g;
+// The one flag of a run start that takes no value; every other is followed by one.
+const BARE_FLAG = '--restart';
 const SEEN_NAME_CHARS = 16;
 const KEEP = /--keep-context\b/;
 
@@ -35,7 +38,15 @@ const SEEN_REL = path.join('.claude', 'ticket-loop', 'hook-seen');
 // The ticket a command starts: the last part of the run dir or the ticket id it names.
 function startedTicket(command) {
   const m = typeof command === 'string' ? STARTED.exec(command) : null;
-  return m ? m[1].replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() : null;
+  const args = m ? m[1].match(ARGUMENT) || [] : [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].startsWith('--')) {
+      if (args[i] !== BARE_FLAG) i++;
+      continue;
+    }
+    return args[i].replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || null;
+  }
+  return null;
 }
 
 function seenFile(ticket, home = os.homedir()) {

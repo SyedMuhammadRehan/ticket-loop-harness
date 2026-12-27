@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.77.1 — 2026-12-27
+
+- A run started with a flag before its run dir (`init --restart <runDir>`) is no longer reported as started without hooks, and a start that is refused uses up the hook's word instead of leaving it for the next start of that ticket.
+
 ## 0.77.0 — 2026-12-26
 
 - A passing verdict carries the judge's ruling on every "Out of scope" line of the frozen contract (`ledger.js verdict --scope "<n> — <ruling>"`), and is refused without one. The brief numbers the lines, the report lists each with its ruling, and the validator refuses an exclusion written as anything but a `- ` line under the one `## Out of scope` heading. Every bench run that passed its own record with a hidden test failing had scoped the defect out; whether a ruling is right is still the judge's call. A judge's verdict grows by one short line for each exclusion.

@@ -176,3 +176,25 @@ test('word from a hook goes stale, and two runs started together each find their
     rmDir(root);
   }
 });
+
+test('the ticket is read past the flags of a run start, and a refused start uses the word up', () => {
+  const { startedTicket } = require(path.join(HOOKS_DIR, 'start_context.js'));
+  const start = 'node C:/plugin/scripts/ledger.js ' + 'init';
+  assert.strictEqual(startedTicket(`${start} --restart runs/T-1 abc`), 'T-1');
+  assert.strictEqual(startedTicket(`${start} --off-base "a hotfix branch" --restart "runs/T 2/" abc`), 'T 2');
+  assert.strictEqual(startedTicket(`${start} --keep-context 'they said so' --follow-up-of T-1 runs/T-3`), 'T-3');
+  assert.strictEqual(startedTicket('node C:/plugin/scripts/quick.js begin --why "one small line" PROJ-7'), 'PROJ-7');
+  assert.strictEqual(startedTicket(`${start} --restart`), null);
+
+  const { root, runDir } = mkRun({ verify: { test: 'x' } });
+  try {
+    assert.strictEqual(ledger(root, ['init', runDir, 'base1']).status, 0);
+    assert.strictEqual(startRun(root, runDir, null).status, 0);
+    assert.notStrictEqual(ledger(root, ['init', runDir, 'base1']).status, 0, 'a chain is already there');
+    assert.strictEqual(ledger(root, ['archive', runDir]).status, 0);
+    assert.strictEqual(ledger(root, ['init', runDir, 'base1', '--restart']).status, 0);
+    assert.strictEqual(chain.first(runDir, 'init').payload.hookAnswered, false);
+  } finally {
+    rmDir(root);
+  }
+});
