@@ -5,10 +5,37 @@ const os = require('os');
 const path = require('path');
 const chain = require('./chain.js');
 const policy = require('./policy.js');
+const { seenFile } = require(path.join(__dirname, '..', '..', '..', 'hooks', 'start_context.js'));
 const { requireTrusted, budgetPath, repoRootOf, PROFILE_REL, readJson, gitLines, frozenCriteria, MAX_DISPATCHES, MAX_REPLANS } = require('./run_core.js');
 const { counters, mirrorBudget } = require('./budget.js');
 const { integrityReport } = require('./integrity.js');
 const { NON_COMMAND_RUNNERS } = require('./checks.js');
+
+const HOOK_WORD_MS = 60 * 60 * 1000;
+
+// Whether a hook saw the command that started this run. The word it leaves is for this ticket,
+// is used once, and goes stale: a person can sit on a permission prompt between the two.
+function hookAnswered(runDir, home = os.homedir()) {
+  const file = seenFile(path.basename(path.resolve(runDir)), home);
+  let at = null;
+  try {
+    at = JSON.parse(fs.readFileSync(file, 'utf8')).at;
+  } catch {
+    return false;
+  }
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    // Where the home is read-only the word stays and expires.
+  }
+  const age = Date.now() - Number(at);
+  return age >= 0 && age < HOOK_WORD_MS;
+}
+
+const NO_HOOK =
+  'no hook answered the command that started this run, so nothing in this session is enforcing its gates ' +
+  "(a cloud thread, an agent that has not been told to trust the plugin's hooks, or the skill copied without them). " +
+  'The run starts, and its record and report say so.';
 
 // A run's base is the tip of the profile's base branch. Branching from whatever the session was
 // on carried a field run's unrelated commits into its ticket branch and its recorded base.
@@ -178,8 +205,11 @@ function cmdInit(runDir, baseSha, opts) {
   if (orgPolicy) configSealed.push(...chain.hashEvidence([orgPolicy.path]));
 
   const { inGit } = chain.resolveChainDir(runDir);
+  const hooked = hookAnswered(runDir);
+  if (!hooked) console.error(`ledger init: WARNING: ${NO_HOOK}`);
   chain.append(runDir, 'init', {
     baseSha: baseSha || null,
+    hookAnswered: hooked,
     ...(opts.offBase ? { offBase: opts.offBase } : {}),
     ...(opts.keepContext ? { keptContext: opts.keepContext } : {}),
     ...(opts.followUpOf

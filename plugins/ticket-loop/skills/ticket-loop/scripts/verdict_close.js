@@ -5,6 +5,7 @@ const path = require('path');
 const chain = require('./chain.js');
 const { closedPath, sealedFile, requireChain, requireOpen, samePath, caps, runWorktree, FROZEN_CONTRACT } = require('./run_core.js');
 const { judgeFindings } = require('./findings.js');
+const { scopeLines, scopeRulings } = require('./scope_rulings.js');
 const { decisionsPath } = require('./decisions.js');
 const { agentTypeOf, dispatchPairs, openDispatches, describeOpen } = require('./dispatches.js');
 const { boundsProblem, riskProblem, escalatedAfterVerdict } = require('./quick_bounds.js');
@@ -30,7 +31,7 @@ function judgeDispatch(runDir, freeze) {
   return { judges, judge: judges.filter((r) => !judged.has(r.seq) && !settled.has(r.seq)).pop() || null };
 }
 
-function cmdVerdict(runDir, verdict, inputs, findingArgs = []) {
+function cmdVerdict(runDir, verdict, inputs, findingArgs = [], scopeArgs = []) {
   requireChain(runDir);
   requireOpen(runDir, 'verdict');
   const normalized = String(verdict || '').toUpperCase().replace(/[\s-]+/g, '_');
@@ -89,9 +90,16 @@ function cmdVerdict(runDir, verdict, inputs, findingArgs = []) {
     process.exit(1);
   }
 
+  const ruled = scopeRulings(scopeLines(runDir), scopeArgs, normalized !== 'BLOCK');
+  if (ruled.error) {
+    console.error(`ledger verdict: refusing — ${ruled.error}`);
+    process.exit(1);
+  }
+
   chain.append(runDir, 'verdict', {
     verdict: normalized,
     findings: judged.findings,
+    scope: ruled.rulings,
     inputs: hashed,
     dispatchSeq: judge.seq,
     dispatchSource: judge.payload.source,

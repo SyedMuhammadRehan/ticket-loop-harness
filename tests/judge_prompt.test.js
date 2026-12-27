@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { HOOKS_DIR, SCRIPTS_DIR, rmDir, runScript, ledger, mkRun, freezeRun, RUNNABLE_CONFIG } = require('./helpers.js');
+const { HOOKS_DIR, SCRIPTS_DIR, rmDir, runScript, ledger, mkRun, freezeRun, RUNNABLE_CONFIG, rulingsFor } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
 const GUARD = path.join(HOOKS_DIR, 'dispatch_guard.js');
@@ -28,7 +28,7 @@ function hookDispatch(root, prompt) {
 }
 
 const CONTRACT = ['done.approved.md', 'done-additions.md'];
-const seal = (root, runDir) => ledger(root, ['verdict', runDir, 'APPROVE', ...CONTRACT.flatMap((f) => ['--inputs', path.join(runDir, f)])]);
+const seal = (root, runDir) => ledger(root, ['verdict', runDir, 'APPROVE', ...CONTRACT.flatMap((f) => ['--inputs', path.join(runDir, f)]), ...rulingsFor(runDir)]);
 const verifyProblems = (root, runDir) => JSON.parse(ledger(root, ['verify', runDir]).stdout).problems || [];
 
 test('the judge\'s task text is sealed with its dispatch, and the verdict carries its hash', () => {

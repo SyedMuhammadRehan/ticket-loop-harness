@@ -22,11 +22,15 @@ item ships when its test does. Order within a section is priority.
 
 ## Planned
 
-1. **The missing comparison.** Plain Claude Code, plain plus one review, and the loop, on tickets the harness has never met. If one
-   review gets most of the benefit, the loop should shrink to match. This costs real money, so it waits for a budget.
+1. **Tickets that tell the arms apart.** Plain Claude Code, plain plus one review, and the loop were [run side by side](bench/RESULTS.md#three-arms-on-ledgerline-plain-plain-with-one-review-and-the-loop)
+   on Opus 5.6, and plain passed every hidden test. The bench needs tickets a plain session gets wrong at least a third of the time:
+   larger changes, across several files, with a money or state rule the ticket does not spell out. Then the three arms again, published
+   whichever way they come out. If one review gets most of the benefit, the loop should shrink to match. No stage or setting is added
+   before that answer. The runs cost real money, so they wait for a budget.
 2. **OpenAI Codex support.** Below.
 3. **Fewer false passes.** All five bench runs that passed their own record with a hidden test failing had scoped the defect out.
-   Make such a scope line cost more than a sentence.
+   The judge has blocked an exclusion that leaves a criterion unmet since 0.65.0, and since 0.77.0 a passing verdict needs its ruling on
+   every such line. Still to do: run a judge over the five saved results and see whether they would pass today.
 
 ## OpenAI Codex support
 
@@ -40,7 +44,7 @@ still unknown.
 
 | Milestone | Done when |
 |---|---|
-| **C0. Refuse unsupported hosts** | `ledger.js init` will not start a run where no hook has answered in this session, on any agent |
+| **C0. Refuse unsupported hosts** | `ledger.js init` will not start a run where no hook has answered in this session, on any agent. Since 0.77.0 it records and reports that; refusing waits until real runs show it never misfires |
 | **C1. One seam for the host** | everything Claude-specific in the hooks and scripts sits behind one adapter, and every existing test passes unchanged |
 | **C2. The gates on Codex** | the canary passes for each gate in a live Codex session, on Windows, macOS and Linux |
 | **C3. The judge on Codex** | a verdict can only come from the judge, and an edit by the judge is refused |

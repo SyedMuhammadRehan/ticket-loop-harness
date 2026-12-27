@@ -68,3 +68,19 @@ instead, and what would fix it. The run report lists them, `ledger.js cost` coun
 whoever maintains the harness. A papercut never excuses skipping a gate. Filing one is the
 session's judgement, not something a hook can force: a run with none may have had no friction,
 or may not have said.
+
+## A sandbox under the hooks
+
+The hooks refuse the writes and commands they recognise. They do not contain the agent: it runs
+as you, on your machine, and a script it writes is not inspected. A boundary the agent cannot
+argue with has to come from outside the plugin:
+
+- Claude Code's own sandbox (`/sandbox`), which limits what shell commands can write and reach.
+- A dev container or a throwaway VM that holds only this repository, with no credentials the
+  ticket does not need.
+
+Either way the receipt chain's key sits where the agent can read it, so the record stays
+tamper-evident and not tamper-proof. Nothing in this repository tests the loop inside a sandbox;
+try `--dry-run` there first, since a sandbox that blocks `git worktree` or the profile's test
+command stops a run at its first gate. A sandbox that hides your home folder from the hooks or
+from the run's commands makes the report say no hook answered, when one did.

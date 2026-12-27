@@ -9,7 +9,7 @@
 2. Dispatch one judge with exactly those three: **`subagent_type: ticket-loop-qa`** (no Write or
    Edit; a verdict binds to no other type). Do not paste, retype or edit the brief: the prompt names
    it, and the dispatch hook seals its text and refuses one changed since it was written.
-3. The judge seals its own verdict. `ledger.js status` must show it; without a sealed verdict
+3. The judge seals its own verdict, with its ruling on each out-of-scope line of the contract. `ledger.js status` must show it; without a sealed verdict
    the QA pass did not happen. Then `node <SKILL_DIR>/scripts/ledger.js gate <runDir> qa`, and
    `node <SKILL_DIR>/scripts/ledger.js require <runDir> qa` must pass.
 4. The sealed findings are `findings` in `ledger.js status`, each with its `origin`. BLOCK →

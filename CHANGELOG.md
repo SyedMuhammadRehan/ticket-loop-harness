@@ -2,6 +2,12 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.77.0 — 2026-12-26
+
+- A passing verdict carries the judge's ruling on every "Out of scope" line of the frozen contract (`ledger.js verdict --scope "<n> — <ruling>"`), and is refused without one. The brief numbers the lines, the report lists each with its ruling, and the validator refuses an exclusion written as anything but a `- ` line under the one `## Out of scope` heading. Every bench run that passed its own record with a hidden test failing had scoped the defect out; whether a ruling is right is still the judge's call. A judge's verdict grows by one short line for each exclusion.
+- A run records whether a hook saw the command that started it. When none did (a cloud thread, hooks an agent has not been told to trust, the skill copied without them), the start warns and the report says the gates were not enforced. The run is not refused yet.
+- The three-arm bench round of 2026-12-25 is in `bench/data` and `bench/RESULTS.md`: on Opus 5.6 a plain session passed every hidden test.
+
 ## 0.76.0 — 2026-12-26
 
 - Setup proposes a profile for ten more stacks: Rust, Gradle and Maven, Android, .NET, Ruby, PHP, Elixir, Swift, CMake and Terraform. Their test files and test declarations are recognised, so a removed test or one that proves nothing shows there too. None has had a real run yet; docs/configuration.md says how far each stack has been tried.

@@ -24,6 +24,7 @@ const {
   draftOf,
   freezeRun,
   judge, JUDGE_TASK, writeReport,
+  rulingsFor,
 } = require('./helpers.js');
 const chain = require(path.join(SCRIPTS_DIR, 'chain.js'));
 
@@ -62,7 +63,7 @@ function closedWith(checks, draft = draftOf()) {
 test('a verdict is backed only by an open QA judge the hook dispatched after the freeze', () => {
   const { root, runDir, inputs } = frozen();
   try {
-    const verdict = () => ledger(root, ['verdict', runDir, 'APPROVE', ...inputs]);
+    const verdict = () => ledger(root, ['verdict', runDir, 'APPROVE', ...inputs, ...rulingsFor(runDir)]);
     ok(root, ['dispatch', runDir, 'general-purpose: tidy', '--source', 'hook']);
     assert.strictEqual(verdict().status, 3, 'another agent the hook counted is not a judge');
     ok(root, ['dispatch', runDir, JUDGE]);
