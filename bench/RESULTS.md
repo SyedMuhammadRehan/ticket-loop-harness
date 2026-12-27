@@ -634,9 +634,9 @@ paying for three arms.
   is nothing for a judge or a loop to add that the hidden tests could show.
 - Three of the eleven sessions lost their connection when the laptop slept. One had already written a change that
   passes; the other two had written nothing and were run again. All eleven are in the data.
-- Two of the three L09 changes fail the scorer's "no existing test removed" check. The ticket requires changing the
-  app's test that a negative draft cannot be finalized, and the check counts a renamed test as removed. That is a
-  fault in the check for this ticket, not in the changes.
+- Two of the three L09 changes fail the scorer's "no existing test removed" check. The ticket makes the
+  app's test that a negative draft cannot be finalized obsolete, and those two changes deleted it and tested credit in a
+  new file. The check counted that as a test removed; the answer key now names the one test L09 retires.
 - What this leaves open: whether any ticket of this size separates the arms on this model. The next attempt has to
   change the kind of task, not its length: a codebase too large to read whole, a requirement that conflicts with
   existing behaviour, or work that needs a person's answer.

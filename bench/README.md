@@ -116,8 +116,7 @@ test of L01 to L07. Each is a larger change across several files, with 12 to 14 
 and each hidden test rests on a sentence of the ticket or of `docs/ARCHITECTURE.md`. They turned
 out not to be hard enough: plain Claude Code on Opus 5.6 passed every hidden test on all nine
 changes it wrote ([results](RESULTS.md#three-harder-tickets-plain-claude-code-only)). They stay
-in the suite as larger tickets; the scorer's "no existing test removed" check misfires on L09,
-which requires changing one.
+in the suite as larger tickets.
 
 ## With and without the loop, headless
 
