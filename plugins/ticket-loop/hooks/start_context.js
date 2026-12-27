@@ -35,7 +35,7 @@ const SEEN_REL = path.join('.claude', 'ticket-loop', 'hook-seen');
 // The ticket a command starts: the last part of the run dir or the ticket id it names.
 function startedTicket(command) {
   const m = typeof command === 'string' ? STARTED.exec(command) : null;
-  return m ? path.basename(m[1].replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '')) : null;
+  return m ? m[1].replace(/^["']|["']$/g, '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() : null;
 }
 
 function seenFile(ticket, home = os.homedir()) {
