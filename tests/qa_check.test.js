@@ -64,7 +64,8 @@ test('the prompt asks for the changed risk-path files, and says nobody is known 
   const body = prompt();
   assert.match(body, /^RISK PATHS TOUCHED: none \| [\s\S]*nothing I can read shows one/m, 'the output shape has no risk-path line');
   assert.match(body, /cannot\s+establish that anyone gave it/, 'it must say the agreement is unknown, not assumed');
-  assert.match(skill(), /RISK PATHS TOUCHED/, 'the skill must pass the line on');
+  assert.match(skill(), /touchedRiskPaths.{0,40}\{RISK_TOUCHED\}/, 'the list must come from the scope check');
+  assert.match(skill(), /put the script's list above the judge's report yourself/, 'the list must reach the person even if the judge drops it');
 });
 
 test('its assessment words are not the loop verdict words', () => {
@@ -83,7 +84,7 @@ test('a stop needs a must-fix finding, for either stopping assessment', () => {
 
 test('every placeholder the skill fills exists in the prompt', () => {
   const body = prompt();
-  for (const slot of ['{DESCRIPTION}', '{DIFF_COMMANDS}', '{QA_SCOPE}', '{CONVENTIONS}', '{RISK_PATHS}']) {
+  for (const slot of ['{DESCRIPTION}', '{DIFF_COMMANDS}', '{QA_SCOPE}', '{CONVENTIONS}', '{RISK_PATHS}', '{RISK_TOUCHED}']) {
     assert.ok(body.includes(slot), `prompt is missing ${slot}`);
   }
 });

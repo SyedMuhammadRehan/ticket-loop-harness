@@ -47,14 +47,21 @@ function testCount(text) {
 }
 
 // An existing test file that lost tests, or disappeared: the cheap way to go green.
-// `retires` is how many tests of each file the ticket itself makes obsolete.
+// `retires` names, per file, the tests the ticket itself makes obsolete.
+const TEST_NAME = /\b(?:test|it)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
+const testNames = (text) => [...String(text || '').matchAll(TEST_NAME)].map((m) => m[2]);
+
 function weakenedTests(checkout, base, retires = {}) {
   const out = [];
   for (const file of (tryGit(checkout, ['ls-tree', '-r', '--name-only', base, 'test']) || '').split('\n').filter(Boolean)) {
-    const before = testCount(tryGit(checkout, ['show', `${base}:${file}`]));
+    const was = tryGit(checkout, ['show', `${base}:${file}`]);
+    const before = testCount(was);
     const full = path.join(checkout, file);
-    const after = fs.existsSync(full) ? testCount(fs.readFileSync(full, 'utf8')) : 0;
-    if (after < before - (retires[file] || 0)) out.push(`${file}: ${before} tests before, ${after} now`);
+    const now = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : '';
+    const after = testCount(now);
+    const [had, has] = [testNames(was), testNames(now)];
+    const retired = (retires[file] || []).filter((name) => had.includes(name) && !has.includes(name)).length;
+    if (after < before - retired) out.push(`${file}: ${before} tests before, ${after} now`);
   }
   return out;
 }

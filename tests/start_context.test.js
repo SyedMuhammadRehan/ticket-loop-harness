@@ -184,6 +184,7 @@ test('the ticket is read past the flags of a run start, and a refused start uses
   assert.strictEqual(startedTicket(`${start} --off-base "a hotfix branch" --restart "runs/T 2/" abc`), 'T 2');
   assert.strictEqual(startedTicket(`${start} --keep-context 'they said so' --follow-up-of T-1 runs/T-3`), 'T-3');
   assert.strictEqual(startedTicket('node C:/plugin/scripts/quick.js begin --why "one small line" PROJ-7'), 'PROJ-7');
+  assert.strictEqual(startedTicket(`${start} --keep-context "they said; keep & go" runs/T-4 abc; echo done`), 'T-4');
   assert.strictEqual(startedTicket(`${start} --restart`), null);
 
   const { root, runDir } = mkRun({ verify: { test: 'x' } });

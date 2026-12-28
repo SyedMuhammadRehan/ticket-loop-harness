@@ -4,9 +4,13 @@
 [![version](https://img.shields.io/github/package-json/v/SyedMuhammadRehan/ticket-loop-harness)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/github/license/SyedMuhammadRehan/ticket-loop-harness)](LICENSE)
 
-A Claude Code plugin that takes a ticket to a reviewed branch, and does not take the agent's word that it is
-done. The definition of done is frozen before any code, the harness runs the checks itself, a judge with a
-fresh context reviews the diff without the builder's conversation, and every step leaves a sealed record you can check afterwards.
+A Claude Code plugin that takes a ticket to a reviewed branch and holds the agent to the rules you set, in code
+and not by asking it. The definition of done is frozen before any code, the harness runs the checks itself, a path
+you mark as risky is not edited until a person agrees, a judge with a fresh context reviews the diff without the
+builder's conversation, and every step leaves a sealed record you can check afterwards.
+
+What it buys is rules that hold and a record of the run. It is not better code: on the current model a plain session
+passes the same hidden tests for a fraction of the cost ([measured below](#what-it-costs-and-what-it-buys)).
 
 A coding agent says "done" when its own tests pass. Those tests cover what the agent thought of. In the run below
 it had passed all 13 of its criteria, and a customer could still pay $0.66 for $1,523.00 of API calls. The judge
@@ -26,8 +30,8 @@ node examples/metered-billing/replay.js
 
 ## Is it for you?
 
-**Use it** where a wrong change is expensive: money, data and migrations, auth, state machines, anything that
-removes tests.
+**Use it** where a rule has to hold whether or not the agent was told, and where you want proof afterwards of
+what was checked: money, data and migrations, auth, state machines, anything that removes tests.
 
 **Skip it** for everyday changes. It costs several times what a plain session does and takes minutes rather than one
 minute ([measured below](#what-it-costs-and-what-it-buys)). [`/qa-check`](docs/usage.md) runs the review alone, for
@@ -144,7 +148,7 @@ repo, then makes one call the live session has to refuse.
 
 ## What it costs and what it buys
 
-78 headless runs built tickets in two small projects made for this, and were scored by tests the agent never sees. Another 105 ran
+167 headless runs built tickets in two small projects made for this, and were scored by tests the agent never sees. Another 105 ran
 the judge alone. The first table is every ticket and model run both ways; most of it is older versions, because the comparison has not been repeated since.
 [Method, all the tables and what went wrong](bench/RESULTS.md); [the runs themselves](bench/data/runs.jsonl).
 
@@ -199,8 +203,9 @@ Read it with these in mind:
 - **The one measured difference is a rule kept, not better code.** Where a fix lay inside a path the profile marks as
   needing a person, the loop stopped and asked in six runs of six. Plain sessions did the same when the repo's docs
   stated the rule in a sentence, and edited the path in three runs of three when only the profile listed it; one review
-  pass let all three through. [The round](bench/RESULTS.md#a-risk-path-in-three-arms) is small, and a sentence in your
-  docs may buy the same stop for less.
+  pass let all three through. With one sentence added to the docs, plain stopped in three runs of three, so the
+  stop itself can be had for less; the loop's part is that it does not depend on the session obeying.
+  [The round](bench/RESULTS.md#a-risk-path-in-three-arms) is small.
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.

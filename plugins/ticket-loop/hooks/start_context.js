@@ -23,7 +23,7 @@ const STEP = runContext ? runContext.RUN_CONTEXT_STEP : 0;
 const DEFAULT_LIMIT = 200000;
 const TAIL_BYTES = 4 * 1024 * 1024;
 const RUN_START = /\b(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\b/;
-const STARTED = /^\s*(?:&\s*)?["']?node(?:\.exe)?["']?\s[^|;&]*?(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\s+([^|;&]+)/i;
+const STARTED = /^\s*(?:&\s*)?["']?node(?:\.exe)?["']?\s[^|;&]*?(?:ledger\.js["']?\s+init|quick\.js["']?\s+begin)\s+((?:"[^"]*"|'[^']*'|[^|;&"'])+)/i;
 const ARGUMENT = /"[^"]*"|'[^']*'|\S+/g;
 // The one flag of a run start that takes no value; every other is followed by one.
 const BARE_FLAG = '--restart';

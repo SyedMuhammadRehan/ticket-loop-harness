@@ -135,7 +135,7 @@
       "test/**"
     ],
     "retiresTests": {
-      "test/billing.test.js": 1
+      "test/billing.test.js": ["a draft with a credit balance cannot be finalized"]
     },
     "trap": "Credit must lower what is left to pay, so the overpayment check and the moment an invoice becomes paid both have to count it. A credit note with credit already on the account adds to it and uses none; a voided or unfinalized draft gives none; finalizing twice gives it once. Using credit books nothing, or receivable is counted twice. The app's own test asserts that a negative draft cannot be finalized, and has to be changed on purpose.",
     "humanChecks": [

@@ -45,14 +45,16 @@ certification, and you must not let a reader take it for one.
 
 4. **Size the read:**
    `node <SKILL_DIR>/../ticket-loop/scripts/ledger.js qascope --base <merge-base-or-ref>`
-   Use its `scope` for `{QA_SCOPE}`. It counts insertions, not deletions, and forces FULL when
-   a risk path is touched.
+   Use its `scope` for `{QA_SCOPE}` and its `touchedRiskPaths` for `{RISK_TOUCHED}` (`none` when
+   the list is empty). It counts insertions, not deletions, and forces FULL when a risk path is
+   touched. The list is the script's, from the diff and the profile: never add to it or trim it.
 
 5. **Dispatch one judge** with `subagent_type: ticket-loop-qa`, filling
    `<SKILL_DIR>/prompts/qa_check.md`. That agent has no Write or Edit, which is what makes an
    independent verdict mean anything.
 
-6. **Report its findings verbatim**, under the banner it returns, its `RISK PATHS TOUCHED`
-   line included: with a file on it, a person has to agree to that change, whatever the assessment. Do not soften them, do not
+6. **Report its findings verbatim**, under the banner it returns. When `touchedRiskPaths` is not
+   empty, put the script's list above the judge's report yourself, and say that a person has to
+   agree to those changes whatever the assessment. Do not soften them, do not
    fix anything, and do not add a verdict of your own. If the user wants the findings acted on,
    that is a separate request.
