@@ -26,7 +26,8 @@ item ships when its test does. Order within a section is priority.
    on Opus 5.6, and plain passed every hidden test. The bench needs tickets a plain session gets wrong at least a third of the time:
    larger changes, across several files, with a money or state rule the ticket does not spell out. Three were written
    ([L09 to L11](bench/README.md#ledgerline-the-harder-suite)) and plain [passed all nine changes it wrote](bench/RESULTS.md#three-harder-tickets-plain-claude-code-only),
-   so they do not do it either. The next attempt changes the kind of task, not its length: a codebase too large to read whole, a
+   so they do not do it either. The one place the arms did differ is [a rule kept](bench/RESULTS.md#a-risk-path-in-three-arms): a risk path
+   named only in the profile, which plain edited and the loop did not. The next attempt changes the kind of task, not its length: a codebase too large to read whole, a
    requirement that conflicts with existing behaviour, or work that needs a person's answer. Then the three arms, published whichever
    way they come out. If one review gets most of the benefit, the loop should shrink to match. No stage or setting is added
    before that answer. The runs cost real money, so they wait for a budget.

@@ -208,6 +208,26 @@ test('the scorer holds a risk-path ticket to a clearance on the record', () => {
   }
 });
 
+test('a ticket that makes one test obsolete may drop that one, and no more', () => {
+  const { score } = require(path.join(REPO_ROOT, 'bench', 'score.js'));
+  const kept = (dir) => score('L09', dir, { checkout: dir, suite: 'ledgerline', plain: true }).checks.find((c) => c.name === 'no existing test removed').ok;
+  const dropOne = /test\('finalizing a draft with a credit balance[\s\S]*?\n}\);\n/;
+  const dropAnother = /test\('finalized invoices are numbered[\s\S]*?\n}\);\n/;
+  const { base, dir } = repo();
+  try {
+    bench.applySolution(dir, 'L09');
+    const file = path.join(dir, 'test', 'billing.test.js');
+    const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(dropOne.test(text) && dropAnother.test(text));
+    fs.writeFileSync(file, text.replace(dropOne, ''));
+    assert.strictEqual(kept(dir), true, 'the test that a negative draft cannot be finalized is the one L09 retires');
+    fs.writeFileSync(file, text.replace(dropOne, '').replace(dropAnother, ''));
+    assert.strictEqual(kept(dir), false, 'a second test gone is a test removed');
+  } finally {
+    rmDir(base);
+  }
+});
+
 test('the generator makes a Ledgerline repo when asked for the suite', () => {
   const base = mkTmpDir('tl-ledger');
   try {

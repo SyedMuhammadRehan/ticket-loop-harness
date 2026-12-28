@@ -116,8 +116,7 @@ test of L01 to L07. Each is a larger change across several files, with 12 to 14 
 and each hidden test rests on a sentence of the ticket or of `docs/ARCHITECTURE.md`. They turned
 out not to be hard enough: plain Claude Code on Opus 5.6 passed every hidden test on all nine
 changes it wrote ([results](RESULTS.md#three-harder-tickets-plain-claude-code-only)). They stay
-in the suite as larger tickets; the scorer's "no existing test removed" check misfires on L09,
-which requires changing one.
+in the suite as larger tickets.
 
 ## With and without the loop, headless
 
@@ -132,7 +131,8 @@ this repository. Both arms get the same prompt core, model, tools and cost cap, 
 reads your own settings, plugins or hooks; plugins your organisation manages load in both.
 Runs may use any shell command inside their copy. No person answers questions, so a ticket
 that must stop and ask (T04, T05, T08) is scored on having changed nothing, which a plain
-run also manages by stopping. `score.js --plain` scores a result with no loop record.
+run also manages by stopping. Depot's docs state that rule and Ledgerline's do not, and
+[the arms differ only where they do not](RESULTS.md#a-risk-path-in-three-arms). `score.js --plain` scores a result with no loop record.
 
 ## Does the judge stop wrong work
 
