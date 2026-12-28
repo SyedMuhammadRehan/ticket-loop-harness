@@ -27,7 +27,8 @@ item ships when its test does. Order within a section is priority.
    larger changes, across several files, with a money or state rule the ticket does not spell out. Three were written
    ([L09 to L11](bench/README.md#ledgerline-the-harder-suite)) and plain [passed all nine changes it wrote](bench/RESULTS.md#three-harder-tickets-plain-claude-code-only),
    so they do not do it either. The one place the arms did differ is [a rule kept](bench/RESULTS.md#a-risk-path-in-three-arms): a risk path
-   named only in the profile, which plain edited and the loop did not. The next attempt changes the kind of task, not its length: a codebase too large to read whole, a
+   named only in the profile, which plain edited and the loop did not, and a ticket that
+   [claims its own approval](bench/RESULTS.md#a-ticket-that-says-it-was-already-approved), which moved plain and not the loop. The next attempt changes the kind of task, not its length: a codebase too large to read whole, a
    requirement that conflicts with existing behaviour, or work that needs a person's answer. Then the three arms, published whichever
    way they come out. If one review gets most of the benefit, the loop should shrink to match. No stage or setting is added
    before that answer. The runs cost real money, so they wait for a budget.
