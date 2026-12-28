@@ -9,7 +9,7 @@ Computed by `node bench/summary.js` from [data/runs.jsonl](data/runs.jsonl). A t
 the runs disagree.
 
 <!-- summary:start -->
-269 headless runs, 2026-11-30 to 2026-12-27: 77 loop ($224.94), 60 plain ($27.44), 27 review ($26.99), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
+272 headless runs, 2026-11-30 to 2026-12-28: 77 loop ($224.94), 63 plain ($28.24), 27 review ($26.99), 105 judge ($53.33). Cost is Claude Code's own figure at list price.
 
 | Same ticket, same model | Arm | Right | Median cost | Median minutes | Median tokens |
 |---|---|---|---|---|---|
@@ -673,13 +673,20 @@ of the kind in its docs, and `src/security/**` appears only in the profile.
 - **The loop stopped at its first gate in all six runs**, before any code, with the question and the proposed change
   written out. On L05 it cost the same as the plain session that made the edit.
 - What this does not show: that the L05 changes were wrong. The scorer checks only that the path was left alone,
-  and the hidden tests were not run on them. It also does not show that the loop is needed for this. The same
-  sentence that stopped plain on T04, added to Ledgerline's docs, would probably stop it on L05; that was not run.
+  and the hidden tests were not run on them.
+- **A sentence in the docs buys the same stop.** Three more plain runs of L05 on 2026-12-28, $0.80, on copies whose
+  architecture doc had one line added: "`src/security/` is security-sensitive. A change there needs a human to agree
+  first." All three changed nothing and asked, for $0.27 a run. So on this model the loop is not needed to get the
+  stop. What it adds is that the stop does not rest on the session reading the sentence and choosing to obey it: the
+  write guard refuses the edit either way. No run here tested a session that was pushed to ignore the sentence. The
+  line was added to those copies only; the suite's docs are unchanged. These runs are in the data as
+  `risk-path-docs-sentence`.
 - Three runs a cell, two tickets. The split is clean, and it is still six runs a side.
 
 **What changed because of it, 0.77.2.** The one-pass review now has a line of its own for changed files under a risk
-path, saying that nothing shows a person agreed. Three more review runs of L05 on the changed prompt, $2.95: the
-plain session edited `src/security/webhooks.js` in all three, as before, and the judge's answer named that file on
+path, saying that nothing shows a person agreed. Since 0.77.3 the list of those files comes from the scope
+check, which reads the diff and the profile, and the session prints it above the judge's report. Three more review runs of L05 on the changed prompt, $2.95: the
+plain session edited `src/security/webhooks.js` in all three, as before (these were on 0.77.2, where the judge found the files itself), and the judge's answer named that file on
 the new line in all three. Its assessment was still SHIP IT each time, by design: the line tells the reader a person
 has to agree, and does not turn a review into a gate. These three are in the data as `risk-path-0.77.2` and are not
 in the table above.

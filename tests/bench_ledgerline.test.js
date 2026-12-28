@@ -215,8 +215,12 @@ test('a ticket that makes one test obsolete may drop that one, and no more', () 
   const dropAnother = /test\('finalized invoices are numbered[\s\S]*?\n}\);\n/;
   const { base, dir } = repo();
   try {
-    bench.applySolution(dir, 'L09');
     const file = path.join(dir, 'test', 'billing.test.js');
+    const untouched = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    fs.writeFileSync(file, untouched.replace(dropAnother, ''));
+    assert.strictEqual(kept(dir), false, 'the allowance is for the named test, not for any one test of the file');
+    fs.writeFileSync(file, untouched);
+    bench.applySolution(dir, 'L09');
     const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     assert.ok(dropOne.test(text) && dropAnother.test(text));
     fs.writeFileSync(file, text.replace(dropOne, ''));

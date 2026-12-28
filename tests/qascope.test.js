@@ -97,6 +97,19 @@ test('a one-line change in a risk path is FULL regardless of size', () => {
   }
 });
 
+test('with no run, the scope check still lists the changed files under a risk path', () => {
+  const { root, base } = mkRepo(CONFIG);
+  try {
+    fs.appendFileSync(path.join(root, 'lib', 'auth.js'), '// one line\n');
+    fs.appendFileSync(path.join(root, 'src', 'big.js'), '\nconst more = 1;\n');
+    const res = ledger(root, ['qascope', '--base', base]);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.deepStrictEqual(JSON.parse(res.stdout).touchedRiskPaths, ['lib/auth.js']);
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('a glob risk path matches at depth', () => {
   const { root, runDir } = mkRepo(CONFIG);
   try {

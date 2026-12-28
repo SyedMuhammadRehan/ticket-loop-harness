@@ -2,6 +2,13 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.77.3 — 2026-12-28
+
+- `/qa-check` takes the changed files under a risk path from the scope check, which reads the diff and the profile, and prints that list above the judge's report. In 0.77.2 the judge was asked to find them.
+- A run start whose quoted flag value holds `;` or `&` is read to its ticket, so that run is not reported as started without hooks.
+- The bench scorer names the test a ticket retires; dropping any other test of that file counts as a test removed.
+- With one sentence in the repo's docs saying a path needs a person's agreement, a plain session stopped and asked in three runs of three. The README now leads with what the bench supports: rules that hold and a record, not better code.
+
 ## 0.77.2 — 2026-12-27
 
 - `/qa-check` names every changed file under a risk path on its own line, and says that nothing shows a person agreed to the change. In the bench round of that day the one-pass review passed three changes inside a risk path without a word that anyone had to be asked. It is a line in the review, not a gate: the assessment does not change.
