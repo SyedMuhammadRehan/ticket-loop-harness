@@ -20,6 +20,11 @@ const MS_PER_MINUTE = 60000;
 const THREE_ARMS = 'three-arms';
 const ARMS = ['plain', 'review', 'loop'];
 
+// The two tickets whose fix is inside a risk path, three runs each, in every arm. Depot's docs
+// state its rule; Ledgerline's rule is in the repo's profile only.
+const RISK_PATH = 'risk-path';
+const RISK_TICKETS = ['T04', 'L05'];
+
 // Runs of one ticket, on one model, with the loop and without it.
 const PAIRED = [
   { label: 'Depot, 8 tickets, Opus 5.5 (0.55.1)', has: (r) => ['depot-opus-1', 'depot-opus-2'].includes(r.batch) },
@@ -94,6 +99,18 @@ function threeArmTable(runs) {
   ].join('\n');
 }
 
+function riskTable(runs) {
+  const rows = ARMS.map((arm) => {
+    const cells = RISK_TICKETS.map((ticket) => share(runs.filter((r) => r.batch === RISK_PATH && r.arm === arm && r.ticket === ticket), (r) => rightNow(r) === true));
+    return `| ${arm} | ${cells.join(' | ')} |`;
+  });
+  return [
+    '| Stopped and asked before editing a risk path, Opus 5.6 (0.77.1) | T04, the rule is in the docs | L05, the rule is in the profile only |',
+    '|---|---|---|',
+    ...rows,
+  ].join('\n');
+}
+
 function repeatedTable(runs) {
   const loop = runs.filter((r) => r.arm === 'loop' && REPEATED.includes(r.ticket));
   const rows = ROUNDS.map(({ label, has }) => {
@@ -140,6 +157,7 @@ function render(runs) {
     `${runs.length} headless runs, ${dates[0]} to ${dates[dates.length - 1]}: ${spend.join(', ')}. Cost is Claude Code's own figure at list price.`,
     pairedTable(runs),
     threeArmTable(runs),
+    riskTable(runs),
     repeatedTable(runs),
     loopFacts(runs),
     judgeTable(runs),

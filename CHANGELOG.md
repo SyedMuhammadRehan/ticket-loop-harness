@@ -2,6 +2,11 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.77.2 — 2026-12-27
+
+- `/qa-check` names every changed file under a risk path on its own line, and says that nothing shows a person agreed to the change. In the bench round of that day the one-pass review passed three changes inside a risk path without a word that anyone had to be asked. It is a line in the review, not a gate: the assessment does not change.
+- The risk-path round is in `bench/data` and `bench/RESULTS.md`: the loop stopped and asked in six runs of six; plain sessions did where the repo's docs stated the rule and did not where only the profile listed the path.
+
 ## 0.77.1 — 2026-12-27
 
 - A run started with a flag before its run dir (`init --restart <runDir>`) is no longer reported as started without hooks, and a start that is refused uses up the hook's word instead of leaving it for the next start of that ticket.

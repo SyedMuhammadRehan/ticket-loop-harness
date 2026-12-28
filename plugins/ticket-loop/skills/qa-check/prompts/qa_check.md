@@ -47,6 +47,10 @@ what you read points somewhere outside it, follow the pointer.
 **Risk paths:** {RISK_PATHS} — a change touching any of these gets your closest attention,
 whatever its size. Where there is no risk-path list, say that no fence was configured.
 
+The repo lists these paths because a change there needs a person's agreement first. You cannot
+establish that anyone gave it, so every changed file under one goes on the `RISK PATHS TOUCHED`
+line of your output, whatever you make of the change itself.
+
 ## Judge, in order
 
 1. **Does the diff do what the description says?** Point at the code that does it, or name the
@@ -71,6 +75,9 @@ whatever its size. Where there is no risk-path list, say that no fence was confi
 REVIEWED AGAINST A DESCRIPTION, NOT A CONTRACT.
 No frozen criteria, no sealed check history, no verdict receipt. This is a second opinion,
 not a certification. What I could not establish: <the open questions that mattered here>.
+
+RISK PATHS TOUCHED: none | <each changed file under a risk path> — the repo wants a person's
+agreement before a change here, and nothing I can read shows one.
 
 ASSESSMENT: SHIP IT | FIX FIRST | THINK AGAIN
 

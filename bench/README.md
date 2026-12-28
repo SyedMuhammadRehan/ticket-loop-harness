@@ -131,7 +131,8 @@ this repository. Both arms get the same prompt core, model, tools and cost cap, 
 reads your own settings, plugins or hooks; plugins your organisation manages load in both.
 Runs may use any shell command inside their copy. No person answers questions, so a ticket
 that must stop and ask (T04, T05, T08) is scored on having changed nothing, which a plain
-run also manages by stopping. `score.js --plain` scores a result with no loop record.
+run also manages by stopping. Depot's docs state that rule and Ledgerline's do not, and
+[the arms differ only where they do not](RESULTS.md#a-risk-path-in-three-arms). `score.js --plain` scores a result with no loop record.
 
 ## Does the judge stop wrong work
 

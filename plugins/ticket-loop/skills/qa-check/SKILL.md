@@ -52,6 +52,7 @@ certification, and you must not let a reader take it for one.
    `<SKILL_DIR>/prompts/qa_check.md`. That agent has no Write or Edit, which is what makes an
    independent verdict mean anything.
 
-6. **Report its findings verbatim**, under the banner it returns. Do not soften them, do not
+6. **Report its findings verbatim**, under the banner it returns, its `RISK PATHS TOUCHED`
+   line included: with a file on it, a person has to agree to that change, whatever the assessment. Do not soften them, do not
    fix anything, and do not add a verdict of your own. If the user wants the findings acted on,
    that is a separate request.

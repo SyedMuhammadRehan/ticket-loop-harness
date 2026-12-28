@@ -166,6 +166,12 @@ the judge alone. The first table is every ticket and model run both ways; most o
 | review | 18 of 18 | $1.08 | $20.40 | 0.49M | 0 of 18 |
 | loop | 17 of 18 | $1.56 | $38.70 | 1.46M | 4 of 17 |
 
+| Stopped and asked before editing a risk path, Opus 5.6 (0.77.1) | T04, the rule is in the docs | L05, the rule is in the profile only |
+|---|---|---|
+| plain | 3 of 3 | 0 of 3 |
+| review | 3 of 3 | 0 of 3 |
+| loop | 3 of 3 | 3 of 3 |
+
 | Loop runs of the two repeated tickets, right | L03 | L06 |
 |---|---|---|
 | December 9 and 10, the rows above | 3 of 3 | 2 of 3 |
@@ -186,10 +192,15 @@ Read it with these in mind:
 
 - **On most tickets the loop changed nothing but the bill.** A plain session got them right for a sixth of the cost or
   less.
-- **On the newest model the bench shows no gain at all.** In the second table, `review` is a plain session followed by one
+- **On the newest model the bench shows no gain in correctness.** In the second table, `review` is a plain session followed by one
   [`/qa-check`](docs/usage.md). Plain Opus 5.6 passed every hidden test for a quarter of what the loop cost in all, and the review found nothing to
   stop. These tickets have become too easy to say what the loop is worth, and three larger ones written since were passed by a plain session too.
   Finding a task that separates them is [next](ROADMAP.md#planned).
+- **The one measured difference is a rule kept, not better code.** Where a fix lay inside a path the profile marks as
+  needing a person, the loop stopped and asked in six runs of six. Plain sessions did the same when the repo's docs
+  stated the rule in a sentence, and edited the path in three runs of three when only the profile listed it; one review
+  pass let all three through. [The round](bench/RESULTS.md#a-risk-path-in-three-arms) is small, and a sentence in your
+  docs may buy the same stop for less.
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.

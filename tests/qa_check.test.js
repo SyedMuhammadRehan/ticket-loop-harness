@@ -60,6 +60,13 @@ test('the prompt states what a standalone review cannot establish', () => {
 
 // Distinct vocabulary, so a standalone result cannot be pasted somewhere and read as a loop
 // verdict.
+test('the prompt asks for the changed risk-path files, and says nobody is known to have agreed', () => {
+  const body = prompt();
+  assert.match(body, /^RISK PATHS TOUCHED: none \| [\s\S]*nothing I can read shows one/m, 'the output shape has no risk-path line');
+  assert.match(body, /cannot\s+establish that anyone gave it/, 'it must say the agreement is unknown, not assumed');
+  assert.match(skill(), /RISK PATHS TOUCHED/, 'the skill must pass the line on');
+});
+
 test('its assessment words are not the loop verdict words', () => {
   const body = prompt();
   assert.ok(/SHIP IT \| FIX FIRST \| THINK AGAIN/.test(body), 'missing the standalone assessment scale');

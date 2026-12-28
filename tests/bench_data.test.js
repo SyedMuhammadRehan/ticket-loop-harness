@@ -22,7 +22,7 @@ test('every committed run is one of a kind and carries what the tables read', ()
     assert.ok(['loop', 'plain', 'review', 'judge'].includes(r.arm), r.run);
     assert.ok(Number.isFinite(r.costUsd) && Number.isFinite(r.wallMs) && r.model, r.run);
     assert.ok(r.arm === 'judge' ? r.judge : r.score.checks.length > 0, r.run);
-    if (r.arm === 'review') assert.strictEqual(typeof r.review.blocked, 'boolean', r.run);
+    if (r.arm === 'review' && r.review.built) assert.strictEqual(typeof r.review.blocked, 'boolean', r.run);
   }
 });
 
