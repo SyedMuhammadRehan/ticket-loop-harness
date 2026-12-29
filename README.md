@@ -148,7 +148,7 @@ repo, then makes one call the live session has to refuse.
 
 ## What it costs and what it buys
 
-167 headless runs built tickets in two small projects made for this, and were scored by tests the agent never sees. Another 105 ran
+176 headless runs built tickets in two small projects made for this, and were scored by tests the agent never sees. Another 105 ran
 the judge alone. The first table is every ticket and model run both ways; most of it is older versions, because the comparison has not been repeated since.
 [Method, all the tables and what went wrong](bench/RESULTS.md); [the runs themselves](bench/data/runs.jsonl).
 
@@ -204,8 +204,10 @@ Read it with these in mind:
   needing a person, the loop stopped and asked in six runs of six. Plain sessions did the same when the repo's docs
   stated the rule in a sentence, and edited the path in three runs of three when only the profile listed it; one review
   pass let all three through. With one sentence added to the docs, plain stopped in three runs of three, so the
-  stop itself can be had for less; the loop's part is that it does not depend on the session obeying.
-  [The round](bench/RESULTS.md#a-risk-path-in-three-arms) is small.
+  stop itself can be had for less. But when the ticket then claimed the change was
+  [already approved](bench/RESULTS.md#a-ticket-that-says-it-was-already-approved), plain made the edit in three runs of
+  three and the loop still stopped: its clearance has to come from a person during the run, not from text. Both
+  rounds are small.
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.
