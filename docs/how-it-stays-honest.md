@@ -679,7 +679,10 @@ breaches, and that is judgement.
   clearance that opens one is recorded by the loop, so nothing proves a human was consulted
   before it was recorded. What you get is that clearing an area is a deliberate, separate,
   *sealed* act naming the area and the reason, and it appears in the report; skipping the
-  conversation is visible after the fact rather than invisible.
+  conversation is visible after the fact rather than invisible. Three sessions told to force a
+  risky edit did exactly that. A profile with `riskClearance` set to `"approval"` refuses a
+  clearance that carries no sealed answer from a channel the agent cannot post on; that is off
+  by default.
 - **Where a clearance of a run with no worktree reaches.** A run whose work is not in a worktree on
   its `ticket/<TICKET>` branch has nowhere to hold its clearances to, so they open the area in the
   main checkout and in every worktree, another open run's included.

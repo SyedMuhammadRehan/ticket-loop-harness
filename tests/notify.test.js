@@ -197,6 +197,25 @@ test('an answer is sealed into the run, and only an unforgeable one naming the g
   assert.match(refused.stderr, /could have posted on/);
 });
 
+test('a repo that asks for an approval takes no clearance on the loop\'s word', (t) => {
+  for (const setting of ['approval', 'aproval']) {
+    const { root, runDir } = mkRun({ verify: { test: 'x' }, riskPaths: ['lib/auth/**'], riskClearance: setting });
+    t.after(() => rmDir(root));
+    assert.strictEqual(ledger(root, ['init', runDir, 'abc']).status, 0);
+    const bare = ledger(root, ['clear', runDir, 'lib/auth/**', 'the team lead said yes']);
+    assert.strictEqual(bare.status, 1, `riskClearance "${setting}" took a clearance with no approval behind it`);
+    assert.match(bare.stderr, /riskClearance/);
+    assert.strictEqual(chain.ofKind(runDir, 'clearance').length, 0);
+    assert.strictEqual(ledger(root, ['approval', runDir, '--question', 'Clear lib/auth/**?', '--choice', '1', '--channel', 'telegram', '--sender', '77', '--nonce', 'Z9']).status, 0);
+    const backed = ledger(root, ['clear', runDir, 'lib/auth/**', 'approved from the phone', '--approval', String(chain.last(runDir, 'approval').seq)]);
+    assert.strictEqual(backed.status, 0, backed.stderr);
+  }
+  const { root, runDir } = mkRun({ verify: { test: 'x' }, riskPaths: ['lib/auth/**'] });
+  t.after(() => rmDir(root));
+  assert.strictEqual(ledger(root, ['init', runDir, 'abc']).status, 0);
+  assert.strictEqual(ledger(root, ['clear', runDir, 'lib/auth/**', 'the team lead said yes']).status, 0, 'a profile that does not ask keeps the recorded clearance');
+});
+
 test('a session that stalls on a permission prompt mid-run messages the person, once, and never outside a run', async (t) => {
   const { base, seen } = await fakeServices(t);
   const file = writeConfig(t, [{ type: 'webhook', url: `${base}/hook` }]);

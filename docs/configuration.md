@@ -70,6 +70,7 @@ built yet.
 | `designSource` | `none` / `figma` / `openapi` — gates the design stage |
 | `verify.analyze` / `verify.test` / `verify.pubGet` / `verify.codegen` | the commands the loop runs |
 | `riskPaths` | hard-stop paths that require human clearance (auth, API contracts, migrations, deps) |
+| `riskClearance` | `"recorded"` (default): the loop records that a person agreed, and nothing proves they did. `"approval"`: `ledger.js clear` is refused without `--approval <seq>`, the sealed answer to a `notify.js ask` on a channel the agent cannot post on, so a run with nobody reachable stays parked. Needs a notify channel ([INSTALL.md](../INSTALL.md#every-install--do-these-once-per-repo)) |
 | `watchPaths` | paths that are not fenced but are flagged: a change there goes ahead, gets the judge's full read, and is named in the report and in `verify`. For a team trying the loop that is not ready to be stopped, or for areas worth a second look but not a person's sign-off. Empty by default |
 | `worktreePrefix` | where the isolated worktree is created |
 | `buildResolverAgent` | ignored with a warning since 0.20.0 — build failures go to the plugin's own `prompts/fixer_build.md` |

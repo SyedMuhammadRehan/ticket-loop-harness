@@ -24,5 +24,7 @@
    `<runDir>/assumptions.md` as `- Q: <question> → default: <choice> (risk: low)`.
    When a human clears a risk area, and only then:
    `node <SKILL_DIR>/scripts/ledger.js clear <runDir> "<the glob>" "<what they approved and why>"`
+   Where the profile sets `riskClearance` to `approval` this is refused without `--approval <seq>`:
+   ask with `notify.js ask "Clear <the glob>?" --option yes --option no --run <runDir>`, and park on no answer.
 5. Decide FAST-TRACK (Stage 2) before recording the gate, then:
    `node <SKILL_DIR>/scripts/ledger.js gate <runDir> intake --evidence <runDir>/ticket-brief.md`
