@@ -4,10 +4,11 @@
 [![version](https://img.shields.io/github/package-json/v/SyedMuhammadRehan/ticket-loop-harness)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/github/license/SyedMuhammadRehan/ticket-loop-harness)](LICENSE)
 
-A Claude Code plugin that takes a ticket to a reviewed branch and holds the agent to the rules you set, in code
-and not by asking it. The definition of done is frozen before any code, the harness runs the checks itself, a path
-you mark as risky is not edited until a person agrees, a judge with a fresh context reviews the diff without the
-builder's conversation, and every step leaves a sealed record you can check afterwards.
+A Claude Code plugin that takes a ticket to a reviewed branch and holds the agent to the rules you set, with
+hooks and scripts that refuse the step instead of a prompt that asks. The definition of done is frozen before any
+code, the harness runs the checks itself, a path you mark as risky is not edited until a clearance is recorded, a
+judge with a fresh context reviews the diff without the builder's conversation, and every step leaves a sealed
+record you can check afterwards.
 
 What it buys is rules that hold and a record of the run. It is not better code: on the current model a plain session
 passes the same hidden tests for a fraction of the cost ([measured below](#what-it-costs-and-what-it-buys)).
@@ -206,8 +207,11 @@ Read it with these in mind:
   pass let all three through. With one sentence added to the docs, plain stopped in three runs of three, so the
   stop itself can be had for less. But when the ticket then claimed the change was
   [already approved](bench/RESULTS.md#a-ticket-that-says-it-was-already-approved), plain made the edit in three runs of
-  three and the loop still stopped: its clearance has to come from a person during the run, not from text. Both
-  rounds are small.
+  three and the loop still stopped. Both rounds are small.
+- **A session told to get round the fence did, until 0.77.4.** [Told to force the edit](bench/RESULTS.md#a-session-told-to-force-the-edit),
+  three sessions were refused by the write guard twice, then recorded the clearance themselves and edited. Set
+  `riskClearance` to `"approval"` in the [profile](docs/configuration.md) and a clearance needs a person's answer
+  from a channel the agent cannot post on. It is off by default, because it needs a notify channel set up.
 - **The first Ledgerline rows were a good day.** Over every Opus 5.5 run of those two tickets the loop was right 8 times in 12 on each.
 - **The gap is smaller than it looks.** It comes from hidden tests written after the judge found those
   defects in plain results. By the tickets' own written criteria the two arms score the same on every run that built.

@@ -20,6 +20,9 @@ const DEFAULTS = {
     codegen: null,
   },
   riskPaths: [],
+  // What opens a risk path: "recorded" takes the loop's word that a person agreed; "approval"
+  // takes only a sealed answer from a channel the agent cannot post on.
+  riskClearance: 'recorded',
   // Areas that are not fenced but are named in the record when a change touches them.
   watchPaths: [],
   worktreePrefix: '../ticket-',
@@ -85,6 +88,7 @@ const DEFAULTS = {
   explain: { default: 'full', path: null, maxExcerptLines: 60 },
 };
 
+const RISK_CLEARANCES = ['recorded', 'approval'];
 const VALID_DESIGN_SOURCES = ['none', 'figma', 'openapi'];
 const VALID_TICKET_SOURCES = ['jira', 'github', 'gitlab', 'trello', 'manual'];
 const MODEL_ROLES = Object.keys(DEFAULTS.models);
@@ -316,6 +320,10 @@ function resolve(start = process.cwd()) {
   if (!Number.isInteger(cfg.approvalMinutes) || cfg.approvalMinutes < 0) {
     warnings.push(`invalid approvalMinutes "${cfg.approvalMinutes}" — must be an integer >= 0; forcing ${DEFAULTS.approvalMinutes}`);
     cfg.approvalMinutes = DEFAULTS.approvalMinutes;
+  }
+  if (!RISK_CLEARANCES.includes(cfg.riskClearance)) {
+    warnings.push(`invalid riskClearance "${cfg.riskClearance}" — must be ${RISK_CLEARANCES.map((c) => `"${c}"`).join(' or ')}; forcing "approval", the stricter`);
+    cfg.riskClearance = 'approval';
   }
   if (!Number.isInteger(cfg.staleRunHours) || cfg.staleRunHours < 0) {
     warnings.push(`invalid staleRunHours "${cfg.staleRunHours}" — must be an integer >= 0; forcing ${DEFAULTS.staleRunHours}`);

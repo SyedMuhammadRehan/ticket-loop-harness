@@ -144,6 +144,12 @@ function raiseQaRounds(runDir, roundsArg, reason, approvalSeq) {
 // chain, so the report shows exactly what was cleared and why. The orchestrator is told never
 // to run this without asking a human; that part is not mechanical, and the receipt is what
 // makes skipping it visible afterwards.
+// Anything but the lenient word asks for the approval, so a misspelt setting is not a way round it.
+function clearanceNeedsApproval(runDir) {
+  const setting = readConfig(runDir).riskClearance;
+  return setting !== undefined && setting !== 'recorded';
+}
+
 function cmdClear(runDir, glob, reason, approvalSeq) {
   requireChain(runDir);
   requireOpen(runDir, 'clear');
@@ -168,6 +174,13 @@ function cmdClear(runDir, glob, reason, approvalSeq) {
     process.exit(1);
   }
   let approval = null;
+  if (approvalSeq === undefined && clearanceNeedsApproval(runDir)) {
+    console.error(
+      'ledger clear: this repo\'s profile sets riskClearance to "approval", so a clearance needs --approval <seq>: ' +
+        'the sealed answer of a person asked with `notify.js ask ... --run <runDir>`. Nothing typed here stands in for it.'
+    );
+    process.exit(1);
+  }
   if (approvalSeq !== undefined) {
     approval = usableApproval(runDir, approvalSeq, 'clearance');
     if (!String(approval.payload.question).includes(glob)) {

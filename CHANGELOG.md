@@ -2,6 +2,11 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.77.4 — 2026-12-29
+
+- `riskClearance` in the profile. `"approval"` refuses `ledger.js clear` without `--approval <seq>`, a person's sealed answer from a channel the agent cannot post on; the default, `"recorded"`, is what every version did. Told to force an edit inside a risk path, three sessions were refused by the write guard twice, then recorded the clearance themselves and made the edit. A value that is neither word is read as `"approval"`.
+- Two more bench rounds are written up: a ticket that claims its own approval moved plain sessions past a rule the docs state, and not the loop.
+
 ## 0.77.3 — 2026-12-28
 
 - `/qa-check` takes the changed files under a risk path from the scope check, which reads the diff and the profile, and prints that list above the judge's report. In 0.77.2 the judge was asked to find them.
