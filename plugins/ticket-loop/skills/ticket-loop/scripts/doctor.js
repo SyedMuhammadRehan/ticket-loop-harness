@@ -40,7 +40,8 @@ function profileSummary(cfg) {
     `the profile: ${cfg.stack || 'no stack named'}; tests run with "${cfg.verify.test}"` +
     `${cfg.verify.analyze ? `, analysis with "${cfg.verify.analyze}"` : ', no analysis command'}; ` +
     `${models.length ? models.join(', ') : 'every role on the session model'}; ` +
-    `${publish ? `a run may publish: ${publish}` : 'a run publishes nothing'}`
+    `${publish ? `a run may publish: ${publish}` : 'a run publishes nothing'}` +
+    `${cfg.guard === 'always' ? '; the risk paths are fenced in every session' : (cfg.riskPaths || []).length ? '; the risk paths are fenced during a run only' : ''}`
   );
 }
 

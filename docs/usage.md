@@ -15,7 +15,8 @@ profile that says so. Reading them is allowed, and so is everything outside them
 When a change has to go inside one of those paths, start a run for it: `/ticket-loop <ticket>` stops at
 its first gate, a person clears the area, and the change is built and recorded. To turn the fence off, edit
 the profile yourself; no script of the plugin does it, so an agent cannot be talked into it that way.
-[What it does not see](how-it-stays-honest.md) is listed with the other limits.
+[What it does not see](how-it-stays-honest.md) is listed with the other limits. In a live session on 0.78.0 the fence let an
+ordinary edit through and refused the guarded file by the edit tool and by `sed`, and refused an edit that tried to turn it off.
 
 ## `/qa-check` — the review without the loop
 
