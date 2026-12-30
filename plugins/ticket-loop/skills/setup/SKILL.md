@@ -79,9 +79,19 @@ nowhere to push to: say so, leave publishing at nothing, and skip this question.
 - *Push, open it, and comment on the ticket.*
 
 Whatever they choose here is only what a run may *ask* for: every run still asks before each
-act, and never merges. Then write the answers in one call, for example:
+act, and never merges.
 
-`node <SCRIPTS>/choose.js --model survey=haiku --model implementer=sonnet --model fixer=sonnet --publish push,pr`
+**Should the risk paths be fenced in every session, or only during a ticket run?** Skip this
+when the profile has no `riskPaths`; name the ones it has when you ask.
+- *Only during a run* (the default): an ordinary session may edit them.
+- *Every session* (`--guard always`): no session edits them, or the profile, outside a ticket
+  run; a change there goes through `/ticket-loop`, where a person clears it. Everything else in
+  the repo is untouched. Say plainly that this script will not turn it off again: that is their
+  own edit to the profile.
+
+Then write the answers in one call, for example:
+
+`node <SCRIPTS>/choose.js --model survey=haiku --model implementer=sonnet --model fixer=sonnet --publish push,pr --guard always`
 
 Run nothing when they keep what is there. Never choose for them, and never widen a choice
 later because a run would be easier with it.

@@ -2,6 +2,21 @@
 
 The commands and tools around a ticket run. Back to the [README](../README.md).
 
+## The fence without a run
+
+Most sessions need no ticket run. With `"guard": "always"` in the profile, the paths under `riskPaths`
+are refused to every session in the repo, whether it edits with a tool or through the shell, and so is the
+profile that says so. Reading them is allowed, and so is everything outside them, at no extra cost.
+
+```json
+{ "riskPaths": ["src/auth/**", "migrations/**"], "guard": "always" }
+```
+
+When a change has to go inside one of those paths, start a run for it: `/ticket-loop <ticket>` stops at
+its first gate, a person clears the area, and the change is built and recorded. To turn the fence off, edit
+the profile yourself; no script of the plugin does it, so an agent cannot be talked into it that way.
+[What it does not see](how-it-stays-honest.md) is listed with the other limits.
+
 ## `/qa-check` — the review without the loop
 
 Most changes do not need a frozen contract and a full run. `/qa-check <what this was meant to do>`

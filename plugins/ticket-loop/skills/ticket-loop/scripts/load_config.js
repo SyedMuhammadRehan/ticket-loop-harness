@@ -20,6 +20,9 @@ const DEFAULTS = {
     codegen: null,
   },
   riskPaths: [],
+  // When the risk paths are fenced: "run" only while a ticket run is open; "always" in every
+  // session in the repo, where they change only inside a run.
+  guard: 'run',
   // What opens a risk path: "recorded" takes the loop's word that a person agreed; "approval"
   // takes only a sealed answer from a channel the agent cannot post on.
   riskClearance: 'recorded',
@@ -88,6 +91,7 @@ const DEFAULTS = {
   explain: { default: 'full', path: null, maxExcerptLines: 60 },
 };
 
+const GUARDS = ['run', 'always'];
 const RISK_CLEARANCES = ['recorded', 'approval'];
 const VALID_DESIGN_SOURCES = ['none', 'figma', 'openapi'];
 const VALID_TICKET_SOURCES = ['jira', 'github', 'gitlab', 'trello', 'manual'];
@@ -320,6 +324,10 @@ function resolve(start = process.cwd()) {
   if (!Number.isInteger(cfg.approvalMinutes) || cfg.approvalMinutes < 0) {
     warnings.push(`invalid approvalMinutes "${cfg.approvalMinutes}" — must be an integer >= 0; forcing ${DEFAULTS.approvalMinutes}`);
     cfg.approvalMinutes = DEFAULTS.approvalMinutes;
+  }
+  if (!GUARDS.includes(cfg.guard)) {
+    warnings.push(`invalid guard "${cfg.guard}" — must be ${GUARDS.map((g) => `"${g}"`).join(' or ')}; forcing "run"`);
+    cfg.guard = 'run';
   }
   if (!RISK_CLEARANCES.includes(cfg.riskClearance)) {
     warnings.push(`invalid riskClearance "${cfg.riskClearance}" — must be ${RISK_CLEARANCES.map((c) => `"${c}"`).join(' or ')}; forcing "approval", the stricter`);

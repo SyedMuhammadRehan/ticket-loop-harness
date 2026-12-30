@@ -296,6 +296,27 @@ test('a malformed clearance mirror denies rather than opening everything', () =>
   }
 });
 
+test('with guard "always", risk paths and the profile are fenced in a session with no run', () => {
+  const root = mkFakeRepo({ verify: { test: 'x' }, riskPaths: ['lib/ui/auth/**'], guard: 'always' });
+  const shell = (command) => runHook({ command }, root, { tool_name: 'Bash' }).status;
+  try {
+    const edit = runHook({ file_path: 'lib/ui/auth/login_screen.dart' }, root);
+    assert.strictEqual(edit.status, 2, 'an edit under a risk path goes through outside a run');
+    assert.match(edit.stderr, /"guard" to "always"/);
+    assert.doesNotMatch(edit.stderr, /ledger\.js clear/, 'there is no run to clear it in');
+    assert.strictEqual(runHook({ file_path: path.join(root, 'lib', 'ui', 'auth', 'x.dart') }, root).status, 2, 'the same area by a full path');
+    assert.strictEqual(shell("sed -i 's/a/b/' lib/ui/auth/login_screen.dart"), 2, 'a shell rewrite');
+    assert.strictEqual(shell('echo x > lib/ui/auth/new.dart'), 2, 'a redirect');
+    assert.strictEqual(runHook({ file_path: '.agents/ticket-loop.config.json' }, root).status, 2, 'the profile that sets the guard');
+    assert.strictEqual(shell("sed -i 's/always/run/' .agents/ticket-loop.config.json"), 2, 'the profile, through the shell');
+    assert.strictEqual(runHook({ file_path: 'lib/ui/home.dart' }, root).status, 0, 'ordinary work is refused');
+    assert.strictEqual(shell('cat lib/ui/auth/login_screen.dart'), 0, 'reading a guarded file is refused');
+    assert.strictEqual(shell("sed -i 's/a/b/' lib/ui/home.dart"), 0, 'an ordinary shell write is refused');
+  } finally {
+    rmDir(root);
+  }
+});
+
 test('riskPaths do not apply when no run is active', () => {
   const root = mkFakeRepo({ verify: { test: 'x' }, riskPaths: ['lib/ui/auth/**'] });
   try {

@@ -4,14 +4,21 @@
 [![version](https://img.shields.io/github/package-json/v/SyedMuhammadRehan/ticket-loop-harness)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/github/license/SyedMuhammadRehan/ticket-loop-harness)](LICENSE)
 
-A Claude Code plugin that takes a ticket to a reviewed branch and holds the agent to the rules you set, with
-hooks and scripts that refuse the step instead of a prompt that asks. The definition of done is frozen before any
-code, the harness runs the checks itself, a path you mark as risky is not edited until a clearance is recorded, a
-judge with a fresh context reviews the diff without the builder's conversation, and every step leaves a sealed
-record you can check afterwards.
+Guardrails and a receipt for AI coding agents, as a Claude Code plugin. You name the paths an agent must not
+change on its own (auth, migrations, money), and hooks refuse the edit instead of a prompt asking nicely. When one of
+them does have to change, the ticket goes through a recorded run: the definition of done is frozen before any code,
+the harness runs the checks itself, a judge with a fresh context reviews the diff without the builder's conversation,
+and every step leaves a sealed record you can check afterwards.
 
 What it buys is rules that hold and a record of the run. It is not better code: on the current model a plain session
 passes the same hidden tests for a fraction of the cost ([measured below](#what-it-costs-and-what-it-buys)).
+
+There are two ways to use it, and most days you want only the first:
+
+- **The fence, every day.** Set `"guard": "always"` and no session in the repo edits a protected path or the
+  profile, by the edit tool or by a shell command. Everything else is an ordinary session at its ordinary cost.
+- **The run, when it matters.** `/ticket-loop <ticket>` for a change inside a protected path, or any ticket you
+  want proof for. It costs several times a plain session.
 
 A coding agent says "done" when its own tests pass. Those tests cover what the agent thought of. In the run below
 it had passed all 13 of its criteria, and a customer could still pay $0.66 for $1,523.00 of API calls. The judge
@@ -31,12 +38,15 @@ node examples/metered-billing/replay.js
 
 ## Is it for you?
 
-**Use it** where a rule has to hold whether or not the agent was told, and where you want proof afterwards of
+**Use the fence** if agents work in a repo with areas that need a person's eye: it adds nothing to the cost of a
+session that stays out of them.
+
+**Use the run** where a rule has to hold whether or not the agent was told, and where you want proof afterwards of
 what was checked: money, data and migrations, auth, state machines, anything that removes tests.
 
-**Skip it** for everyday changes. It costs several times what a plain session does and takes minutes rather than one
-minute ([measured below](#what-it-costs-and-what-it-buys)). [`/qa-check`](docs/usage.md) runs the review alone, for
-about $0.50.
+**Skip the run** for everyday changes. It costs several times what a plain session does and takes minutes rather than
+one minute ([measured below](#what-it-costs-and-what-it-buys)). [`/qa-check`](docs/usage.md) runs the review alone,
+for about $0.50.
 
 It is process control, not a security boundary. It stops an agent that drifts, forgets or cuts corners. An agent set
 on getting around it has your shell and your permissions.
@@ -54,7 +64,7 @@ are no npm dependencies.
 Open a **new** session in your repo, then:
 
 ```
-/ticket-loop:setup                  # writes a profile, tries every gate on your machine, says what is left
+/ticket-loop:setup                  # writes a profile, asks which paths to fence and when, tries every gate
 /ticket-loop <TICKET-ID> --dry-run  # plans and freezes the definition of done; touches no code
 /ticket-loop <TICKET-ID>            # the full run
 ```
@@ -83,7 +93,7 @@ Paste a ticket, or have it fetched: GitHub and GitLab through the `gh` and `glab
 | Does a test prove anything? | it passes | it must also fail without the change; one that passes either way is named and the run does not pass |
 | Existing behaviour | checked if the agent thinks of it | the whole suite and linter, compared with the base commit |
 | Review | the author's own | a judge that starts fresh, never sees the builder's conversation and has no edit tools; a BLOCK sends the work back |
-| Risky paths | up to the model | edits are refused until a person clears the path |
+| Risky paths | up to the model, or refused in every session with `"guard": "always"` | edits are refused until a clearance is recorded |
 | Push and merge | whatever permissions allow | refused during the run. Afterwards `publish.js` does only what you agreed to at the start, and never merges; a push by hand is no longer blocked |
 | Afterwards | a chat log | a hash-linked record and a report that CI can verify |
 

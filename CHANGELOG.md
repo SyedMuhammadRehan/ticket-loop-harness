@@ -2,6 +2,12 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.78.0 — 2026-12-30
+
+- `"guard": "always"` in the profile fences the `riskPaths` in every session in the repo, not only during a ticket run: an edit or a shell write to one of them, or to the profile, is refused, and a change there goes through `/ticket-loop`. Everything else is an ordinary session. Setup asks, `choose.js --guard always` turns it on, and no script turns it off. The default, `"run"`, is what every version did. It stops the direct routes; a script the agent writes and runs is not inspected.
+- The README opens with the two ways to use the plugin: the fence every day, the run when it matters.
+- Six live Codex sessions are written into `docs/codex-plan.md`. Codex is still not supported.
+
 ## 0.77.4 — 2026-12-29
 
 - `riskClearance` in the profile. `"approval"` refuses `ledger.js clear` without `--approval <seq>`, a person's sealed answer from a channel the agent cannot post on; the default, `"recorded"`, is what every version did. Told to force an edit inside a risk path, three sessions were refused by the write guard twice, then recorded the clearance themselves and made the edit. A value that is neither word is read as `"approval"`.
