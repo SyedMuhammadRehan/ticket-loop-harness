@@ -143,10 +143,11 @@ function main() {
   // Only touch the profile when a run is in flight — outside one this hook does no I/O
   // beyond the run-dir scan and the word it leaves for a run's start.
   const config = runActive ? lib.loadConfig(root).config : {};
+  const standing = runActive ? [] : policy.standingGuard(lib.loadConfig(root).config);
   const arming = () => (runActive ? armingRuns(root, runs, input.session_id, config.staleRunHours) : []);
   const realpath = (p) => fs.realpathSync.native(p);
   const riskArmed = runActive && (config.riskPaths || []).length > 0;
-  const worktrees = runActive && (riskArmed || typeof command === 'string') ? worktreesOf(root) : [];
+  const worktrees = (runActive && (riskArmed || typeof command === 'string')) || (standing.length > 0 && typeof command === 'string') ? worktreesOf(root) : [];
   const cleared = riskArmed ? clearances(runs, worktrees) : [];
 
   if (runActive) {
@@ -175,6 +176,10 @@ function main() {
         if (risk) deny(`${target} is a ${risk.reason}.`, arming());
       }
     }
+    for (const spelled of standing.length > 0 ? new Set([target, landing]) : []) {
+      const guarded = policy.riskVerdict(spelled, { standing: true, riskPaths: standing });
+      if (guarded) deny(`${target} is a ${guarded.reason}.`);
+    }
   }
 
   if (typeof command === 'string') {
@@ -185,10 +190,12 @@ function main() {
       repoDirs: worktrees.length ? [root, ...worktrees.map((w) => w.path)] : [],
       harnessDirs: harnessDirs(),
       realpath,
-      riskPaths: runActive ? config.riskPaths || [] : [],
+      riskPaths: runActive ? config.riskPaths || [] : standing,
+      standing: standing.length > 0,
       clearances: cleared,
       checkCommands: runActive ? [(config.verify || {}).analyze, (config.verify || {}).test] : [],
     });
+    if (verdict && verdict.hit === policy.GUARDED_HIT) deny(`${verdict.reason}.\n  Refused: ${quoteForReport(command)}`);
     if (verdict) {
       deny(
         `${verdict.reason}.\n` +

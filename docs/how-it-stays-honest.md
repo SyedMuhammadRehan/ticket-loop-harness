@@ -675,6 +675,11 @@ breaches, and that is judgement.
   inside a template literal can be absent or misplaced. The implementer still reads the range
   it names, so a miss is a wider read, never a wrong edit.
 
+- **What the every-session fence does not see.** With `"guard": "always"` the hook refuses an
+  edit tool call and a shell command that names a guarded path. It does not inspect a script the
+  agent writes and then runs, a `git checkout` or `git stash` that never names the file, or a
+  session that loads no hooks. Outside a run nothing compares the tree with the base afterwards,
+  so such a change is not reported either. It is a fence against the direct routes.
 - **Whether a human was really asked.** `riskPaths` *are* now a fence — see below — but the
   clearance that opens one is recorded by the loop, so nothing proves a human was consulted
   before it was recorded. What you get is that clearing an area is a deliberate, separate,

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// The two profile choices that belong to the person, not to detection: which model each role
-// runs on, and what a finished run may publish. Setup asks; this writes the answers. It touches
-// only those keys, never while a run is open, and never past what the org policy allows.
+// The profile choices that belong to the person, not to detection: which model each role runs
+// on, what a finished run may publish, and whether the risk paths are fenced in every session.
+// Setup asks; this writes the answers. It touches only those keys, never while a run is open,
+// and never past what the org policy allows. It turns the fence on and never off: a script an
+// agent can run must not be the way round it.
 //
 // usage: choose.js --show
-//        choose.js [--model <role>=<model>]... [--publish none|push|push,pr|push,pr,ticket]
+//        choose.js [--model <role>=<model>]... [--publish none|push|push,pr|push,pr,ticket] [--guard always]
 //   roles:  survey, implementer, fixer, qa      models: inherit, haiku, sonnet, opus, fable
 'use strict';
 const fs = require('fs');
@@ -50,7 +52,7 @@ function originOf(root) {
 function current(profile) {
   const models = Object.fromEntries(ROLES.map((role) => [role, (profile.models && profile.models[role]) || 'inherit']));
   const allowed = profile.publish && Array.isArray(profile.publish.allowed) ? profile.publish.allowed : [];
-  return { models, publish: ACTS.filter((a) => allowed.includes(a)) };
+  return { models, publish: ACTS.filter((a) => allowed.includes(a)), guard: profile.guard === 'always' ? 'always' : 'run' };
 }
 
 // What the org policy leaves open, so a person is offered only what they can have.
@@ -64,7 +66,7 @@ function limits() {
 
 // Returns { changes } or { error }. Nothing is written here.
 function parse(args) {
-  const changes = { models: {}, publish: null };
+  const changes = { models: {}, publish: null, guard: null };
   for (let i = 0; i < args.length; i++) {
     const value = args[i + 1];
     if (args[i] === '--model') {
@@ -80,11 +82,15 @@ function parse(args) {
       if (acts.includes('pr') && !acts.includes('push')) return { error: 'a pull request needs the branch pushed: allow "push" as well as "pr"' };
       changes.publish = ACTS.filter((a) => acts.includes(a));
       i++;
+    } else if (args[i] === '--guard') {
+      if (value !== 'always') return { error: '--guard takes only "always"; turning the fence off is a person\'s own edit to the profile' };
+      changes.guard = value;
+      i++;
     } else {
       return { error: `unknown argument ${args[i]}` };
     }
   }
-  if (!Object.keys(changes.models).length && changes.publish === null) return { error: 'nothing to change: give --model or --publish, or --show' };
+  if (!Object.keys(changes.models).length && changes.publish === null && changes.guard === null) return { error: 'nothing to change: give --model, --publish or --guard, or --show' };
   return { changes };
 }
 
@@ -92,6 +98,7 @@ function apply(profile, changes) {
   const next = { ...profile };
   if (Object.keys(changes.models).length) next.models = { ...(profile.models || {}), ...changes.models };
   if (changes.publish !== null) next.publish = { ...(profile.publish || {}), allowed: changes.publish };
+  if (changes.guard !== null) next.guard = changes.guard;
   return next;
 }
 
@@ -134,6 +141,7 @@ function main() {
   console.log(`choose: wrote ${file}`);
   console.log(`  models:  ${ROLES.map((role) => `${role} ${now.models[role]}`).join(', ')}`);
   console.log(`  publish: ${now.publish.length ? now.publish.join(', ') : 'nothing — the loop hands you a branch'}`);
+  console.log(`  guard:   ${now.guard === 'always' ? 'the risk paths are fenced in every session, and change only inside a ticket run' : 'the risk paths are fenced during a ticket run only'}`);
   if (now.publish.length) console.log('  each run still asks before it publishes; this only sets what may be asked for');
   if (now.publish.length && !originOf(root)) console.log('  note: this repo has no "origin" remote yet, so a push has nowhere to go until one is added');
 }

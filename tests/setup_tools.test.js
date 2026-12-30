@@ -306,6 +306,17 @@ test('choose writes the model and publishing choices and leaves the rest of the 
 
     assert.strictEqual(run(CHOOSE, root, ['--publish', 'none']).status, 0);
     assert.deepStrictEqual(profileOf(root).publish.allowed, []);
+
+    assert.strictEqual(shown.guard, 'run');
+    const fenced = run(CHOOSE, root, ['--guard', 'always']);
+    assert.strictEqual(fenced.status, 0, fenced.stderr);
+    assert.match(fenced.stdout, /fenced in every session/);
+    assert.strictEqual(profileOf(root).guard, 'always');
+    const lowered = run(CHOOSE, root, ['--guard', 'run']);
+    assert.strictEqual(lowered.status, 2, 'a script an agent can run turned the fence off');
+    assert.strictEqual(profileOf(root).guard, 'always');
+    assert.strictEqual(run(CHOOSE, root, ['--publish', 'push']).status, 0);
+    assert.strictEqual(profileOf(root).guard, 'always', 'another choice dropped the fence');
   } finally {
     rmDir(root);
   }

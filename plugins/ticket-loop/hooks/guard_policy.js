@@ -1018,6 +1018,11 @@ function verdictAsWritten(cmd, opts = {}) {
     }
   }
 
+  if (!runActive && opts.standing && (opts.riskPaths || []).length > 0) {
+    const risk = commandRiskVerdict(raw, opts);
+    if (risk) return { reason: `this command writes a ${risk.reason}`, hit: GUARDED_HIT };
+  }
+
   const refs = allRefs;
   if (refs.length === 0) return null;
 
@@ -1102,11 +1107,17 @@ function globMatches(glob, filePath) {
   return cur[p.length];
 }
 
+// With "guard": "always" the profile's risk paths are fenced in every session, and so is the
+// profile, or one edit would take the fence down.
+const GUARDED_HIT = 'guarded path';
+const PROFILE_GLOBS = ['.agents/ticket-loop.config.json', '.agents/ticket-loop.trust'];
+const standingGuard = (config) => (config && config.guard === 'always' ? [...(Array.isArray(config.riskPaths) ? config.riskPaths : []), ...PROFILE_GLOBS] : []);
+
 // A risk-tier edit is denied unless a human cleared that area and the clearance was RECORDED.
 // Per-glob, so clearing one area never opens another.
 function riskVerdict(filePath, opts = {}) {
   const riskPaths = opts.riskPaths || [];
-  if (!opts.runActive || riskPaths.length === 0) return null;
+  if (!(opts.runActive || opts.standing) || riskPaths.length === 0) return null;
   const p = normalisePath(filePath);
   const matches = riskPaths.filter((glob) => globMatches(glob, p));
   if (matches.length === 0) return null;
@@ -1117,6 +1128,14 @@ function riskVerdict(filePath, opts = {}) {
   const cleared = new Set(opts.cleared || []);
   const uncleared = matches.find((glob) => !cleared.has(glob));
   if (!uncleared) return null;
+  if (opts.standing) {
+    return {
+      reason:
+        `guarded path (matches "${uncleared}"). This repo's profile sets "guard" to "always", so it is not ` +
+        `changed outside a ticket run. Start one for the change (/ticket-loop <ticket>), where a person clears ` +
+        `the area; the profile itself is edited by a person, by hand. Do NOT work around this`,
+    };
+  }
   return {
     reason:
       `risk-tier path (matches riskPaths "${uncleared}") and no recorded clearance for it. ` +
@@ -1159,6 +1178,8 @@ function secretPathVerdict(filePath, opts = {}) {
 }
 
 module.exports = {
+  GUARDED_HIT,
+  standingGuard,
   clearedAt,
   commandVerdict,
   pathVerdict,

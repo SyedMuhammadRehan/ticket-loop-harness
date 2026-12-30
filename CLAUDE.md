@@ -27,7 +27,9 @@ the hooks (the enforcement layer), the scripts (the mechanical checks), and the 
   immediately — a broken install must not break unrelated projects. The one permanent rule is
   the write guard's default-deny over `.agents/ticket-runs/` and the chain: a closed run's
   record stays protected, so a command that names that namespace is refused even with no run
-  active unless it is read-only or a sanctioned harness invocation.
+  active unless it is read-only or a sanctioned harness invocation. A repo whose own profile
+  sets `"guard": "always"` has asked for more: there the write guard fences `riskPaths` and the
+  profile in every session. A repo with no profile, or one that cannot be read, gets nothing.
 
 ## The rule that matters most
 
