@@ -1,8 +1,8 @@
 # The Codex plan
 
 How ticket-loop could run on OpenAI Codex as well as Claude Code. **None of this is built.** The milestones are in the
-[roadmap](../ROADMAP.md#openai-codex-support); this page is the analysis behind them. Last checked 2026-12-24 against
-codex-cli 0.177.4 and the Codex docs and source of that day. Codex moves quickly, so check again before building.
+[roadmap](../ROADMAP.md#openai-codex-support); this page is the analysis behind them. Last checked 2026-12-30 against
+codex-cli 0.177.4, the Codex docs and source of 2026-12-24, and live sessions on Windows. Codex moves quickly, so check again before building.
 
 Each fact is marked by how it is known: **tested** here without a model call, **source** (read in `openai/codex`), **docs**,
 or **unknown**.
@@ -25,13 +25,13 @@ agent, so the same guarantee has to be rebuilt in a hook.
 | To refuse a tool call | `PreToolUse`, exit code 2 | the same event, and exit code 2 with a reason on stderr blocks | docs, source |
 | To see file edits | `Edit`, `Write` with `file_path` | `apply_patch`, with the whole patch in `tool_input.command`; the matchers `Edit` and `Write` also match it | source |
 | To see shell commands | `Bash`, `PowerShell` | `Bash`, with `tool_input.command` | source |
-| To count and refuse dispatches | `Agent`, with `subagent_type` and `prompt` | `spawn_agent`, with `agent_type` and `message`; whether a hook can refuse one is not confirmed | source, unknown |
-| To know which agent is calling | not used | `agent_id` and `agent_type` are optional fields of the hook input | source |
+| To count and refuse dispatches | `Agent`, with `subagent_type` and `prompt` | the hook sees `collaborationspawn_agent`, with `task_name` and a `message` it cannot read; exit code 2 refuses it | tested live |
+| To know which agent is calling | not used | a subagent's call carries `agent_id` and `agent_type`; the main session's carries neither | tested live |
 | To refuse "done" on a red suite | `Stop`, exit code 2 | `Stop` blocks and continues with the reason as the next prompt | docs |
 | To notice a subagent returning | `SubagentStop` | the same event | docs |
 | A judge that cannot edit | the agent's `tools` list | no tool list per agent was found; subagents inherit the parent's sandbox | docs |
 | Cost figures | session logs | `codex exec --json` reports usage per turn; the transcript format is "not a stable interface" for hooks | docs |
-| Its own files found | `CLAUDE_PLUGIN_ROOT`, `CLAUDE_SKILL_DIR` | `CLAUDE_PLUGIN_ROOT` is set for plugin hooks; nothing was found for the skill directory | docs, unknown |
+| Its own files found | `CLAUDE_PLUGIN_ROOT`, `CLAUDE_SKILL_DIR` | the plugin's hooks ran from its install folder; the model is given the absolute path of `SKILL.md`, and `${CLAUDE_SKILL_DIR}` in the playbook is left as written | tested live |
 
 Three differences change what can be promised:
 
@@ -69,7 +69,17 @@ One `codex exec` session on Windows (codex-cli 0.177.4, 2026-12-25), in a throwa
 
 A second session ran the plugin's own write guard, registered the same way, against an open run in a throwaway repo. Asked to make four changes, Codex made the ordinary edit, and was refused the edit under a risk path, the edit to the frozen contract and `git push`, each with the guard's own message. The risk-path file was left as it was.
 
-Not yet tried live: hooks loaded from the installed plugin, `spawn_agent` and the dispatch budget, a subagent's calls, the stop gate, and a whole run.
+Six more sessions on 2026-12-30, same machine and version. Two ran in a throwaway repo with a hook that logged every event; two ran with this plugin installed from the local marketplace (0.77.4), in a throwaway repo with an open run.
+
+- **Every write reached `PreToolUse`:** an `apply_patch`, a PowerShell redirect, a `node -e` one-liner and a subagent's `Set-Content`.
+- **Spawning an agent can be refused.** The tool arrives as `collaborationspawn_agent`, not `spawn_agent`, with `task_name` and `message`. A hook that exits 2 stopped it: no subagent started. The `message` is not readable text (it arrives encoded), and no agent type is in the input, so a hook can count and refuse a dispatch and cannot read what was asked.
+- **A subagent's calls say who made them.** Its shell call carried an `agent_id` and `agent_type: "default"`; the main session's calls carried neither. `SubagentStop` fired with the same id.
+- **The stop hook holds.** A `Stop` hook that exits 2 made Codex go on with the hook's reason as its next instruction; the second `Stop` came with `stop_hook_active: true`.
+- **The installed plugin's hooks run in the CLI** when hook trust is bypassed for the session (`--dangerously-bypass-hook-trust`). The write guard refused a shell write under a risk path with its own message, and let the ordinary edit through.
+- **Without that trust the gates vanish and nothing says so.** The same repo, the same open run, no bypass: Codex wrote the file under the risk path. No warning appeared in its output.
+- **The plugin's hook file does not match the spawn tool.** It registers the dispatch guard for `Task|Agent`, and `agent_host.js` reads a tool named `spawn_agent`; neither sees `collaborationspawn_agent`.
+
+Not yet tried live: the dispatch budget itself, the judge, the stop gate from the installed plugin on a red suite, macOS and Linux, and a whole run.
 
 ## What carries over
 
@@ -121,16 +131,16 @@ In order of preference, to be settled by trying them in C3:
 
 Each is a small experiment in a live Codex session, before any refactoring:
 
-1. Do a plugin's hooks run in the CLI once trusted? The docs mention only the desktop app. Hooks in a project's `.codex/hooks.json` do run in the CLI (seen live).
-2. Can `PreToolUse` refuse `spawn_agent`? If not, the dispatch budget becomes a count after the fact.
-3. Does a subagent's tool call always carry `agent_type`?
+1. Answered: a plugin's hooks run in the CLI once trusted, and are skipped without a word when they are not. Refusing a start where no hook answered (C0) is what stands between an untrusted install and a run that looks protected.
+2. Answered: `PreToolUse` can refuse a spawn. The task text is not readable, so the budget can count dispatches and cannot check their size or wording.
+3. Answered for one case: a subagent's shell call carried `agent_id` and `agent_type`. Whether a custom agent type can be named, so the judge can be told from any other subagent, is still open.
 4. Answered: a PowerShell command arrives as `Bash`; the guard assumes the stricter quoting.
-5. Does `apply_patch` always reach the hook, whichever shell path the model takes?
-6. How does a skill find its own scripts?
+5. Answered for four routes: a patch, a shell redirect, a script one-liner and a subagent's write all reached the hook.
+6. Answered: from the path of `SKILL.md`, which the model is given. The playbook's `${CLAUDE_SKILL_DIR}` has to become that folder, said in words.
 
-If the answer to 1 is no, the hooks can still be registered by hand in `hooks.json`, as [INSTALL.md](../INSTALL.md) already does for Claude
-Code. If 2 and 3 are both no, the honest result is a smaller product on Codex: the record, the checks and the CI gate, without the
-claim that a verdict came from an independent judge.
+What is left of the hard part is the judge: nothing seen so far lets a hook tell one subagent from another by name, or read what it
+was asked. If that stays so, the honest result is a smaller product on Codex: the record, the checks, the write guard, the stop gate
+and the CI gate, without the claim that a verdict came from an independent judge.
 
 ## Size of the work
 
