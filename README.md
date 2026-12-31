@@ -61,7 +61,13 @@ are no npm dependencies.
 /plugin install ticket-loop@ticket-loop-harness
 ```
 
-Open a **new** session in your repo, then:
+Open a **new** session in your repo. For the fence alone, which is all most repos need day to day:
+
+```
+/ticket-loop:setup --fence          # asks which paths to protect, fences them, shows an edit refused
+```
+
+For the full run as well:
 
 ```
 /ticket-loop:setup                  # writes a profile, asks which paths to fence and when, tries every gate

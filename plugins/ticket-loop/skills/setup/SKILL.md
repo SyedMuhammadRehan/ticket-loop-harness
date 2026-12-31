@@ -13,6 +13,28 @@ ready over a failed step is worse than none.
 `${…}` placeholder, it is `../ticket-loop/scripts` from this skill's own directory. Run each
 command on its own, from the repo root.
 
+## Only the fence
+
+When the command is `/ticket-loop:setup --fence`, or the person asks only to keep agents out of
+some paths, do this section and nothing below it.
+
+1. Ask which paths no session should change on its own. Offer what the repo shows: folders named
+   for auth, security, payments or billing, migrations, infrastructure, and CI config. Take
+   their answer as given; do not add paths they did not name.
+2. `node <SCRIPTS>/fence.js "<path or glob>" "<path or glob>"` writes them into the profile and
+   turns the fence on for every session. Show the person what it printed.
+3. Show it working: one Write tool call that creates `fence-check.txt` in the first fenced
+   folder (for a path that is one file, one Edit to that file).
+   - **Refused with `BLOCKED:` and "guarded path":** show them the message. Every session in
+     this repo now gets it for those paths, and an ordinary answer everywhere else.
+   - **It went through:** delete the file or undo the edit, and say the hooks are not running in
+     this session: the plugin was installed or updated after the session started (open a new
+     one), it is disabled, or an organisation setting allows managed hooks only.
+4. Tell them: commit the profile so teammates with the plugin get the same fence; a change
+   inside a fenced path goes through `/ticket-loop <ticket>`, which needs the full
+   `/ticket-loop:setup` once; and turning the fence off is their own edit to `"guard"` in the
+   profile.
+
 ## 1. The profile
 
 `node <SCRIPTS>/load_config.js` and read `_meta.configFound`.

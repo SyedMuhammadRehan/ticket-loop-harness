@@ -426,4 +426,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { buildProfile, detectStack };
+module.exports = { buildProfile, detectStack, findRoot, openRun, ensureIgnored, PROFILE_REL };
