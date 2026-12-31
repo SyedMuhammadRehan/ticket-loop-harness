@@ -4,7 +4,8 @@
 // Reading these is not support for that host: nothing here shows that it runs the hooks.
 
 const PATCH_TOOL = 'apply_patch';
-const SPAWN_TOOL = 'spawn_agent';
+// Codex's source names the tool spawn_agent; a live hook call names it collaborationspawn_agent.
+const isSpawn = (name) => typeof name === 'string' && name.endsWith('spawn_agent');
 // Indented headers count: a patch reader that trims its lines would act on one.
 const PATCH_FILE = /^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/gm;
 // A header line this does not know could name a file it would miss.
@@ -20,13 +21,15 @@ function patchTargets(input) {
   return files.length ? [...new Set(files)] : null;
 }
 
-// A spawn_agent call with its agent type and task under the names the dispatch guard reads.
+// A spawn call with its agent type and task under the names the dispatch guard reads. A live
+// call carries a task name and a message that is not readable text, and no agent type.
 function dispatchInput(input) {
   const toolInput = (input && input.tool_input) || {};
-  if (!input || input.tool_name !== SPAWN_TOOL) return toolInput;
+  if (!input || !isSpawn(input.tool_name)) return toolInput;
   return {
     ...toolInput,
     subagent_type: toolInput.subagent_type || toolInput.agent_type,
+    description: toolInput.description || toolInput.task_name,
     prompt: typeof toolInput.prompt === 'string' ? toolInput.prompt : toolInput.message,
   };
 }
