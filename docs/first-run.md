@@ -55,10 +55,24 @@ repo and refused it. Next the session itself makes one tool call the write guard
 You should see it blocked with a message starting `BLOCKED:`. If it is not blocked, the hooks
 are not running in this session; [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) has the causes.
 
-Last, it asks you two things detection cannot decide: which model each kind of work runs on,
+Then it asks you two things detection cannot decide: which model each kind of work runs on,
 and what a finished run may publish. The defaults are every role on your session's model and
 nothing published, which is the right place to start. Whatever you allow, every run still asks
 before it pushes or opens a pull request, and it never merges.
+
+It also asks whether the risk paths should be fenced in every session or only during a run. Say
+every session, and it shows you the fence working: one edit to `package.json`, refused.
+
+```
+BLOCKED: package.json is a guarded path (matches "package.json"). This repo's profile sets "guard"
+to "always", so it is not changed outside a ticket run. Start one for the change (/ticket-loop
+<ticket>), where a person clears the area; the profile itself is edited by a person, by hand.
+```
+
+From now on any session in this repo gets that answer for `package.json`, and an ordinary answer
+for everything else. This is the part of the plugin most repos want every day; the run in the
+next steps is for the changes that matter. To turn the fence off again, edit `"guard"` in
+`.agents/ticket-loop.config.json` yourself.
 
 Commit the profile when it asks you to: `git add -A && git commit -m "chore: ticket-loop profile"`.
 

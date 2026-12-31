@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.78.1 — 2026-12-30
+
+- Setup shows the every-session fence working when you choose it: one write under a risk path, refused in front of you. Doctor's profile line says whether the risk paths are fenced in every session or during a run only, and the first-run guide walks through turning the fence on.
+
 ## 0.78.0 — 2026-12-30
 
 - `"guard": "always"` in the profile fences the `riskPaths` in every session in the repo, not only during a ticket run: an edit or a shell write to one of them, or to the profile, is refused, and a change there goes through `/ticket-loop`. Everything else is an ordinary session. Setup asks, `choose.js --guard always` turns it on, and no script turns it off. The default, `"run"`, is what every version did. It stops the direct routes; a script the agent writes and runs is not inspected.

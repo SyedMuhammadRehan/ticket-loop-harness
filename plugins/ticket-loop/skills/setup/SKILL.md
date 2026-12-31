@@ -93,6 +93,14 @@ Then write the answers in one call, for example:
 
 `node <SCRIPTS>/choose.js --model survey=haiku --model implementer=sonnet --model fixer=sonnet --publish push,pr --guard always`
 
+When they chose the fence for every session, show it to them working. Make one Write tool call
+that creates `fence-check.txt` in the first `riskPaths` folder (for a path that is one file,
+such as `package.json`, one Edit to that file).
+- **Refused with `BLOCKED:` and "guarded path":** show them the message. That is what every
+  session in this repo now gets, and what a teammate's agent will see.
+- **It went through:** delete the file or undo the edit, and say the hooks are not running in
+  this session, with the causes from step 3.
+
 Run nothing when they keep what is there. Never choose for them, and never widen a choice
 later because a run would be easier with it.
 

@@ -317,6 +317,7 @@ test('choose writes the model and publishing choices and leaves the rest of the 
     assert.strictEqual(profileOf(root).guard, 'always');
     assert.strictEqual(run(CHOOSE, root, ['--publish', 'push']).status, 0);
     assert.strictEqual(profileOf(root).guard, 'always', 'another choice dropped the fence');
+    assert.match(doctor(root).findings.find((f) => /^the profile: /.test(f.what)).what, /the risk paths are fenced in every session$/);
   } finally {
     rmDir(root);
   }
