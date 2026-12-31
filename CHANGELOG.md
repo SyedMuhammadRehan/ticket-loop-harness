@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.79.1 — 2026-12-31
+
+- More groundwork for Codex, which is still not supported: the dispatch guard is registered for, and reads, the spawn tool as a live Codex session names it (`collaborationspawn_agent`), and counts the dispatch under its task name. Nothing changes on Claude Code.
+
 ## 0.79.0 — 2026-12-31
 
 - `/ticket-loop:setup --fence` sets up the fence and nothing else: it asks which paths no session should change on its own, writes them with `fence.js`, and shows an edit refused. `fence.js "<path>"...` works on a repo with no profile, fences only the paths named, adds and never removes, and refuses a pattern that leaves the repo or names nothing.

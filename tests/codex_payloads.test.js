@@ -3,6 +3,7 @@
 // read that shape; it cannot show that Codex runs them.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
 const path = require('node:path');
 const { runScript, ledger, mkRun, rmDir, HOOKS_DIR } = require('./helpers.js');
 const { patchTargets, dispatchInput, runsBash } = require(path.join(HOOKS_DIR, 'agent_host.js'));
@@ -69,6 +70,19 @@ test('a spawn_agent call is counted under its agent type and task', () => {
   } finally {
     rmDir(root);
   }
+  const live = mkRun({ verify: { test: 'node -e "process.exit(0)"' }, hooks: { stopGate: { extensions: ['.js'], mode: 'full' } } });
+  try {
+    assert.strictEqual(ledger(live.root, ['init', live.runDir, 'a'.repeat(40)]).status, 0);
+    const input = JSON.stringify({ session_id: 's', cwd: live.root, hook_event_name: 'PreToolUse', tool_name: 'collaborationspawn_agent', tool_input: { task_name: 'write_five', message: 'gAAAAABrNHeypZqI' } });
+    const res = runScript(path.join(HOOKS_DIR, 'dispatch_guard.js'), [], { cwd: live.root, input });
+    assert.strictEqual(res.status, 0, res.stderr);
+    const [open] = JSON.parse(ledger(live.root, ['status', live.runDir]).stdout).open;
+    assert.strictEqual(open.label, 'agent: write_five', 'the tool as a live session names it is counted under its task name');
+  } finally {
+    rmDir(live.root);
+  }
+  const registered = JSON.parse(fs.readFileSync(path.join(HOOKS_DIR, 'hooks.json'), 'utf8')).hooks.PreToolUse.find((h) => h.hooks.some((x) => x.command.includes('dispatch_guard.js')));
+  for (const tool of ['Task', 'Agent', 'spawn_agent', 'collaborationspawn_agent']) assert.match(tool, new RegExp(registered.matcher), `the dispatch guard is not registered for ${tool}`);
   const claude = { subagent_type: 'general-purpose', prompt: 'p' };
   assert.deepStrictEqual(dispatchInput({ tool_name: 'Agent', tool_input: claude }), claude, 'a Claude Code dispatch is left as it is');
 });
