@@ -2,6 +2,10 @@
 
 Newest first, one line per release; the commit that made each release says the rest. A version whose release commit did not name it is not listed.
 
+## 0.79.0 — 2026-12-31
+
+- `/ticket-loop:setup --fence` sets up the fence and nothing else: it asks which paths no session should change on its own, writes them with `fence.js`, and shows an edit refused. `fence.js "<path>"...` works on a repo with no profile, fences only the paths named, adds and never removes, and refuses a pattern that leaves the repo or names nothing.
+
 ## 0.78.1 — 2026-12-30
 
 - Setup shows the every-session fence working when you choose it: one write under a risk path, refused in front of you. Doctor's profile line says whether the risk paths are fenced in every session or during a run only, and the first-run guide walks through turning the fence on.

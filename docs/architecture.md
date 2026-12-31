@@ -144,6 +144,7 @@ plugins/ticket-loop/
       doctor.js                      # read-only health check: profile, gitignore, stale hook copies, open runs, worktrees
       canary.js                      # tries each gate against a real violation in a throwaway repo (doctor.js --canary)
       choose.js                      # writes the person's model-per-role and publishing choices into the profile
+      fence.js                       # fences the paths named in every session; adds, never removes
       next.js                        # where a run stands and which stage file to read, from the sealed chain (ledger.js next)
       attest.js                      # Ed25519 signing key and signatures for run attestations (Node crypto)
       verify_bundle.js               # self-contained: checks a signed run bundle with no secret and no harness

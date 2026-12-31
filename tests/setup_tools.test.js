@@ -270,6 +270,70 @@ test('doctor --canary tries each gate in a throwaway repo and reports that they 
 
 // --- the two choices that are the person's ---
 
+const FENCE = path.join(SCRIPTS_DIR, 'fence.js');
+const GUARD = path.join(SCRIPTS_DIR, '..', '..', '..', 'hooks', 'freeze_guard.js');
+const editOf = (root, file) => runScript(GUARD, [], { cwd: root, input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: file }, cwd: root }) }).status;
+
+test('fence writes a profile that fences the named paths in every session, and only those', () => {
+  const root = repo(NODE_REPO);
+  try {
+    assert.strictEqual(editOf(root, 'src/auth/login.js'), 0, 'nothing is fenced before');
+    const dry = run(FENCE, root, ['--dry-run', 'src/auth/**']);
+    assert.strictEqual(dry.status, 0, dry.stderr);
+    assert.ok(!fs.existsSync(path.join(root, '.agents/ticket-loop.config.json')), 'a dry run wrote the profile');
+
+    const res = run(FENCE, root, ['src/auth/**', 'migrations\\**']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.match(res.stdout, /fenced in every session: src\/auth\/\*\*, migrations\/\*\*/);
+    const profile = profileOf(root);
+    assert.strictEqual(profile.guard, 'always');
+    assert.deepStrictEqual(profile.riskPaths, ['src/auth/**', 'migrations/**'], 'the dependency manifests init proposes are not fenced unasked');
+    assert.strictEqual(profile.verify.test, 'npm test', 'the rest of the profile is what init would write, so a run can start later');
+    assert.deepStrictEqual(JSON.parse(run(LOAD_CONFIG, root).stdout)._meta.warnings, []);
+
+    assert.strictEqual(editOf(root, 'src/auth/login.js'), 2, 'the fenced path is still editable');
+    assert.strictEqual(editOf(root, 'migrations/001.sql'), 2);
+    assert.strictEqual(editOf(root, 'package.json'), 0, 'a path nobody named is fenced');
+    assert.strictEqual(editOf(root, 'src/app.js'), 0);
+  } finally {
+    rmDir(root);
+  }
+});
+
+test('fence adds to a profile that is there, never removes, and refuses a path it cannot fence', () => {
+  const root = repo(NODE_REPO);
+  try {
+    assert.strictEqual(run(INIT, root).status, 0);
+    const before = profileOf(root);
+    assert.strictEqual(run(FENCE, root, ['src/auth/**']).status, 0);
+    const after = profileOf(root);
+    assert.deepStrictEqual(after.riskPaths, [...before.riskPaths, 'src/auth/**'], 'a path the profile already fenced was dropped');
+    assert.strictEqual(after.guard, 'always');
+    for (const key of Object.keys(before)) {
+      if (key !== 'riskPaths') assert.deepStrictEqual(after[key], before[key], `${key} was not asked about`);
+    }
+    assert.strictEqual(run(FENCE, root, ['src/auth/**']).status, 0);
+    assert.deepStrictEqual(profileOf(root).riskPaths, after.riskPaths, 'a path fenced twice is listed twice');
+
+    for (const bad of ['**', '*', '../other/**', path.join(root, 'src'), '/etc/**']) {
+      const res = run(FENCE, root, [bad]);
+      assert.strictEqual(res.status, 2, `"${bad}" was fenced`);
+    }
+    assert.strictEqual(run(FENCE, root, []).status, 2);
+    assert.strictEqual(run(FENCE, root, ['--guard', 'run']).status, 2);
+    assert.deepStrictEqual(profileOf(root), after, 'a refused call changed the profile');
+
+    const runDir = path.join(root, '.agents/ticket-runs', 'T-1');
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'budget.json'), '{}');
+    const midRun = run(FENCE, root, ['docs/**']);
+    assert.strictEqual(midRun.status, 1);
+    assert.match(midRun.stderr, /frozen while a run is active/);
+  } finally {
+    rmDir(root);
+  }
+});
+
 const CHOOSE = path.join(SCRIPTS_DIR, 'choose.js');
 const profileOf = (root) => JSON.parse(fs.readFileSync(path.join(root, '.agents', 'ticket-loop.config.json'), 'utf8'));
 

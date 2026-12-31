@@ -12,6 +12,9 @@ profile that says so. Reading them is allowed, and so is everything outside them
 { "riskPaths": ["src/auth/**", "migrations/**"], "guard": "always" }
 ```
 
+`/ticket-loop:setup --fence` asks which paths, writes them and shows an edit refused; by hand it is
+`node <scripts>/fence.js "src/auth/**" "migrations/**"`, which adds paths and never removes one.
+
 When a change has to go inside one of those paths, start a run for it: `/ticket-loop <ticket>` stops at
 its first gate, a person clears the area, and the change is built and recorded. To turn the fence off, edit
 the profile yourself; no script of the plugin does it, so an agent cannot be talked into it that way.
