@@ -238,8 +238,9 @@ Read it with these in mind:
 
 ## Known limits
 
-- **Claude Code only.** Codex support is [planned](ROADMAP.md#openai-codex-support), not built. Codex can already install this plugin and list its
-  skills, but nobody has shown the gates work there, so do not run the loop on it.
+- **Claude Code only, for the run.** Codex support is [planned](ROADMAP.md#openai-codex-support), not built, so do not run the loop on it. The
+  every-session fence has been seen to hold in one live Codex session on Windows, once the plugin's hooks were trusted there; without that
+  trust Codex skips them and says nothing.
 - **Hooks are the fence.** A session that does not load them has no gates. Claude Code's cloud threads do not apply a
   repo's hooks, so run the loop locally. A run started where no hook answered says so in its report; it is not refused yet.
 - **The agent shares your machine.** The hooks stop the routes they know. For a harder boundary run the session in a
