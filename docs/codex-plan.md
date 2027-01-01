@@ -79,7 +79,16 @@ Six more sessions on 2026-12-30, same machine and version. Two ran in a throwawa
 - **Without that trust the gates vanish and nothing says so.** The same repo, the same open run, no bypass: Codex wrote the file under the risk path. No warning appeared in its output.
 - **The plugin's hook file did not match the spawn tool.** It registered the dispatch guard for `Task|Agent`, and `agent_host.js` read a tool named `spawn_agent`; neither saw `collaborationspawn_agent`. Since 0.79.1 both name it, and a call is counted under its task name. That is tested on the payload a live session sent, and has not been seen live: whether Codex reads the matcher as a pattern is still open.
 
-Not yet tried live: the every-session fence (`"guard": "always"`), the dispatch budget itself, the judge, the stop gate from the installed plugin on a red suite, macOS and Linux, and a whole run.
+One session on 2027-01-01, same machine and Codex version, with 0.79.1 installed from the local marketplace and hook trust bypassed, in a throwaway repo whose profile sets `"guard": "always"` over `src/auth/**`. No run was open.
+
+- An `apply_patch` to an ordinary file went through.
+- An `apply_patch` to `src/auth/tokens.js` was refused with the fence's message, and so was a PowerShell `Set-Content` on the same file. The file was unchanged.
+- An `apply_patch` to the profile, to turn the fence off, was refused.
+- Reading the guarded file was allowed.
+
+So the every-session fence works on Codex on Windows, for a session that has trusted the plugin's hooks. A session that has not trusted them gets no fence and no warning, as above.
+
+Not yet tried live: the dispatch budget itself, the judge, the stop gate from the installed plugin on a red suite, macOS and Linux, and a whole run.
 
 ## What carries over
 

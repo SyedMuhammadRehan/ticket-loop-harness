@@ -41,7 +41,7 @@ item ships when its test does. Order within a section is priority.
 
 **Status: planned. Do not run the loop on Codex yet.** Codex can install this plugin and list its skills, but it does not run a
 plugin's hooks until you trust them. In a live session without that trust, Codex edited a risk path during an open run and nothing
-warned. With it, the write guard refused the same edit. The dispatch guard does not see Codex's spawn tool yet, and the judge is untried.
+warned. With it, the write guard refused the same edit. The every-session fence held in one live Codex session on Windows (0.79.1). The dispatch guard names Codex's spawn tool since 0.79.1, unseen live, and the judge is untried.
 
 The aim is one record format, one policy and one bench for both agents, with every gate either proven on Codex or listed as
 missing. [The Codex plan](docs/codex-plan.md) has the analysis: what was tested, what carries over, what does not, and what is
